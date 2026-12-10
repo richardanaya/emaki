@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Emaki Engine</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100dvh;
+        background: #0b0a0e;
+        color: #d6cba8;
+        font-family: monospace;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
+      .cabinet {
+        position: relative;
+        width: min(96vw, calc(90dvh * 1.6));
+        aspect-ratio: 320 / 200;
+        background: #000;
+        border: 3px solid #3a342c;
+        box-shadow:
+          0 0 0 2px #1a1714,
+          0 20px 60px rgba(0, 0, 0, 0.85);
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        cursor: none;
+        touch-action: none;
+      }
+      .crt-overlay {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          rgba(18, 16, 16, 0) 50%,
+          rgba(0, 0, 0, 0.22) 50%
+        );
+        background-size: 100% 4px;
+        opacity: 0.45;
+      }
+      .crt-overlay.hidden {
+        display: none;
+      }
+      .status-strip {
+        margin-top: 8px;
+        width: min(96vw, calc(90dvh * 1.6));
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        color: #8f846b;
+      }
+      /* Mobile touch controls (hidden on desktop fine-pointer wide screens) */
+      .mobile-controls {
+        display: none;
+        width: min(98vw, 560px);
+        margin-top: 10px;
+        gap: 10px;
+        flex-direction: column;
+      }
+      .mobile-verb-row {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+      }
+      .m-btn {
+        background: #23201c;
+        color: #f2e4ba;
+        border: 2px solid #594b34;
+        border-radius: 4px;
+        padding: 9px 2px;
+        font-family: monospace;
+        font-size: 11px;
+        font-weight: bold;
+        text-align: center;
+        touch-action: none;
+      }
+      .m-btn.active {
+        background: #5c4b26;
+        border-color: #f0cb5e;
+        color: #fff2be;
+      }
+      .mobile-pad-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: 44px 44px 44px;
+        grid-template-rows: 38px 38px;
+        gap: 4px;
+      }
+      .dpad .m-btn {
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+      }
+      .dpad .up {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .dpad .left {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .dpad .down {
+        grid-column: 2;
+        grid-row: 2;
+      }
+      .dpad .right {
+        grid-column: 3;
+        grid-row: 2;
+      }
+      .mobile-hint {
+        flex: 1;
+        font-size: 11px;
+        color: #9b8f74;
+        line-height: 1.4;
+        text-align: right;
+      }
+
+      @media (pointer: coarse), (max-width: 820px) {
+        .cabinet {
+          width: min(99vw, calc(62dvh * 1.6));
+          border-width: 2px;
+        }
+        canvas {
+          cursor: default;
+        }
+        .status-strip {
+          display: none;
+        }
+        .mobile-controls {
+          display: flex;
+        }
+      }
+      @media (pointer: coarse) and (orientation: landscape),
+        (max-height: 500px) and (orientation: landscape) {
+        .cabinet {
+          width: min(96vw, calc(82dvh * 1.6));
+        }
+        .mobile-controls {
+          margin-top: 6px;
+          width: min(96vw, calc(82dvh * 1.6));
+        }
+        .mobile-pad-row {
+          display: none;
+        }
+        .m-btn {
+          padding: 6px 2px;
+          font-size: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cabinet">
+      <canvas id="game-canvas" width="640" height="400"></canvas>
+      <div id="crt-overlay" class="crt-overlay hidden"></div>
+    </div>
+    <div class="status-strip">
+      <span>
+        Click: interact | WASD / Arrows: walk | Right-click: cycle verb | 1-6: verbs | Esc: Options
+      </span>
+      <span>Emaki Adventure Engine</span>
+    </div>
+    <div id="mobile-controls" class="mobile-controls" aria-label="Touch Controls">
+      <div class="mobile-verb-row">
+        <button class="m-btn active" data-verb="walk" type="button">WALK</button>
+        <button class="m-btn" data-verb="look" type="button">LOOK</button>
+        <button class="m-btn" data-verb="hand" type="button">HAND</button>
+        <button class="m-btn" data-verb="talk" type="button">TALK</button>
+        <button class="m-btn" data-verb="flirt" type="button">FAN</button>
+        <button class="m-btn" data-action="bag" type="button">BAG</button>
+        <button class="m-btn" data-action="settings" type="button">MENU</button>
+      </div>
+      <div class="mobile-pad-row">
+        <div class="dpad">
+          <button class="m-btn up" data-dir="w" type="button">▲</button>
+          <button class="m-btn left" data-dir="a" type="button">◀</button>
+          <button class="m-btn down" data-dir="s" type="button">▼</button>
+          <button class="m-btn right" data-dir="d" type="button">▶</button>
+        </div>
+        <div class="mobile-hint">
+          Tap scene to walk &amp; interact.<br />
+          Use verbs above or hold D-pad.<br />
+          <strong>Emaki Engine</strong>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

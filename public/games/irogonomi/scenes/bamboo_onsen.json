@@ -1,0 +1,215 @@
+{
+  "id": "bamboo_onsen",
+  "name": "Misty Bamboo Grove & Onsen",
+  "musicId": "garden",
+  "playerStart": { "x": 118, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 10, "color": "#d6f2e8" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/bamboo_onsen_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/bamboo_onsen_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/bamboo_onsen_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_monkey",
+      "spriteId": "npc_monkey",
+      "x": 236,
+      "y": 152,
+      "height": 54,
+      "sortY": 152,
+      "shadow": true
+    },
+    {
+      "id": "entity_persimmon",
+      "spriteId": "item_persimmon",
+      "x": 170,
+      "y": 168,
+      "height": 15,
+      "sortY": 168,
+      "shadow": true,
+      "hiddenIfFlag": "took_persimmon"
+    },
+    {
+      "id": "entity_resin",
+      "spriteId": "item_resin",
+      "x": 96,
+      "y": 162,
+      "height": 16,
+      "sortY": 162,
+      "shadow": true,
+      "hiddenIfFlag": "took_resin"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "eboshi_monkey",
+      "name": "Eboshi-Wearing Mountain Macaque",
+      "kind": "person",
+      "bounds": { "x": 212, "y": 112, "w": 48, "h": 46 },
+      "walkTo": { "x": 176, "y": 172 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A remarkably dignified mountain macaque wearing a stolen courtier's eboshi hat beside the steaming hot spring. It eyes the ripe persimmon hungrily."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "befriended_monkey" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Mountain Macaque",
+              "portrait": "npc_monkey",
+              "text": "The macaque tips its tall black eboshi hat respectfully, happily nibbling its persimmon."
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Mountain Macaque",
+              "portrait": "npc_monkey",
+              "text": "\"Kii-kii!\" The macaque puffs its chest in mock Heian pomp, guarding the sacred cedar tree. Perhaps a ripe persimmon - or a courtly fan flourish - would win its favor!"
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "if",
+          "condition": { "flag": "befriended_monkey" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "You exchange solemn courtier bows with the macaque."
+            }
+          ],
+          "else": [
+            { "type": "setFlag", "key": "befriended_monkey", "value": true },
+            { "type": "giveItem", "itemId": "golden_comb" },
+            { "type": "addScore", "points": 9, "onceFlag": "score_monkey_friend" },
+            { "type": "playSound", "sound": "score" },
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "portrait": "npc_monkey",
+              "text": "You snap open your Gilded Cypress Fan with an impeccable imperial bow! Delighted to meet a fellow aristocrat, the macaque bows back, grants you access to the Sacred Cedar Resin, and gifts you a shimmering Gilded Autumn Hair Comb it found!"
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "persimmon": [
+          { "type": "removeItem", "itemId": "persimmon" },
+          { "type": "setFlag", "key": "befriended_monkey", "value": true },
+          { "type": "giveItem", "itemId": "golden_comb" },
+          { "type": "addScore", "points": 9, "onceFlag": "score_monkey_friend" },
+          { "type": "playSound", "sound": "score" },
+          {
+            "type": "say",
+            "speaker": "Narrator",
+            "portrait": "npc_monkey",
+            "text": "You offer the ripe persimmon with a courtly bow! The macaque chirps in delight, steps aside from the Sacred Cedar Resin, and presses a Gilded Autumn Hair Comb into your hand!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wild_persimmon",
+      "name": "Ripe Mountain Persimmon",
+      "kind": "object",
+      "bounds": { "x": 158, "y": 154, "w": 24, "h": 20 },
+      "walkTo": { "x": 152, "y": 174 },
+      "hiddenIfFlag": "took_persimmon",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A freshly fallen, glossy orange mountain persimmon, sweet and ripe on the moss."
+        }
+      ],
+      "onHand": [
+        { "type": "setFlag", "key": "took_persimmon", "value": true },
+        { "type": "giveItem", "itemId": "persimmon" },
+        { "type": "addScore", "points": 3, "onceFlag": "score_persimmon" },
+        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "You pick up the ripe mountain persimmon."
+        }
+      ]
+    },
+    {
+      "id": "sacred_cedar_resin",
+      "name": "Sacred Cedar & Pine Resin",
+      "kind": "object",
+      "bounds": { "x": 76, "y": 124, "w": 36, "h": 46 },
+      "walkTo": { "x": 114, "y": 168 },
+      "facing": "left",
+      "hiddenIfFlag": "took_resin",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Golden aromatic cedar & pine resin glistens in the bark of the ancient mountain tree - priceless for both Takimono incense and Kemari slipper grip."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": { "flag": "befriended_monkey" },
+          "then": [
+            { "type": "setFlag", "key": "took_resin", "value": true },
+            { "type": "giveItem", "itemId": "mountain_resin" },
+            { "type": "addScore", "points": 4, "onceFlag": "score_resin" },
+            { "type": "playSound", "sound": "pickup" },
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "You gather a generous leaf-full of aromatic Mountain Cedar & Pine Resin - plenty for both incense blending and dusting your slippers!"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "portrait": "npc_monkey",
+              "text": "Splash! The eboshi-wearing macaque flicks hot spring water at your silk sleeve! It expects either a sweet mountain offering or a proper courtly salute before yielding its tree."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit_sw_kemari",
+      "name": "<- South-West: Kemari Courtyard",
+      "kind": "exit",
+      "bounds": { "x": 40, "y": 182, "w": 96, "h": 18 },
+      "walkTo": { "x": 98, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "kemari_courtyard", "spawnX": 148, "spawnY": 114, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_se_river",
+      "name": "South-East: Kamo River Canal ->",
+      "kind": "exit",
+      "bounds": { "x": 144, "y": 182, "w": 110, "h": 18 },
+      "walkTo": { "x": 168, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "kamo_river", "spawnX": 262, "spawnY": 142, "facing": "left" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "id": "kamo_river",
+  "name": "Kamo River Fireflies & Boat",
+  "musicId": "garden",
+  "playerStart": { "x": 258, "y": 176, "facing": "left" },
+  "ambientEffects": [
+    { "type": "petals", "count": 14, "color": "#ffe96b" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/kamo_river_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/kamo_river_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/kamo_river_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_monk",
+      "spriteId": "npc_monk",
+      "x": 218,
+      "y": 148,
+      "height": 74,
+      "sortY": 148,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "biwa_monk",
+      "name": "Blind Biwa Monk Semimaru",
+      "kind": "person",
+      "bounds": { "x": 196, "y": 100, "w": 46, "h": 52 },
+      "walkTo": { "x": 194, "y": 168 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The legendary blind monk Semimaru - master of the biwa and courtly melody - listening to the Kamo River under the moonlight."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "seal_sound" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Monk Semimaru",
+              "portrait": "npc_monk",
+              "text": "\"Even the fireflies paused to hear your Autumn Wind melody. Carry the Seal of Sound to the Harvest Moon Banquet.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "flag": "tuned_boat" },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Monk Semimaru",
+                  "portrait": "npc_monk",
+                  "text": "\"The pleasure boat's koto is tuned! Step beside the moored boat and play the Autumn Wind Phrase: High Moon, Falling Leaf, Still Water.\""
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Monk Semimaru",
+                  "portrait": "npc_monk",
+                  "text": "\"Ah, Lord Hikaru! Your footsteps carry longing. The koto aboard that pleasure boat has slipped out of tune - bring me an Ivory Biwa Tuning Key (perhaps from the peddler on Suzaku Avenue), and I shall teach you the Autumn Wind Phrase.\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "biwa_key": [
+          { "type": "removeItem", "itemId": "biwa_key" },
+          { "type": "setFlag", "key": "tuned_boat", "value": true },
+          { "type": "addScore", "points": 5, "onceFlag": "score_tuned_boat" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Monk Semimaru",
+            "portrait": "npc_monk",
+            "text": "\"An ivory key of pure craft!\" Semimaru deftly tunes the boat's strings. \"Now step to the Pleasure Boat and play: High Moon  -  Falling Leaf  -  Still Water.\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "pleasure_boat",
+      "name": "Moored Pleasure Boat & Koto",
+      "kind": "object",
+      "bounds": { "x": 18, "y": 120, "w": 116, "h": 62 },
+      "walkTo": { "x": 144, "y": 172 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A cedar pleasure boat lantern-lit upon the dark teal canal, bearing a lacquered koto inside."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": { "flag": "seal_sound" },
+          "then": [
+            { "type": "playSound", "sound": "flirt" },
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "You pluck a lingering echo of the Autumn Wind across the shimmering canal."
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "flag": "tuned_boat" },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Narrator",
+                  "portrait": "player_idle",
+                  "text": "You kneel beside the tuned koto as golden fireflies drift near. Which 3-note melody do you play?",
+                  "choices": [
+                    {
+                      "label": "1. High Moon  -  Falling Leaf  -  Still Water",
+                      "actions": [
+                        { "type": "setFlag", "key": "seal_sound", "value": true },
+                        { "type": "addScore", "points": 8, "onceFlag": "score_seal_sound" },
+                        { "type": "playSound", "sound": "score" },
+                        {
+                          "type": "say",
+                          "speaker": "Monk Semimaru",
+                          "portrait": "npc_monk",
+                          "text": "Pure notes ripple across the Kamo River as fireflies rise in a golden spiral! Across the water, teahouse blinds lift in hushed awe. \"The SEAL OF SOUND (4/4) is yours, Lord Hikaru!\""
+                        }
+                      ]
+                    },
+                    {
+                      "label": "2. Loud Drum  -  Fast March  -  Battle Cry",
+                      "actions": [
+                        {
+                          "type": "say",
+                          "speaker": "Monk Semimaru",
+                          "portrait": "npc_monk",
+                          "text": "\"Easy, my lord - you startled the carp! Remember the Autumn Wind: High Moon, Falling Leaf, Still Water.\""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Lord Hikaru",
+                  "portrait": "player_idle",
+                  "text": "The strings are slack and flat - I should bring an Ivory Tuning Key to Monk Semimaru first."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        {
+          "type": "if",
+          "condition": { "flag": "tuned_boat" },
+          "then": [
+            { "type": "playSound", "sound": "flirt" },
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "You poise your fan by the lantern light - the tuned koto inside the boat awaits your fingers."
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Lord Hikaru",
+              "portrait": "player_idle",
+              "text": "A moonlit boat serenade requires tuned strings first!"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit_north_onsen",
+      "name": "North Trail: Misty Bamboo Onsen ->",
+      "kind": "exit",
+      "bounds": { "x": 244, "y": 76, "w": 68, "h": 48 },
+      "walkTo": { "x": 268, "y": 134 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "bamboo_onsen", "spawnX": 118, "spawnY": 182, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_south_suzaku",
+      "name": "South: Return to Suzaku Avenue",
+      "kind": "exit",
+      "bounds": { "x": 200, "y": 182, "w": 116, "h": 18 },
+      "walkTo": { "x": 258, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 186, "spawnY": 114, "facing": "left" }
+      ]
+    }
+  ]
+}

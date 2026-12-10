@@ -1,0 +1,150 @@
+{
+  "id": "silk_dyer",
+  "name": "Master Silk Dyer's Courtyard",
+  "musicId": "garden",
+  "playerStart": { "x": 274, "y": 168, "facing": "left" },
+  "ambientEffects": [
+    { "type": "petals", "count": 10, "color": "#e87842" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/silk_dyer_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/silk_dyer_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/silk_dyer_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_dyer",
+      "spriteId": "npc_dyer",
+      "x": 134,
+      "y": 134,
+      "height": 84,
+      "sortY": 134,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "master_dyer",
+      "name": "Master Dyer Benkei-no-Suke",
+      "kind": "person",
+      "bounds": { "x": 112, "y": 88, "w": 46, "h": 52 },
+      "walkTo": { "x": 164, "y": 144 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Kyoto's sharpest arbiter of seasonal silk layering (kasane-no-irome). His indigo-stained hands hold a shimmering bolt of autumn silk."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "seal_hue" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Master Dyer",
+              "portrait": "npc_dyer",
+              "text": "\"Your Kuchiba autumn trim shines like fallen maple leaves! Guard that Dried Tachibana Peel - incense masters prize it.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Master Dyer",
+              "portrait": "npc_dyer",
+              "text": "\"Hmph! Half the young lords show up to the Harvest Moon Banquet wearing April cherry-pink - social ruin! Prove you know October's true kasane-no-irome, or bring me a noble lady's autumn swatch.\"",
+              "choices": [
+                {
+                  "label": "1. Present Lady Aoi's Autumn Maple Swatch",
+                  "condition": { "hasItem": "autumn_swatch" },
+                  "actions": [
+                    { "type": "removeItem", "itemId": "autumn_swatch" },
+                    { "type": "setFlag", "key": "seal_hue", "value": true },
+                    { "type": "giveItem", "itemId": "orange_peel" },
+                    { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
+                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "say",
+                      "speaker": "Master Dyer",
+                      "portrait": "npc_dyer",
+                      "text": "\"Magnificent! Genuine Kuchiba - crimson maple over burnished gold! I grant you the SEAL OF HUE (1/4) and this pouch of fragrant Dried Tachibana Peel!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Choose Crimson-Gold (Kuchiba) for the Harvest Moon",
+                  "actions": [
+                    { "type": "setFlag", "key": "seal_hue", "value": true },
+                    { "type": "giveItem", "itemId": "orange_peel" },
+                    { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
+                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "say",
+                      "speaker": "Master Dyer",
+                      "portrait": "npc_dyer",
+                      "text": "\"Ha! An aristocrat who actually reads the seasons! Crimson maple over autumn gold - flawless! Take the SEAL OF HUE (1/4) and this pouch of Dried Tachibana Peel!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "3. Suggest bright Spring Cherry-Pink for boldness",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Master Dyer",
+                      "portrait": "npc_dyer",
+                      "text": "\"Cherry-pink in October?! The court ladies would laugh behind their fans until the New Year! Look at the crimson-gold rack on the right, my lord.\""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "autumn_swatch": [
+          { "type": "removeItem", "itemId": "autumn_swatch" },
+          { "type": "setFlag", "key": "seal_hue", "value": true },
+          { "type": "giveItem", "itemId": "orange_peel" },
+          { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
+          { "type": "playSound", "sound": "score" },
+          {
+            "type": "say",
+            "speaker": "Master Dyer",
+            "portrait": "npc_dyer",
+            "text": "\"Exquisite Kuchiba brocade! You have earned the SEAL OF HUE (1/4). Take this pouch of Dried Tachibana Peel as my blessing!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "silk_racks",
+      "name": "Seasonal Silk Drying Racks",
+      "kind": "object",
+      "bounds": { "x": 168, "y": 64, "w": 144, "h": 68 },
+      "walkTo": { "x": 220, "y": 144 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Four seasonal palettes billow in the breeze: Spring Cherry-Pink, Summer Iris-Violet, Autumn Crimson-Gold (Kuchiba), and Winter Snow-Pine."
+        }
+      ]
+    },
+    {
+      "id": "exit_east_suzaku",
+      "name": "East: Return to Suzaku Avenue ->",
+      "kind": "exit",
+      "bounds": { "x": 284, "y": 124, "w": 36, "h": 76 },
+      "walkTo": { "x": 292, "y": 168 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 42, "spawnY": 152, "facing": "right" }
+      ]
+    }
+  ]
+}

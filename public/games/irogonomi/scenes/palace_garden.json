@@ -1,0 +1,406 @@
+{
+  "id": "palace_garden",
+  "name": "Imperial Palace Garden",
+  "musicId": "garden",
+  "playerStart": { "x": 42, "y": 176, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 16, "color": "#ffc4dc" },
+    { "type": "koi", "x": 212, "y": 176, "rangeX": 14, "rangeY": 3, "color": "#ff7b33" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/layers/base_bg.png",
+    "depth": "/games/irogonomi/assets/bg_palace_garden_depth.png",
+    "normals": "/games/irogonomi/assets/bg_palace_garden_normals.png",
+    "walkmask": "/games/irogonomi/assets/layers/clean_walkmask.png",
+    "walkmaskTweaks": {
+      "cyanBridgeTrimStartX": 74,
+      "cyanBridgeTrimBottomPx": 5,
+      "walkablePatches": [
+        { "x": 148, "y": 87, "w": 18, "h": 4 }
+      ]
+    },
+    "lights": [
+      { "x": 16, "y": 138, "r": 1.0, "g": 0.68, "b": 0.25, "radius": 69, "power": 0.95 },
+      { "x": 138, "y": 98, "r": 1.0, "g": 0.68, "b": 0.25, "radius": 54, "power": 0.8 }
+    ],
+    "layers": [
+      { "id": "willow_center", "url": "/games/irogonomi/assets/layers/willow_center.png", "sortY": 96 },
+      { "id": "pavilion_overlay", "url": "/games/irogonomi/assets/layers/pavilion_overlay.png", "sortY": 103 },
+      { "id": "lantern_mid", "url": "/games/irogonomi/assets/layers/lantern_mid.png", "sortY": 114 },
+      { "id": "bridge_back_rail", "url": "/games/irogonomi/assets/layers/bridge_back_rail.png", "sortY": 122 },
+      { "id": "bridge_front_rail", "url": "/games/irogonomi/assets/layers/bridge_front_rail.png", "sortY": 178 },
+      {
+        "id": "fg_lantern_rocks",
+        "url": "/games/irogonomi/assets/layers/fg_lantern_rocks.png",
+        "sortY": 162,
+        "splitY": { "threshold": 170, "topSortY": 162, "bottomSortY": 199 }
+      }
+    ]
+  },
+  "entities": [
+    {
+      "id": "entity_lady",
+      "spriteId": "lady_fujitsubo",
+      "x": 258,
+      "y": 101,
+      "height": 56,
+      "sortY": 101,
+      "shadow": true
+    },
+    {
+      "id": "entity_waka",
+      "spriteId": "item_waka",
+      "x": 241,
+      "y": 122,
+      "height": 15,
+      "sortY": 120,
+      "shadow": true,
+      "hiddenIfFlag": "took_waka"
+    },
+    {
+      "id": "entity_plum",
+      "spriteId": "item_plum",
+      "x": 221,
+      "y": 145,
+      "height": 16,
+      "sortY": 142,
+      "shadow": true,
+      "hiddenIfFlag": "took_plum"
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": { "notFlag": "intro_shown" },
+      "then": [
+        { "type": "setFlag", "key": "intro_shown", "value": true },
+        {
+          "type": "say",
+          "speaker": "Lord Hikaru",
+          "portrait": "player_idle",
+          "text": "There she is - Lady Fujitsubo behind the bamboo blind! First, let me explore the garden for a seasonal blossom and poem scroll, or walk over to speak with her."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "lady_fujitsubo",
+      "name": "Lady Behind the Sudare",
+      "kind": "person",
+      "bounds": { "x": 238, "y": 70, "w": 46, "h": 38 },
+      "walkTo": { "x": 242, "y": 124 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Lord Hikaru",
+          "portrait": "player_idle",
+          "text": "A glimpse of twelve-layered silk robes behind the bamboo blind and cedar pillars. In Heian etiquette, even catching her silhouette is half a romance."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "portrait": "player_idle",
+          "text": "Heavens, no! Reaching through a noblewoman's sudare uninvited is a fast ticket to exile in Suma."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "impressed_lady" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Lady Fujitsubo",
+              "portrait": "lady_fujitsubo",
+              "text": "\"Your verse lingers like plum blossoms in the sleeve,\" she murmurs softly. \"Meet me at the Moon-Viewing Pavilion tonight.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Lady Fujitsubo",
+              "portrait": "lady_fujitsubo",
+              "text": "\"A bold courtier approaches unannounced,\" comes a melodic voice behind the screen. \"Show me you possess more than a pretty silk sleeve.\"",
+              "choices": [
+                {
+                  "label": "1. Recite an impromptu waka on spring mist",
+                  "actions": [
+                    { "type": "addScore", "points": 3, "onceFlag": "recited_waka" },
+                    {
+                      "type": "say",
+                      "speaker": "Lady Fujitsubo",
+                      "portrait": "lady_fujitsubo",
+                      "text": "\"Not bad,\" she chuckles behind her fan. \"Still, words without a scented branch or ink are mere wind.\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Praise her twelve-layered sleeve colors",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Lady Fujitsubo",
+                      "portrait": "lady_fujitsubo",
+                      "text": "\"An observant eye,\" she replies warmly. \"Spring plum over pale willow - you actually know your kasane-no-irome.\""
+                    }
+                  ]
+                },
+                {
+                  "label": "3. Bow and take your leave gracefully",
+                  "actions": [{ "type": "closeDialogue" }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "if",
+          "condition": { "flag": "impressed_lady" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "portrait": "player_idle",
+              "text": "You snap your cypress fan open with practiced grace. She giggles softly behind the bamboo screen."
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "portrait": "player_idle",
+              "text": "You offer a devastatingly noble Genji-style wink. Through the bamboo slats, her fan pauses mid-flutter - she's intrigued, but expects a proper poetic token."
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "waka_scroll": [
+          {
+            "type": "if",
+            "condition": { "hasItem": "plum_branch" },
+            "then": [
+              { "type": "removeItem", "itemId": "waka_scroll" },
+              { "type": "removeItem", "itemId": "plum_branch" },
+              { "type": "setFlag", "key": "impressed_lady", "value": true },
+              { "type": "addScore", "points": 7, "onceFlag": "impressed_lady_score" },
+              { "type": "playSound", "sound": "flirt" },
+              {
+                "type": "say",
+                "speaker": "Lady Fujitsubo",
+                "portrait": "lady_fujitsubo",
+                "text": "You tie your waka to the plum branch. A delicate hand accepts it! \"Words are a beginning, Lord Hikaru. Earn the Four Seals of Kyoto - Hue, Scent, Grace, and Sound - and meet me at tonight's Harvest Moon Banquet. The Northern Gate is open.\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Lord Hikaru",
+                "portrait": "player_idle",
+                "text": "A fine waka scroll - but Heian romance demands tying it to a seasonal flowering branch first!"
+              }
+            ]
+          }
+        ],
+        "plum_branch": [
+          {
+            "type": "if",
+            "condition": { "hasItem": "waka_scroll" },
+            "then": [
+              { "type": "removeItem", "itemId": "waka_scroll" },
+              { "type": "removeItem", "itemId": "plum_branch" },
+              { "type": "setFlag", "key": "impressed_lady", "value": true },
+              { "type": "addScore", "points": 7, "onceFlag": "impressed_lady_score" },
+              { "type": "playSound", "sound": "flirt" },
+              {
+                "type": "say",
+                "speaker": "Lady Fujitsubo",
+                "portrait": "lady_fujitsubo",
+                "text": "You tie your waka to the plum branch. A delicate hand accepts it! \"Words are a beginning, Lord Hikaru. Earn the Four Seals of Kyoto - Hue, Scent, Grace, and Sound - and meet me at tonight's Harvest Moon Banquet. The Northern Gate is open.\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Lord Hikaru",
+                "portrait": "player_idle",
+                "text": "A lovely plum branch, yet sending a branch without a poem is practically illiterate!"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "plum_branch",
+      "name": "Flowering Plum Branch",
+      "kind": "object",
+      "bounds": { "x": 213, "y": 134, "w": 18, "h": 14 },
+      "walkTo": { "x": 222, "y": 138 },
+      "facing": "right",
+      "hiddenIfFlag": "took_plum",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A freshly fallen sprig of crimson-pink plum blossom, fragrant enough to scent a courtier's silk sleeve."
+        }
+      ],
+      "onHand": [
+        { "type": "setFlag", "key": "took_plum", "value": true },
+        { "type": "giveItem", "itemId": "plum_branch" },
+        { "type": "addScore", "points": 2, "onceFlag": "score_plum" },
+        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "You tuck the fragrant plum branch into your silk sleeve."
+        }
+      ]
+    },
+    {
+      "id": "waka_scroll",
+      "name": "Scented Waka Scroll",
+      "kind": "object",
+      "bounds": { "x": 233, "y": 112, "w": 18, "h": 14 },
+      "walkTo": { "x": 242, "y": 124 },
+      "facing": "right",
+      "hiddenIfFlag": "took_waka",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A sheet of pink washi paper resting on the stone step, lightly perfumed and waiting for a thirty-one syllable love poem."
+        }
+      ],
+      "onHand": [
+        { "type": "setFlag", "key": "took_waka", "value": true },
+        { "type": "giveItem", "itemId": "waka_scroll" },
+        { "type": "addScore", "points": 2, "onceFlag": "score_waka" },
+        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "You compose a swift, devastatingly romantic waka and pocket the scroll."
+        }
+      ]
+    },
+    {
+      "id": "red_bridge",
+      "name": "Lacquer Arched Bridge",
+      "kind": "object",
+      "bounds": { "x": 64, "y": 122, "w": 112, "h": 32 },
+      "walkTo": { "x": 118, "y": 142 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Vermilion lacquerware arched over the palace koi pond. Cross carefully between its twin red railings."
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Lord Hikaru",
+          "portrait": "player_idle",
+          "text": "You lean against the vermilion rail like a figure from an illustrated scroll."
+        }
+      ]
+    },
+    {
+      "id": "koi_pond",
+      "name": "Imperial Koi Pond",
+      "kind": "object",
+      "bounds": { "x": 165, "y": 160, "w": 120, "h": 36 },
+      "walkTo": { "x": 218, "y": 138 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Golden and white koi glide lazily beneath checkerboard-dithered ripples."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Lord Hikaru",
+          "portrait": "player_idle",
+          "text": "Wet silk sleeves are the death of courtly mystique."
+        }
+      ]
+    },
+    {
+      "id": "stone_lantern",
+      "name": "Mossy Stone Lantern",
+      "kind": "object",
+      "bounds": { "x": 4, "y": 118, "w": 28, "h": 46 },
+      "walkTo": { "x": 34, "y": 174 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A weathered granite toro lantern, mossy with age. At twilight its oil wick casts a warm golden glow across the stones."
+        }
+      ]
+    },
+    {
+      "id": "palace_gate",
+      "name": "Northern Gate -> Suzaku Avenue",
+      "kind": "exit",
+      "bounds": { "x": 72, "y": 56, "w": 44, "h": 36 },
+      "walkTo": { "x": 94, "y": 85 },
+      "onWalk": [
+        {
+          "type": "if",
+          "condition": { "flag": "impressed_lady" },
+          "then": [
+            { "type": "playSound", "sound": "click" },
+            { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 152, "spawnY": 182, "facing": "right" }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Lord Hikaru",
+              "portrait": "player_idle",
+              "text": "Before venturing into Kyoto, I should properly court the noblewoman watching behind the bamboo blind."
+            }
+          ]
+        }
+      ],
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The northern palace gate opens onto Suzaku Grand Avenue - crossroads of Kyoto's refined arts."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": { "flag": "impressed_lady" },
+          "then": [
+            { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 152, "spawnY": 182, "facing": "right" }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Lord Hikaru",
+              "portrait": "player_idle",
+              "text": "I have no pass to leave yet - I must first present a proper branch-tied poem to Lady Fujitsubo."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

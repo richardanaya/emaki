@@ -1,0 +1,209 @@
+{
+  "id": "irogonomi",
+  "storagePrefix": "irogonomi",
+  "title": "IROGONOMI",
+  "subtitle": "THE FOUR SEALS OF THE AUTUMN MOON",
+  "version": "1.0.0",
+  "maxScore": 100,
+  "startSceneId": "palace_garden",
+  "initialInventory": ["court_fan", "incense_sachet"],
+  "initialFlags": {},
+  "titleScreen": {
+    "backgroundUrl": "/games/irogonomi/assets/title_irogonomi.png",
+    "creditText": "HEIAN-KYO, CIRCA 1008"
+  },
+  "faviconUrl": "/games/irogonomi/assets/sprites/icon_flirt.png",
+  "introSlides": [
+    {
+      "backgroundUrl": "/games/irogonomi/assets/title_irogonomi.png",
+      "chapterTitle": "PROLOGUE I: THE CAPITAL OF ELEGANCE",
+      "text": "Heian-kyo, Autumn of 1008. In the glittering Imperial Capital, swords stay sheathed and hearts are won by subtler blades: a thirty-one syllable poem, the exact shade of a silk sleeve, a wisp of mountain cedar, and a melody upon moonlit water."
+    },
+    {
+      "backgroundUrl": "/games/irogonomi/assets/bg_palace_garden.png",
+      "chapterTitle": "PROLOGUE II: LORD HIKARU, THE OUTSIDER",
+      "portrait": "player_idle",
+      "text": "You are Lord Hikaru - brilliant poet and charming rake of a lesser Fujiwara branch. The proud Inner Court whispers that you are all wit and no depth. Tonight is the Harvest Moon Banquet, your one chance to prove them wrong."
+    },
+    {
+      "backgroundUrl": "/games/irogonomi/assets/scenes/imperial_banquet_bg.png",
+      "chapterTitle": "PROLOGUE III: LADY FUJITSUBO'S CHALLENGE",
+      "portrait": "lady_fujitsubo",
+      "text": "Lady Fujitsubo, Kyoto's sharpest poetess, has issued a challenge: win her blessing here in the Imperial Palace Garden, then earn the Four Courtly Seals across Kyoto (Hue, Scent, Grace, and Sound) to claim her moonlit audience tonight."
+    }
+  ],
+  "progressBadges": [
+    { "flag": "seal_hue", "label": "HUE" },
+    { "flag": "seal_scent", "label": "SCENT" },
+    { "flag": "seal_grace", "label": "GRACE" },
+    { "flag": "seal_sound", "label": "SOUND" }
+  ],
+  "ui": {
+    "inventoryTitle": "SILK SLEEVE INVENTORY",
+    "scoreLabel": "SCORE",
+    "progressLabel": "COURTLY SEALS EARNED:",
+    "verbLabels": {
+      "walk": "Walk / Interact",
+      "look": "Look",
+      "hand": "Hand / Take",
+      "talk": "Talk",
+      "flirt": "Flirt / Court",
+      "bag": "Inventory Bag",
+      "settings": "Options, Saves & Map"
+    },
+    "defaultMessages": {
+      "look": "You observe {name} with a refined Heian eye.",
+      "hand": "You cannot take or move {name}.",
+      "talk": "{name} offers no reply.",
+      "flirt": "Even Lord Hikaru's legendary charm is wasted on {name}.",
+      "useItem": "Using {item} on {name} accomplishes nothing."
+    }
+  },
+  "player": {
+    "name": "Lord Hikaru",
+    "baseHeight": 108,
+    "speed": 28,
+    "frameInterval": 0.21,
+    "idleSprite": "player_idle",
+    "walkSprites": [
+      "player_walk_0",
+      "player_walk_1",
+      "player_walk_2",
+      "player_walk_3"
+    ],
+    "portraitSprite": "player_idle"
+  },
+  "sprites": {
+    "player_idle": { "url": "/games/irogonomi/assets/sprites/hikaru.png" },
+    "player_walk_0": { "url": "/games/irogonomi/assets/sprites/hikaru_walk_0.png" },
+    "player_walk_1": { "url": "/games/irogonomi/assets/sprites/hikaru_walk_1.png" },
+    "player_walk_2": { "url": "/games/irogonomi/assets/sprites/hikaru_walk_2.png" },
+    "player_walk_3": { "url": "/games/irogonomi/assets/sprites/hikaru_walk_3.png" },
+    "lady_fujitsubo": { "url": "/games/irogonomi/assets/sprites/lady.png" },
+    "npc_merchant": { "url": "/games/irogonomi/assets/sprites/npc_merchant.png" },
+    "npc_attendant": { "url": "/games/irogonomi/assets/sprites/npc_attendant.png" },
+    "npc_dyer": { "url": "/games/irogonomi/assets/sprites/npc_dyer.png" },
+    "npc_judge": { "url": "/games/irogonomi/assets/sprites/npc_judge.png" },
+    "npc_captain": { "url": "/games/irogonomi/assets/sprites/npc_captain.png" },
+    "npc_monk": { "url": "/games/irogonomi/assets/sprites/npc_monk.png" },
+    "npc_monkey": { "url": "/games/irogonomi/assets/sprites/npc_monkey.png" },
+    "item_plum": { "url": "/games/irogonomi/assets/sprites/item_plum.png", "targetSize": 32 },
+    "item_waka": { "url": "/games/irogonomi/assets/sprites/item_waka.png", "targetSize": 32 },
+    "item_fan": { "url": "/games/irogonomi/assets/sprites/item_fan.png", "targetSize": 32 },
+    "item_incense": { "url": "/games/irogonomi/assets/sprites/item_incense.png", "targetSize": 32 },
+    "item_pin": { "url": "/games/irogonomi/assets/sprites/item_pin.png", "targetSize": 32 },
+    "item_swatch": { "url": "/games/irogonomi/assets/sprites/item_swatch.png", "targetSize": 32 },
+    "item_orange": { "url": "/games/irogonomi/assets/sprites/item_orange.png", "targetSize": 32 },
+    "item_resin": { "url": "/games/irogonomi/assets/sprites/item_resin.png", "targetSize": 32 },
+    "item_key": { "url": "/games/irogonomi/assets/sprites/item_key.png", "targetSize": 32 },
+    "item_persimmon": { "url": "/games/irogonomi/assets/sprites/item_persimmon.png", "targetSize": 32 },
+    "item_comb": { "url": "/games/irogonomi/assets/sprites/item_comb.png", "targetSize": 32 },
+    "icon_walk": { "url": "/games/irogonomi/assets/sprites/icon_walk.png", "targetSize": 28 },
+    "icon_look": { "url": "/games/irogonomi/assets/sprites/icon_look.png", "targetSize": 28 },
+    "icon_hand": { "url": "/games/irogonomi/assets/sprites/icon_hand.png", "targetSize": 28 },
+    "icon_talk": { "url": "/games/irogonomi/assets/sprites/icon_talk.png", "targetSize": 28 },
+    "icon_flirt": { "url": "/games/irogonomi/assets/sprites/icon_flirt.png", "targetSize": 28 },
+    "icon_bag": { "url": "/games/irogonomi/assets/sprites/icon_bag.png", "targetSize": 28 },
+    "icon_settings": { "url": "/games/irogonomi/assets/sprites/icon_settings.png", "targetSize": 26 }
+  },
+  "audio": {
+    "sfx": {
+      "click": "/games/irogonomi/assets/audio/sfx_click.mp3",
+      "pickup": "/games/irogonomi/assets/audio/sfx_pickup.mp3",
+      "score": "/games/irogonomi/assets/audio/sfx_score.mp3",
+      "flirt": "/games/irogonomi/assets/audio/sfx_fan.mp3",
+      "talk": "/games/irogonomi/assets/audio/sfx_talk.mp3"
+    },
+    "music": {
+      "garden": "/games/irogonomi/assets/audio/bgm_garden.mp3"
+    }
+  },
+  "items": {
+    "plum_branch": {
+      "id": "plum_branch",
+      "name": "Flowering Plum Branch",
+      "description": "A fragrant sprig of late-blooming plum - traditional Heian carrier for a courtship poem.",
+      "spriteId": "item_plum"
+    },
+    "waka_scroll": {
+      "id": "waka_scroll",
+      "name": "Scented Waka Scroll",
+      "description": "Pink washi paper perfumed with cloves and pine-soot ink, bearing a 31-syllable verse.",
+      "spriteId": "item_waka"
+    },
+    "court_fan": {
+      "id": "court_fan",
+      "name": "Gilded Cypress Fan",
+      "description": "Lord Hikaru's prized folding fan. Essential for hiding a smirk or signaling grace.",
+      "spriteId": "item_fan"
+    },
+    "incense_sachet": {
+      "id": "incense_sachet",
+      "name": "Moon-Plum Sachet",
+      "description": "A courtly perfume pouch. Valuable enough to delight a shrewd Kyoto merchant.",
+      "spriteId": "item_incense"
+    },
+    "cedar_pin": {
+      "id": "cedar_pin",
+      "name": "Carved Cedar Linchpin",
+      "description": "A sturdy lacquered cedar axle pin traded from Peddler Goro on Suzaku Avenue.",
+      "spriteId": "item_pin"
+    },
+    "autumn_swatch": {
+      "id": "autumn_swatch",
+      "name": "Autumn Maple Silk Swatch",
+      "description": "Lady Aoi's Kuchiba brocade swatch - crimson over autumn gold, the height of October taste.",
+      "spriteId": "item_swatch"
+    },
+    "orange_peel": {
+      "id": "orange_peel",
+      "name": "Dried Tachibana Peel",
+      "description": "Fragrant dried Japanese bitter orange peel - evokes autumn twilight when burned in incense.",
+      "spriteId": "item_orange"
+    },
+    "mountain_resin": {
+      "id": "mountain_resin",
+      "name": "Mountain Cedar & Pine Resin",
+      "description": "Aromatic amber resin from the sacred mountain cedar - precious for incense AND dusting slippers.",
+      "spriteId": "item_resin"
+    },
+    "biwa_key": {
+      "id": "biwa_key",
+      "name": "Ivory Biwa Tuning Key",
+      "description": "A delicately carved ivory tuning key for string and reed masters of Kyoto.",
+      "spriteId": "item_key"
+    },
+    "persimmon": {
+      "id": "persimmon",
+      "name": "Ripe Mountain Persimmon",
+      "description": "A glossy orange kaki fruit - irresistible to cheeky mountain macaques.",
+      "spriteId": "item_persimmon"
+    },
+    "golden_comb": {
+      "id": "golden_comb",
+      "name": "Gilded Autumn Hair Comb",
+      "description": "An heirloom lacquer kushi inlaid with autumn leaves. A treasure worthy of an empress's poetess.",
+      "spriteId": "item_comb"
+    }
+  },
+  "sceneNames": {
+    "palace_garden": "1. Palace Garden",
+    "suzaku_avenue": "2. Suzaku Avenue",
+    "silk_dyer": "3. Silk Dyer's Yard",
+    "incense_chamber": "4. Incense Chamber",
+    "kemari_courtyard": "5. Kemari Court",
+    "kamo_river": "6. Kamo River Canal",
+    "bamboo_onsen": "7. Bamboo Onsen",
+    "imperial_banquet": "8. Harvest Banquet"
+  },
+  "scenes": {
+    "palace_garden": "/games/irogonomi/scenes/palace_garden.json",
+    "suzaku_avenue": "/games/irogonomi/scenes/suzaku_avenue.json",
+    "silk_dyer": "/games/irogonomi/scenes/silk_dyer.json",
+    "incense_chamber": "/games/irogonomi/scenes/incense_chamber.json",
+    "kemari_courtyard": "/games/irogonomi/scenes/kemari_courtyard.json",
+    "kamo_river": "/games/irogonomi/scenes/kamo_river.json",
+    "bamboo_onsen": "/games/irogonomi/scenes/bamboo_onsen.json",
+    "imperial_banquet": "/games/irogonomi/scenes/imperial_banquet.json"
+  }
+}

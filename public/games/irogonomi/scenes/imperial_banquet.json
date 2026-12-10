@@ -1,0 +1,138 @@
+{
+  "id": "imperial_banquet",
+  "name": "Imperial Harvest Moon Banquet",
+  "musicId": "garden",
+  "playerStart": { "x": 160, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 14, "color": "#ffd97d" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/imperial_banquet_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/imperial_banquet_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/imperial_banquet_walk.png",
+    "walkmaskTweaks": {
+      "walkablePatches": [
+        { "x": 28, "y": 134, "w": 264, "h": 62 }
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "entity_banquet_lady",
+      "spriteId": "lady_fujitsubo",
+      "x": 160,
+      "y": 122,
+      "height": 58,
+      "sortY": 122,
+      "shadow": true
+    },
+    {
+      "id": "entity_banquet_judge",
+      "spriteId": "npc_judge",
+      "x": 92,
+      "y": 132,
+      "height": 68,
+      "sortY": 132,
+      "shadow": true
+    },
+    {
+      "id": "entity_banquet_captain",
+      "spriteId": "npc_captain",
+      "x": 228,
+      "y": 134,
+      "height": 76,
+      "sortY": 134,
+      "shadow": true
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": { "notFlag": "banquet_intro" },
+      "then": [
+        { "type": "setFlag", "key": "banquet_intro", "value": true },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "portrait": "player_idle",
+          "text": "The Grand Harvest Moon Banquet! Iron braziers glow, Kyoto's highest arbiters stand assembled, and Lady Fujitsubo awaits upon the moonlit dais."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "lady_banquet",
+      "name": "Lady Fujitsubo on the Moonlit Dais",
+      "kind": "person",
+      "bounds": { "x": 134, "y": 76, "w": 52, "h": 50 },
+      "walkTo": { "x": 160, "y": 146 },
+      "facing": "right",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "say",
+          "speaker": "Lady Fujitsubo",
+          "portrait": "lady_fujitsubo",
+          "text": "\"You have earned Hue, Scent, Grace, and Sound, Lord Hikaru. One final test remains - speak the Harvest Moon waka that binds all you witnessed tonight.\"",
+          "choices": [
+            {
+              "label": "1. 'Crimson sleeves fade, yet cedar & river-song linger beneath this moon.'",
+              "actions": [
+                { "type": "addScore", "points": 8, "onceFlag": "score_finale" },
+                {
+                  "type": "victory",
+                  "title": "TRUE IROGONOMI",
+                  "subtitle": "THE HARVEST MOON REMEMBERS",
+                  "lines": [
+                    "Crimson maple fades,",
+                    "Mountain cedar drifts on air,",
+                    "Fireflies hold the tune - ",
+                    "Not the chasing of what shines,",
+                    "But the grace to love what stays.",
+                    "",
+                    "Lady Fujitsubo lowers her gilded fan at last and smiles."
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "2. 'I am the most dazzling nobleman in Kyoto - behold my four seals!'",
+              "actions": [
+                {
+                  "type": "say",
+                  "speaker": "Lady Fujitsubo",
+                  "portrait": "lady_fujitsubo",
+                  "text": "She chuckles softly behind her fan. \"Clever, my lord - yet true mono no aware looks outward at beauty that passes, not inward at a mirror. Speak from the heart.\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "golden_comb": [
+          { "type": "removeItem", "itemId": "golden_comb" },
+          { "type": "playSound", "sound": "score" },
+          {
+            "type": "say",
+            "speaker": "Lady Fujitsubo",
+            "portrait": "lady_fujitsubo",
+            "text": "\"A gilded autumn hair comb?! My lord, you truly understand the poetry of small treasures!\" She tucks it into her dark hair. \"Now speak your Harvest Moon waka!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_south_suzaku",
+      "name": "South: Return to Suzaku Avenue",
+      "kind": "exit",
+      "bounds": { "x": 110, "y": 182, "w": 100, "h": 18 },
+      "walkTo": { "x": 160, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 158, "spawnY": 106, "facing": "right" }
+      ]
+    }
+  ]
+}

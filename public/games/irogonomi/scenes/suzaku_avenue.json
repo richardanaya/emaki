@@ -1,0 +1,347 @@
+{
+  "id": "suzaku_avenue",
+  "name": "Suzaku Grand Avenue",
+  "musicId": "garden",
+  "playerStart": { "x": 152, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 8, "color": "#f6d8a8" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/suzaku_avenue_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/suzaku_avenue_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/suzaku_avenue_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_merchant",
+      "spriteId": "npc_merchant",
+      "x": 66,
+      "y": 152,
+      "height": 84,
+      "sortY": 152,
+      "shadow": true
+    },
+    {
+      "id": "entity_attendant",
+      "spriteId": "npc_attendant",
+      "x": 218,
+      "y": 146,
+      "height": 84,
+      "sortY": 146,
+      "shadow": true
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": { "notFlag": "visited_suzaku_intro" },
+      "then": [
+        { "type": "setFlag", "key": "visited_suzaku_intro", "value": true },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "portrait": "player_idle",
+          "text": "Suzaku-oji - the great sunlit boulevard of Heian-kyo. Paths lead to the Silk Dyer (West), Incense Chamber (East), Kemari Court & Kamo River (North), and the Imperial Banquet Hall at the distant gate."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "peddler_goro",
+      "name": "Curio Peddler Goro",
+      "kind": "person",
+      "bounds": { "x": 42, "y": 100, "w": 46, "h": 58 },
+      "walkTo": { "x": 92, "y": 156 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Goro, a shrewd traveling curio merchant of Kyoto in a woven straw hat. His wooden pack rattles with oddities gathered from every ward of the capital."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "traded_merchant" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Curio Peddler Goro",
+              "portrait": "npc_merchant",
+              "text": "\"That Moon-Plum Sachet will fetch a small fortune at the Eastern Market! Put that cedar linchpin and ivory tuning key to noble use, my lord.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Curio Peddler Goro",
+              "portrait": "npc_merchant",
+              "text": "\"Ah, a courtier with fine sleeves! I have a sturdy Cedar Carriage Pin and a rare Ivory Biwa Key - yours in trade for one genuine palace perfume sachet!\"",
+              "choices": [
+                {
+                  "label": "1. Trade your Moon-Plum Sachet for his wares",
+                  "condition": { "hasItem": "incense_sachet" },
+                  "actions": [
+                    { "type": "removeItem", "itemId": "incense_sachet" },
+                    { "type": "giveItem", "itemId": "cedar_pin" },
+                    { "type": "giveItem", "itemId": "biwa_key" },
+                    { "type": "setFlag", "key": "traded_merchant", "value": true },
+                    { "type": "addScore", "points": 5, "onceFlag": "score_merchant" },
+                    { "type": "playSound", "sound": "pickup" },
+                    {
+                      "type": "say",
+                      "speaker": "Curio Peddler Goro",
+                      "portrait": "npc_merchant",
+                      "text": "\"A fair bargain! Take this Carved Cedar Pin for that stranded cart - and this Ivory Biwa Key for the blind monk down by the Kamo River!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Ask what's happening across Kyoto tonight",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Curio Peddler Goro",
+                      "portrait": "npc_merchant",
+                      "text": "\"Four arbiters guard tonight's Harvest Moon Banquet: the Silk Dyer to the West, the Incense Judge to the East, and the Kemari Court and Kamo River to the North!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "3. Tip your fan and depart",
+                  "actions": [{ "type": "closeDialogue" }]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "incense_sachet": [
+          { "type": "removeItem", "itemId": "incense_sachet" },
+          { "type": "giveItem", "itemId": "cedar_pin" },
+          { "type": "giveItem", "itemId": "biwa_key" },
+          { "type": "setFlag", "key": "traded_merchant", "value": true },
+          { "type": "addScore", "points": 5, "onceFlag": "score_merchant" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Curio Peddler Goro",
+            "portrait": "npc_merchant",
+            "text": "\"Sublime fragrance! In return, take this Carved Cedar Pin and this Ivory Biwa Key. May they open doors - and hearts!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "attendant_koremitsu",
+      "name": "Attendant Koremitsu",
+      "kind": "person",
+      "bounds": { "x": 196, "y": 100, "w": 42, "h": 50 },
+      "walkTo": { "x": 182, "y": 152 },
+      "facing": "right",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "fixed_oxcart" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Attendant Koremitsu",
+              "portrait": "npc_attendant",
+              "text": "\"My deepest gratitude, Lord Hikaru! Remember Lady Aoi's whisper: Lord Kamo loathes sweet clove - only mountain cedar resin and bitter orange peel move his heart.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Attendant Koremitsu",
+              "portrait": "npc_attendant",
+              "text": "\"Disaster, my lord! Lady Aoi's ox-cart snapped its wooden axle linchpin right on Suzaku Avenue! If only someone nearby sold a sturdy cedar pin...\""
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "cedar_pin": [
+          { "type": "removeItem", "itemId": "cedar_pin" },
+          { "type": "setFlag", "key": "fixed_oxcart", "value": true },
+          { "type": "giveItem", "itemId": "autumn_swatch" },
+          { "type": "addScore", "points": 7, "onceFlag": "score_oxcart" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Lady Aoi (from carriage)",
+            "portrait": "lady_fujitsubo",
+            "text": "You tap the cedar linchpin neatly into the hub! Lady Aoi parts the carriage curtain: \"How gallant! Take my Autumn Maple Silk Swatch for the Silk Dyer - and remember: Lord Kamo's incense heart yearns for mountain cedar resin and bitter orange peel, never sweet clove!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "ox_cart",
+      "name": "Lady Aoi's Gissha Ox-Cart",
+      "kind": "object",
+      "bounds": { "x": 236, "y": 54, "w": 78, "h": 92 },
+      "walkTo": { "x": 196, "y": 154 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "if",
+          "condition": { "flag": "fixed_oxcart" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "The black-and-gold lacquer carriage sits steady on its wheels once more."
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "An aristocratic lacquer carriage tilting dangerously - its wooden wheel linchpin has sheared cleanly off."
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "cedar_pin": [
+          { "type": "removeItem", "itemId": "cedar_pin" },
+          { "type": "setFlag", "key": "fixed_oxcart", "value": true },
+          { "type": "giveItem", "itemId": "autumn_swatch" },
+          { "type": "addScore", "points": 7, "onceFlag": "score_oxcart" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Lady Aoi (from carriage)",
+            "portrait": "lady_fujitsubo",
+            "text": "You secure the wheel with effortless grace! Lady Aoi gifts you her Autumn Maple Silk Swatch and whispers: \"Lord Kamo's incense judge craves mountain cedar resin and bitter orange peel, never sweet clove!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_west_dyer",
+      "name": "<- West: Silk Dyer's Courtyard",
+      "kind": "exit",
+      "bounds": { "x": 0, "y": 80, "w": 36, "h": 96 },
+      "walkTo": { "x": 28, "y": 148 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "silk_dyer", "spawnX": 274, "spawnY": 168, "facing": "left" }
+      ]
+    },
+    {
+      "id": "exit_east_incense",
+      "name": "East: Takimono Incense Chamber ->",
+      "kind": "exit",
+      "bounds": { "x": 276, "y": 146, "w": 44, "h": 54 },
+      "walkTo": { "x": 266, "y": 176 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "incense_chamber", "spawnX": 54, "spawnY": 168, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_nw_kemari",
+      "name": "North-West: Kemari Courtyard ->",
+      "kind": "exit",
+      "bounds": { "x": 86, "y": 68, "w": 52, "h": 38 },
+      "walkTo": { "x": 124, "y": 106 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "kemari_courtyard", "spawnX": 154, "spawnY": 182, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_ne_river",
+      "name": "North-East: Kamo River Canal ->",
+      "kind": "exit",
+      "bounds": { "x": 182, "y": 68, "w": 52, "h": 38 },
+      "walkTo": { "x": 186, "y": 106 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "kamo_river", "spawnX": 258, "spawnY": 176, "facing": "left" }
+      ]
+    },
+    {
+      "id": "exit_north_banquet",
+      "name": "Imperial Banquet Gate",
+      "kind": "exit",
+      "bounds": { "x": 140, "y": 54, "w": 40, "h": 34 },
+      "walkTo": { "x": 158, "y": 98 },
+      "onWalk": [
+        {
+          "type": "if",
+          "condition": { "flag": "seal_hue" },
+          "then": [
+            {
+              "type": "if",
+              "condition": { "flag": "seal_scent" },
+              "then": [
+                {
+                  "type": "if",
+                  "condition": { "flag": "seal_grace" },
+                  "then": [
+                    {
+                      "type": "if",
+                      "condition": { "flag": "seal_sound" },
+                      "then": [
+                        { "type": "playSound", "sound": "score" },
+                        { "type": "changeScene", "sceneId": "imperial_banquet", "spawnX": 160, "spawnY": 182, "facing": "right" }
+                      ],
+                      "else": [
+                        {
+                          "type": "say",
+                          "speaker": "Imperial Herald",
+                          "text": "\"You still lack the Seal of Sound from the Kamo River Canal to enter the Harvest Moon Banquet!\""
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "say",
+                      "speaker": "Imperial Herald",
+                      "text": "\"You still lack the Seal of Grace from the Kemari Courtyard!\""
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Imperial Herald",
+                  "text": "\"You still lack the Seal of Scent from Lord Kamo's Incense Chamber!\""
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Imperial Herald",
+              "text": "\"Only a noble bearing all Four Seals of the Court - Hue, Scent, Grace, and Sound - may enter tonight's Harvest Moon Banquet!\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit_south_garden",
+      "name": "South: Palace Garden",
+      "kind": "exit",
+      "bounds": { "x": 110, "y": 182, "w": 100, "h": 18 },
+      "walkTo": { "x": 156, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "palace_garden", "spawnX": 102, "spawnY": 88, "facing": "right" }
+      ]
+    }
+  ]
+}

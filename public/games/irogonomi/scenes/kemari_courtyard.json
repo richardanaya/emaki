@@ -1,0 +1,140 @@
+{
+  "id": "kemari_courtyard",
+  "name": "Kemari Kickball Courtyard",
+  "musicId": "garden",
+  "playerStart": { "x": 154, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 12, "color": "#ffc4dc" }
+  ],
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/kemari_courtyard_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/kemari_courtyard_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/kemari_courtyard_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_captain",
+      "spriteId": "npc_captain",
+      "x": 204,
+      "y": 144,
+      "height": 90,
+      "sortY": 144,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "captain_narimichi",
+      "name": "Captain Narimichi (Kemari Master)",
+      "kind": "person",
+      "bounds": { "x": 180, "y": 92, "w": 48, "h": 56 },
+      "walkTo": { "x": 158, "y": 150 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Captain Fujiwara no Narimichi - legend says he can keep a deerskin kemari ball aloft for a thousand kicks without ruffling his sleeve."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "seal_grace" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Captain Narimichi",
+              "portrait": "npc_captain",
+              "text": "\"'Ari! Ya! O!' By the gods, Hikaru - a mid-kick waka with pine-dusted soles! You've earned every thread of the Seal of Grace.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "flag": "dusted_slippers" },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Captain Narimichi",
+                  "portrait": "npc_captain",
+                  "text": "\"Aha! Pine resin on your tabi soles - now you're serious! Ready for the courtly volley? Call the proper Heian kemari rhythm as you kick!\"",
+                  "choices": [
+                    {
+                      "label": "1. Call 'Ari!  -  Ya!  -  O!' with poise",
+                      "actions": [
+                        { "type": "setFlag", "key": "seal_grace", "value": true },
+                        { "type": "addScore", "points": 12, "onceFlag": "score_seal_grace" },
+                        { "type": "playSound", "sound": "score" },
+                        {
+                          "type": "say",
+                          "speaker": "Captain Narimichi",
+                          "portrait": "npc_captain",
+                          "text": "Three effortless arcs beneath the autumn maple - your eboshi hat never even tilts! Narimichi laughs in admiration: \"Grace incarnate! Take the SEAL OF GRACE (3/4)!\""
+                        }
+                      ]
+                    },
+                    {
+                      "label": "2. Kick wildly while shouting 'Banzai!'",
+                      "actions": [
+                        {
+                          "type": "say",
+                          "speaker": "Captain Narimichi",
+                          "portrait": "npc_captain",
+                          "text": "\"Good heavens, this is courtly Kemari, not a tavern brawl! The traditional rhythmic calls are 'Ari, Ya, O!' Try again.\""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Captain Narimichi",
+                  "portrait": "npc_captain",
+                  "text": "\"You want my Seal of Grace, Hikaru? Your slick palace slippers would skid on this raked gravel! Bring pine resin from the northern Bamboo Onsen to grip your soles, then face my volley!\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "mountain_resin": [
+          { "type": "setFlag", "key": "dusted_slippers", "value": true },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Lord Hikaru",
+            "portrait": "player_idle",
+            "text": "You dust the soles of your white tabi with aromatic mountain pine resin - instant footing! Now talk to Captain Narimichi to begin the Kemari volley!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_north_onsen",
+      "name": "North Path: Misty Bamboo Onsen ->",
+      "kind": "exit",
+      "bounds": { "x": 116, "y": 54, "w": 66, "h": 42 },
+      "walkTo": { "x": 148, "y": 106 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "bamboo_onsen", "spawnX": 118, "spawnY": 182, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_south_suzaku",
+      "name": "South: Return to Suzaku Avenue",
+      "kind": "exit",
+      "bounds": { "x": 96, "y": 182, "w": 124, "h": 18 },
+      "walkTo": { "x": 154, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 124, "spawnY": 114, "facing": "right" }
+      ]
+    }
+  ]
+}
