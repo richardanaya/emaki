@@ -36,7 +36,15 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
   return m;
 }
 
-function bindMobileControls(engine: EmakiEngine): void {
+function shortVerbLabel(manifest: GameManifest, key: string, fallback: string): string {
+  const custom = manifest.ui.mobileVerbLabels?.[key];
+  if (custom) return custom.toUpperCase();
+  const full = manifest.ui.verbLabels?.[key];
+  if (!full) return fallback;
+  return full.split(/[ /]/)[0].slice(0, 6).toUpperCase();
+}
+
+function bindMobileControls(engine: EmakiEngine, manifest: GameManifest): void {
   const root = document.getElementById('mobile-controls');
   if (!root) return;
 
@@ -46,11 +54,17 @@ function bindMobileControls(engine: EmakiEngine): void {
   const dirBtns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
 
   verbBtns.forEach((btn) => {
+    const verb = btn.dataset.verb as Verb;
+    btn.textContent = shortVerbLabel(manifest, verb, verb.toUpperCase());
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      engine.selectVerb(btn.dataset.verb as Verb);
+      engine.selectVerb(verb);
     });
   });
+
+  if (bagBtn) {
+    bagBtn.textContent = shortVerbLabel(manifest, 'bag', 'BAG');
+  }
 
   bagBtn?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -114,8 +128,8 @@ async function boot(): Promise<void> {
     document.head.appendChild(link);
   }
 
-  const engine = new EmakiEngine(canvas, manifest, crtOverlay);
-  bindMobileControls(engine);
+  const engine = new EmakiEngine(canvas, manifest, crtOverlay, gameBase);
+  bindMobileControls(engine, manifest);
 }
 
 void boot();

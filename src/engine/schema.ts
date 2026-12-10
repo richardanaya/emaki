@@ -65,6 +65,7 @@ export interface GameManifest {
     scoreLabel: string;
     progressLabel?: string;
     verbLabels: Record<string, string>;
+    mobileVerbLabels?: Record<string, string>;
     defaultMessages: {
       look: string;
       hand: string;

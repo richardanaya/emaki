@@ -51,6 +51,14 @@
       "bag": "Inventory Bag",
       "settings": "Options, Saves & Map"
     },
+    "mobileVerbLabels": {
+      "walk": "WALK",
+      "look": "LOOK",
+      "hand": "HAND",
+      "talk": "TALK",
+      "flirt": "FAN",
+      "bag": "BAG"
+    },
     "defaultMessages": {
       "look": "You observe {name} with a refined Heian eye.",
       "hand": "You cannot take or move {name}.",

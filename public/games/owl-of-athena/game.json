@@ -51,6 +51,14 @@
       "bag": "Scholar's Satchel",
       "settings": "Options, Saves & Map"
     },
+    "mobileVerbLabels": {
+      "walk": "WALK",
+      "look": "LOOK",
+      "hand": "TAKE",
+      "talk": "TALK",
+      "flirt": "REASON",
+      "bag": "BAG"
+    },
     "defaultMessages": {
       "look": "You examine {name} with a philosopher's eye.",
       "hand": "You cannot take or move {name}.",

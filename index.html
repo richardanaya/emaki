@@ -201,16 +201,32 @@
         <button class="m-btn" data-verb="look" type="button">LOOK</button>
         <button class="m-btn" data-verb="hand" type="button">HAND</button>
         <button class="m-btn" data-verb="talk" type="button">TALK</button>
-        <button class="m-btn" data-verb="flirt" type="button">FAN</button>
+        <button class="m-btn" data-verb="flirt" type="button">ACT</button>
         <button class="m-btn" data-action="bag" type="button">BAG</button>
         <button class="m-btn" data-action="settings" type="button">MENU</button>
       </div>
       <div class="mobile-pad-row">
         <div class="dpad">
-          <button class="m-btn up" data-dir="w" type="button">▲</button>
-          <button class="m-btn left" data-dir="a" type="button">◀</button>
-          <button class="m-btn down" data-dir="s" type="button">▼</button>
-          <button class="m-btn right" data-dir="d" type="button">▶</button>
+          <button class="m-btn up" data-dir="w" type="button" aria-label="Up">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <polygon points="7,2 13,11 1,11" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="m-btn left" data-dir="a" type="button" aria-label="Left">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <polygon points="2,7 11,1 11,13" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="m-btn down" data-dir="s" type="button" aria-label="Down">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <polygon points="7,12 1,3 13,3" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="m-btn right" data-dir="d" type="button" aria-label="Right">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <polygon points="12,7 3,1 3,13" fill="currentColor" />
+            </svg>
+          </button>
         </div>
         <div class="mobile-hint">
           Tap scene to walk &amp; interact.<br />

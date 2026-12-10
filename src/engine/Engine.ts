@@ -59,6 +59,7 @@ export class EmakiEngine {
   private crtOverlay: HTMLElement | null;
 
   private manifest: GameManifest;
+  private gameBase: string;
   private sprites = new SpriteBank();
   private audio = new AudioManager();
   private saves: SaveManager;
@@ -131,7 +132,8 @@ export class EmakiEngine {
   constructor(
     canvas: HTMLCanvasElement,
     manifest: GameManifest,
-    crtOverlay: HTMLElement | null = null
+    crtOverlay: HTMLElement | null = null,
+    gameBase = ''
   ) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
@@ -141,6 +143,7 @@ export class EmakiEngine {
     this.crtOverlay = crtOverlay;
 
     this.manifest = manifest;
+    this.gameBase = gameBase;
     this.saves = new SaveManager(manifest.storagePrefix);
     this.audio.configure(manifest.audio.sfx, manifest.audio.music);
 
@@ -247,6 +250,11 @@ export class EmakiEngine {
 
   // --- Multi-Scene Loading ---
 
+  private resolveGameUrl(path: string): string {
+    if (!this.gameBase || /^(https?:|\/|data:)/.test(path)) return path;
+    return `${this.gameBase.replace(/\/$/, '')}/${path.replace(/^\.\//, '')}`;
+  }
+
   private async ensureSceneLoaded(sceneId: string): Promise<{
     def: SceneDefinition;
     maps: SceneMaps;
@@ -257,6 +265,17 @@ export class EmakiEngine {
       if (!url) throw new Error(`Unknown scene: ${sceneId}`);
       const resp = await fetch(url);
       def = (await resp.json()) as SceneDefinition;
+      // Resolve any relative asset URLs inside scene JSON against gameBase
+      def.assets.baseBg = this.resolveGameUrl(def.assets.baseBg);
+      if (def.assets.depth) def.assets.depth = this.resolveGameUrl(def.assets.depth);
+      if (def.assets.normals) def.assets.normals = this.resolveGameUrl(def.assets.normals);
+      if (def.assets.walkmask) def.assets.walkmask = this.resolveGameUrl(def.assets.walkmask);
+      if (def.assets.layers) {
+        def.assets.layers = def.assets.layers.map((l) => ({
+          ...l,
+          url: this.resolveGameUrl(l.url)
+        }));
+      }
       this.sceneDefs.set(sceneId, def);
     }
 
