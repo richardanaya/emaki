@@ -1,0 +1,169 @@
+{
+  "id": "piraeus_harbor",
+  "name": "Harbor of Piraeus at Dusk",
+  "musicId": "athens",
+  "playerStart": { "x": 258, "y": 124, "facing": "left" },
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/piraeus_harbor_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/piraeus_harbor_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/piraeus_harbor_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_nikias",
+      "spriteId": "npc_nikias",
+      "x": 204,
+      "y": 154,
+      "height": 88,
+      "sortY": 154,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "captain_nikias",
+      "name": "Captain Nikias of the Trireme Watch",
+      "kind": "person",
+      "bounds": { "x": 180, "y": 96, "w": 48, "h": 62 },
+      "walkTo": { "x": 164, "y": 164 },
+      "facing": "right",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "clue_key" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Captain Nikias",
+              "portrait": "npc_nikias",
+              "text": "\"My sworn testimony is on your wax tablet and that Bronze Sanctum Key is yours. Stop Archon Lysander beneath the Parthenon before he ships Athena's Owl out to sea!\""
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "flag": "nikias_convinced" },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Captain Nikias",
+                  "portrait": "npc_nikias",
+                  "text": "\"I'll hand over the confiscated Bronze Sanctum Key the instant I have an official Wax Tablet to sign my harbor testimony!\""
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Captain Nikias",
+                  "portrait": "npc_nikias",
+                  "text": "\"Hold, scholar. A hundred ships dock at Piraeus daily - if you think smugglers hid something stolen from the Parthenon, bring me hard physical proof from the treasury!\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "wax_seal": [
+          { "type": "setFlag", "key": "nikias_convinced", "value": true },
+          { "type": "addScore", "points": 8, "onceFlag": "score_nikias_proof" },
+          { "type": "playSound", "sound": "flirt" },
+          {
+            "type": "if",
+            "condition": { "hasItem": "wax_tablet" },
+            "then": [
+              { "type": "removeItem", "itemId": "wax_tablet" },
+              { "type": "setFlag", "key": "clue_key", "value": true },
+              { "type": "giveItem", "itemId": "bronze_key" },
+              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "\"That's Archon Lysander's private trireme seal!\" Nikias etches his sworn harbor manifest onto Aspasia's Wax Tablet and presses a heavy Bronze Sanctum Key into your palm: \"Confiscated from his runner at sunset - take it to the Parthenon!\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "\"By Poseidon - that crimson seal belongs to Archon Lysander's private ship! My men seized a Bronze Sanctum Key from his runner, yet I need a blank Wax Tablet to record my sworn testimony before releasing it.\""
+              }
+            ]
+          }
+        ],
+        "cracked_drachma": [
+          { "type": "setFlag", "key": "nikias_convinced", "value": true },
+          { "type": "addScore", "points": 8, "onceFlag": "score_nikias_proof" },
+          { "type": "playSound", "sound": "flirt" },
+          {
+            "type": "if",
+            "condition": { "hasItem": "wax_tablet" },
+            "then": [
+              { "type": "removeItem", "itemId": "wax_tablet" },
+              { "type": "setFlag", "key": "clue_key", "value": true },
+              { "type": "giveItem", "itemId": "bronze_key" },
+              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "\"A cracked drachma from Archon Lysander's smuggler ring!\" Nikias signs Aspasia's Wax Tablet and hands over the confiscated Bronze Sanctum Key!"
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "\"That cracked coin marks Archon Lysander's smugglers! Bring me a Wax Tablet from the Agora so I can sign my sworn manifest and hand you the Bronze Sanctum Key.\""
+              }
+            ]
+          }
+        ],
+        "wax_tablet": [
+          {
+            "type": "if",
+            "condition": { "flag": "nikias_convinced" },
+            "then": [
+              { "type": "removeItem", "itemId": "wax_tablet" },
+              { "type": "setFlag", "key": "clue_key", "value": true },
+              { "type": "giveItem", "itemId": "bronze_key" },
+              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "Nikias inscribes his sworn testimony onto the wax tablet and hands you the heavy Bronze Sanctum Key. \"Now expose Lysander beneath the Parthenon!\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Captain Nikias",
+                "portrait": "npc_nikias",
+                "text": "\"A clean wax tablet, indeed - yet show me physical proof from the Parthenon first so I know whom I'm testifying against!\""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_north_agora",
+      "name": "North Road: Return to Athenian Agora",
+      "kind": "exit",
+      "bounds": { "x": 236, "y": 88, "w": 68, "h": 48 },
+      "walkTo": { "x": 262, "y": 124 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 160, "spawnY": 180, "facing": "right" }
+      ]
+    }
+  ]
+}

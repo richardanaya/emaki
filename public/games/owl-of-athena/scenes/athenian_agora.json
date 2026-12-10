@@ -1,0 +1,166 @@
+{
+  "id": "athenian_agora",
+  "name": "The Athenian Agora",
+  "musicId": "athens",
+  "playerStart": { "x": 168, "y": 116, "facing": "right" },
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/athenian_agora_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/athenian_agora_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/athenian_agora_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_aspasia",
+      "spriteId": "npc_aspasia",
+      "x": 92,
+      "y": 154,
+      "height": 84,
+      "sortY": 154,
+      "shadow": true
+    },
+    {
+      "id": "entity_kleon",
+      "spriteId": "npc_kleon",
+      "x": 244,
+      "y": 156,
+      "height": 88,
+      "sortY": 156,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "aspasia",
+      "name": "Aspasia the Scholar",
+      "kind": "person",
+      "bounds": { "x": 70, "y": 98, "w": 46, "h": 60 },
+      "walkTo": { "x": 120, "y": 162 },
+      "facing": "left",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "got_tablet" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Aspasia",
+              "portrait": "npc_aspasia",
+              "text": "\"Check the Kerameikos Kiln to the West for the dye and shard, Socrates in the Painted Stoa to the East for the cipher, and Piraeus Harbor to the South for the trireme mark.\""
+            }
+          ],
+          "else": [
+            { "type": "setFlag", "key": "got_tablet", "value": true },
+            { "type": "giveItem", "itemId": "wax_tablet" },
+            { "type": "addScore", "points": 6, "onceFlag": "score_aspasia" },
+            { "type": "playSound", "sound": "pickup" },
+            {
+              "type": "say",
+              "speaker": "Aspasia",
+              "portrait": "npc_aspasia",
+              "text": "\"Kallias! Kleon boasts of defending Athena, yet look at his fresh murex-purple hem - paid in cracked drachmas from Piraeus Harbor! Take my Wax Tablet to record sworn harbor testimony.\""
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Aspasia",
+          "portrait": "npc_aspasia",
+          "text": "\"Clear reasoning suits you, Kallias. Seek Socrates in the Painted Stoa to the East - he alone understands the Owl's astronomical cipher.\""
+        }
+      ]
+    },
+    {
+      "id": "kleon",
+      "name": "Kleon the Demagogue",
+      "kind": "person",
+      "bounds": { "x": 222, "y": 98, "w": 46, "h": 62 },
+      "walkTo": { "x": 212, "y": 164 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Kleon waves his arms dramatically - his cloak hem bears a bright, unmistakable stain of royal murex-purple dye."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "say",
+          "speaker": "Kleon",
+          "portrait": "npc_kleon",
+          "text": "\"Out of my way, islander! Phidias stole the Bronze Owl, and by dawn the Assembly will exile him! I know nothing of Piraeus smugglers or any secret cave!\""
+        }
+      ],
+      "onUseItem": {
+        "cracked_drachma": [
+          { "type": "addScore", "points": 6, "onceFlag": "score_kleon_slip" },
+          { "type": "playSound", "sound": "flirt" },
+          {
+            "type": "say",
+            "speaker": "Kleon",
+            "portrait": "npc_kleon",
+            "text": "Kleon's eyes widen at the cracked coin! \"Where did you - I mean, Archon Lysander swore nobody went near the Olive Grove Observatory! Silence, islander!\""
+          }
+        ]
+      },
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "player_idle",
+          "text": "\"Curious how loudly you defend a treasury whose murex dye stains your own hem, Kleon. Hard proof will settle this before dawn.\""
+        }
+      ]
+    },
+    {
+      "id": "exit_north_acropolis",
+      "name": "North: Steps of the Acropolis",
+      "kind": "exit",
+      "bounds": { "x": 144, "y": 64, "w": 48, "h": 48 },
+      "walkTo": { "x": 168, "y": 114 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "acropolis_steps", "spawnX": 116, "spawnY": 180, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_west_kiln",
+      "name": "<- West: Kerameikos Potter's Kiln",
+      "kind": "exit",
+      "bounds": { "x": 0, "y": 100, "w": 38, "h": 88 },
+      "walkTo": { "x": 28, "y": 156 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "kerameikos_kiln", "spawnX": 274, "spawnY": 164, "facing": "left" }
+      ]
+    },
+    {
+      "id": "exit_east_stoa",
+      "name": "East: The Painted Stoa ->",
+      "kind": "exit",
+      "bounds": { "x": 282, "y": 100, "w": 38, "h": 88 },
+      "walkTo": { "x": 290, "y": 156 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "painted_stoa", "spawnX": 46, "spawnY": 168, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_south_harbor",
+      "name": "South: Piraeus Harbor",
+      "kind": "exit",
+      "bounds": { "x": 116, "y": 182, "w": 88, "h": 18 },
+      "walkTo": { "x": 160, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "piraeus_harbor", "spawnX": 258, "spawnY": 124, "facing": "left" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "id": "sanctum_of_athena",
+  "name": "The Hidden Cave of Athena",
+  "musicId": "athens",
+  "playerStart": { "x": 160, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 10, "color": "#a8e6ff" }
+  ],
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_owl",
+      "spriteId": "owl_statue",
+      "x": 160,
+      "y": 134,
+      "height": 34,
+      "sortY": 134,
+      "shadow": true
+    },
+    {
+      "id": "entity_lysander",
+      "spriteId": "npc_lysander",
+      "x": 202,
+      "y": 146,
+      "height": 86,
+      "sortY": 146,
+      "shadow": true
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": { "notFlag": "cave_intro" },
+      "then": [
+        { "type": "setFlag", "key": "cave_intro", "value": true },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "portrait": "player_idle",
+          "text": "A silver shaft of moonlight pierces the cavern beneath the Acropolis! Upon the altar gleams the sacred Bronze Owl of Athena - and beside it stands the hooded conspirator, Archon Lysander!"
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "archon_lysander",
+      "name": "Archon Lysander",
+      "kind": "person",
+      "bounds": { "x": 176, "y": 88, "w": 52, "h": 62 },
+      "walkTo": { "x": 156, "y": 156 },
+      "facing": "right",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "say",
+          "speaker": "Archon Lysander",
+          "portrait": "npc_lysander",
+          "text": "\"How did an island nobody unlock the star-door?! Stay back, Kallias! Once I melt down this bronze charter and blame Phidias, the silver of Laurion is mine!\"",
+          "choices": [
+            {
+              "label": "1. Present the Trireme Seal, Nikias's testimony, and Socrates's truth",
+              "actions": [
+                { "type": "addScore", "points": 10, "onceFlag": "score_finale" },
+                {
+                  "type": "victory",
+                  "title": "GLAUX: WISDOM RESTORED",
+                  "subtitle": "DAWN OVER THE ACROPOLIS",
+                  "lines": [
+                    "Caught by unbroken logic - your crimson trireme seal,",
+                    "Captain Nikias's sworn manifest, and the fresh murex dye -",
+                    "Archon Lysander lowers his lantern in silence.",
+                    "",
+                    "As dawn breaks over the Great Panathenaea, you restore",
+                    "the gleaming Bronze Owl to the Parthenon and clear Phidias.",
+                    "Even Socrates smiles: 'Not bad for an islander.'"
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "2. Demand he surrender without offering proof",
+              "actions": [
+                {
+                  "type": "say",
+                  "speaker": "Archon Lysander",
+                  "portrait": "npc_lysander",
+                  "text": "\"Empty threats mean nothing in Athens! Only irrefutable evidence will stop me.\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "player_idle",
+          "text": "\"Reason leaves you no escape, Lysander. Speak with me and face the evidence gathered across Athens.\""
+        }
+      ]
+    },
+    {
+      "id": "sacred_owl",
+      "name": "The Bronze Owl of Athena",
+      "kind": "object",
+      "bounds": { "x": 140, "y": 100, "w": 40, "h": 38 },
+      "walkTo": { "x": 156, "y": 154 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The sacred Glaux of Athens gleams in silver moonlight, its sapphire eyes untouched and its astronomical rings intact."
+        }
+      ]
+    },
+    {
+      "id": "exit_south_treasury",
+      "name": "South: Return to Parthenon Treasury",
+      "kind": "exit",
+      "bounds": { "x": 100, "y": 182, "w": 120, "h": 18 },
+      "walkTo": { "x": 160, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "parthenon_treasury", "spawnX": 236, "spawnY": 154, "facing": "left" }
+      ]
+    }
+  ]
+}

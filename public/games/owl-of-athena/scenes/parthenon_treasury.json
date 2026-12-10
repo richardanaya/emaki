@@ -1,0 +1,182 @@
+{
+  "id": "parthenon_treasury",
+  "name": "Parthenon Inner Treasury",
+  "musicId": "athens",
+  "playerStart": { "x": 148, "y": 182, "facing": "right" },
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/parthenon_treasury_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/parthenon_treasury_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/parthenon_treasury_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_chrysis",
+      "spriteId": "npc_chrysis",
+      "x": 118,
+      "y": 142,
+      "height": 84,
+      "sortY": 142,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "priestess_chrysis",
+      "name": "Priestess Chrysis",
+      "kind": "person",
+      "bounds": { "x": 96, "y": 88, "w": 46, "h": 58 },
+      "walkTo": { "x": 148, "y": 152 },
+      "facing": "left",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "say",
+          "speaker": "Priestess Chrysis",
+          "portrait": "npc_chrysis",
+          "text": "\"The Owl pedestal stands bare, Kallias. Only the bronze door on the right leads down to Athena's hidden cave - yet its lock requires both a Bronze Sanctum Key and the Astronomer's Star Word!\""
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Priestess Chrysis",
+          "portrait": "npc_chrysis",
+          "text": "\"Wisdom favors calm inquiry, young scholar. Inspect the empty pedestal closely - thieves always leave traces.\""
+        }
+      ]
+    },
+    {
+      "id": "owl_pedestal",
+      "name": "Empty Pedestal of the Owl",
+      "kind": "object",
+      "bounds": { "x": 168, "y": 90, "w": 44, "h": 48 },
+      "walkTo": { "x": 188, "y": 146 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "if",
+          "condition": { "flag": "clue_wax" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "The bronze mounting grooves gleam cleanly where you lifted the crimson trireme wax seal."
+            }
+          ],
+          "else": [
+            {
+              "type": "addScore",
+              "points": 4,
+              "onceFlag": "score_inspect_pedestal"
+            },
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "player_idle",
+              "text": "Wait! Deep inside the narrow bronze groove are a wedged silver coin and a smear of crimson wax - far too tight for bare fingers. Precision calipers could extract them intact."
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "calipers": [
+          {
+            "type": "if",
+            "condition": { "flag": "clue_wax" },
+            "then": [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "You already extracted the wax seal and cracked drachma from the pedestal."
+              }
+            ],
+            "else": [
+              { "type": "setFlag", "key": "clue_wax", "value": true },
+              { "type": "giveItem", "itemId": "wax_seal" },
+              { "type": "giveItem", "itemId": "cracked_drachma" },
+              { "type": "addScore", "points": 10, "onceFlag": "score_wax_clue" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "player_idle",
+                "text": "Aha! With Phidias's brass calipers you lift out a Crimson Trireme Wax Seal AND a Cracked Silver Drachma! This points straight to the harbor smugglers of Piraeus - and someone in the Agora!"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sanctum_door",
+      "name": "Bronze Cave Archway",
+      "kind": "exit",
+      "bounds": { "x": 228, "y": 76, "w": 44, "h": 62 },
+      "walkTo": { "x": 248, "y": 148 },
+      "onWalk": [
+        {
+          "type": "if",
+          "condition": { "flag": "clue_key" },
+          "then": [
+            {
+              "type": "if",
+              "condition": { "flag": "knows_password" },
+              "then": [
+                { "type": "playSound", "sound": "score" },
+                { "type": "changeScene", "sceneId": "sanctum_of_athena", "spawnX": 160, "spawnY": 182, "facing": "right" }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Kallias",
+                  "portrait": "player_idle",
+                  "text": "I have the Bronze Key, yet the star-dial lock refuses to turn without the Astronomer's Star Word from the Olive Grove Observatory!"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "player_idle",
+              "text": "Sealed tight with an olive-shaped keyhole and an astronomical ring. I need both the Bronze Sanctum Key and the Star Word."
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "bronze_key": [
+          {
+            "type": "if",
+            "condition": { "flag": "knows_password" },
+            "then": [
+              { "type": "playSound", "sound": "score" },
+              { "type": "changeScene", "sceneId": "sanctum_of_athena", "spawnX": 160, "spawnY": 182, "facing": "right" }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "player_idle",
+                "text": "The Bronze Key fits the keyhole, yet the star-ring won't release without Meton's Star Word from the Olive Grove Observatory."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_south_steps",
+      "name": "South: Acropolis Steps",
+      "kind": "exit",
+      "bounds": { "x": 80, "y": 182, "w": 160, "h": 18 },
+      "walkTo": { "x": 152, "y": 188 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "acropolis_steps", "spawnX": 122, "spawnY": 124, "facing": "right" }
+      ]
+    }
+  ]
+}

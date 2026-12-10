@@ -1,0 +1,168 @@
+{
+  "id": "olive_grove",
+  "name": "Sacred Olive Grove & Observatory",
+  "musicId": "athens",
+  "playerStart": { "x": 74, "y": 182, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 10, "color": "#d4e8b4" }
+  ],
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/olive_grove_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/olive_grove_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/olive_grove_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_meton",
+      "spriteId": "npc_meton",
+      "x": 196,
+      "y": 146,
+      "height": 84,
+      "sortY": 146,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "meton",
+      "name": "Meton the Astronomer",
+      "kind": "person",
+      "bounds": { "x": 172, "y": 90, "w": 48, "h": 58 },
+      "walkTo": { "x": 152, "y": 156 },
+      "facing": "right",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "knows_password" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Meton",
+              "portrait": "npc_meton",
+              "text": "\"The bronze armillary sphere has aligned to Glaux! Speak the Star Word at the Parthenon's hidden bronze door: 'Sophia sees in the dark.'\""
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "flag": "brazier_lit" },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Meton",
+                  "portrait": "npc_meton",
+                  "text": "\"Ah, bright Lemnian flame! Now show me Socrates's Star Chart so I can align the bronze armillary sphere to Athena's Owl!\""
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Meton",
+                  "portrait": "npc_meton",
+                  "text": "\"Blast this dusk darkness! My observatory brazier ran dry of lamp oil - without Lemnian oil to light the dais and a proper Star Chart, I cannot read the Parthenon's astronomical lock!\""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "lamp_oil": [
+          { "type": "removeItem", "itemId": "lamp_oil" },
+          { "type": "setFlag", "key": "brazier_lit", "value": true },
+          { "type": "addScore", "points": 6, "onceFlag": "score_lit_brazier" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "if",
+            "condition": { "hasItem": "star_chart" },
+            "then": [
+              { "type": "removeItem", "itemId": "star_chart" },
+              { "type": "setFlag", "key": "knows_password", "value": true },
+              { "type": "addScore", "points": 6, "onceFlag": "score_star_word" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Meton",
+                "portrait": "npc_meton",
+                "text": "Golden flame leaps up! Meton spreads Socrates's Star Chart and turns the armillary rings: \"Behold! The cipher reveals the Star Word for the Parthenon's bronze cave door: 'Sophia sees in the dark!'\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Meton",
+                "portrait": "npc_meton",
+                "text": "Warm golden flame illuminates the marble dais! \"Splendid oil! Now bring me Socrates's Star Chart from the Painted Stoa.\""
+              }
+            ]
+          }
+        ],
+        "star_chart": [
+          {
+            "type": "if",
+            "condition": { "flag": "brazier_lit" },
+            "then": [
+              { "type": "removeItem", "itemId": "star_chart" },
+              { "type": "setFlag", "key": "knows_password", "value": true },
+              { "type": "addScore", "points": 6, "onceFlag": "score_star_word" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Meton",
+                "portrait": "npc_meton",
+                "text": "By the warm glow of the brazier, Meton aligns the bronze rings to the constellation Glaux! \"Eureka! The Star Word to unlock the Parthenon's bronze cave door is: 'Sophia sees in the dark!'\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Meton",
+                "portrait": "npc_meton",
+                "text": "\"I can barely see the ink in this twilight! Light my stone brazier with Lemnian Lamp Oil from the Kerameikos first.\""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "armillary_brazier",
+      "name": "Bronze Armillary Sphere & Brazier",
+      "kind": "object",
+      "bounds": { "x": 100, "y": 80, "w": 68, "h": 68 },
+      "walkTo": { "x": 134, "y": 158 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Interlocking bronze celestial rings poised above a dry stone oil brazier."
+        }
+      ],
+      "onUseItem": {
+        "lamp_oil": [
+          { "type": "removeItem", "itemId": "lamp_oil" },
+          { "type": "setFlag", "key": "brazier_lit", "value": true },
+          { "type": "addScore", "points": 6, "onceFlag": "score_lit_brazier" },
+          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "say",
+            "speaker": "Narrator",
+            "text": "You pour golden Lemnian oil into the brazier and strike a spark - bright warm light floods the observatory dais!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_west_stoa",
+      "name": "<- West Path: Return to Painted Stoa",
+      "kind": "exit",
+      "bounds": { "x": 16, "y": 176, "w": 116, "h": 24 },
+      "walkTo": { "x": 74, "y": 186 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "painted_stoa", "spawnX": 268, "spawnY": 156, "facing": "left" }
+      ]
+    }
+  ]
+}

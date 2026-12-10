@@ -1,0 +1,190 @@
+{
+  "id": "owl-of-athena",
+  "storagePrefix": "glaux_athena",
+  "title": "GLAUX",
+  "subtitle": "THE OWL OF ATHENA",
+  "version": "1.0.0",
+  "maxScore": 100,
+  "startSceneId": "acropolis_steps",
+  "initialInventory": [],
+  "initialFlags": {},
+  "titleScreen": {
+    "backgroundUrl": "assets/title_owl_of_athena.png",
+    "creditText": "ATHENS, 438 BC"
+  },
+  "faviconUrl": "assets/sprites/owl_statue.png",
+  "introSlides": [
+    {
+      "backgroundUrl": "assets/title_owl_of_athena.png",
+      "chapterTitle": "PROLOGUE I: EVE OF THE PANATHENAEA",
+      "text": "Athens, 438 BC. On the eve of the Great Panathenaea, the sacred bronze Owl of Athena - forged with an astronomical cipher guarding the city's silver charter - has vanished from the Parthenon's inner treasury."
+    },
+    {
+      "backgroundUrl": "assets/scenes/acropolis_steps_bg.png",
+      "chapterTitle": "PROLOGUE II: KALLIAS OF CHIOS",
+      "portrait": "player_idle",
+      "text": "You are Kallias of Chios - island-born scholar and apprentice archivist. The demagogue Kleon has accused the great sculptor Phidias of the theft. With only your eyes, wits, and philosophy, you must clear his name before dawn."
+    },
+    {
+      "backgroundUrl": "assets/scenes/parthenon_treasury_bg.png",
+      "chapterTitle": "PROLOGUE III: FOLLOW THE EVIDENCE",
+      "portrait": "npc_phidias",
+      "text": "Three proofs will expose the true conspirator and open the hidden sanctum beneath the Acropolis: the Wax Seal, the Socratic Cipher, and the Bronze Sanctum Key. Seek Phidias upon the Acropolis steps."
+    }
+  ],
+  "progressBadges": [
+    { "flag": "clue_wax", "label": "WAX SEAL" },
+    { "flag": "clue_cipher", "label": "CIPHER" },
+    { "flag": "clue_key", "label": "KEY" },
+    { "flag": "knows_password", "label": "STAR WORD" }
+  ],
+  "ui": {
+    "inventoryTitle": "SCHOLAR'S SATCHEL",
+    "scoreLabel": "SCORE",
+    "progressLabel": "PROOFS UNCOVERED:",
+    "verbLabels": {
+      "walk": "Walk / Interact",
+      "look": "Examine",
+      "hand": "Take / Use",
+      "talk": "Converse",
+      "flirt": "Reason / Persuade",
+      "bag": "Scholar's Satchel",
+      "settings": "Options, Saves & Map"
+    },
+    "defaultMessages": {
+      "look": "You examine {name} with a philosopher's eye.",
+      "hand": "You cannot take or move {name}.",
+      "talk": "{name} offers no reply.",
+      "flirt": "Even Attic rhetoric cannot persuade {name}.",
+      "useItem": "{item} serves no purpose with {name}."
+    }
+  },
+  "player": {
+    "name": "Kallias of Chios",
+    "baseHeight": 106,
+    "speed": 30,
+    "frameInterval": 0.2,
+    "idleSprite": "player_idle",
+    "walkSprites": [
+      "player_walk_0",
+      "player_walk_1",
+      "player_walk_2",
+      "player_walk_3"
+    ],
+    "portraitSprite": "player_idle"
+  },
+  "sprites": {
+    "player_idle": { "url": "assets/sprites/kallias.png" },
+    "player_walk_0": { "url": "assets/sprites/kallias_walk_0.png" },
+    "player_walk_1": { "url": "assets/sprites/kallias_walk_1.png" },
+    "player_walk_2": { "url": "assets/sprites/kallias_walk_2.png" },
+    "player_walk_3": { "url": "assets/sprites/kallias_walk_3.png" },
+    "npc_phidias": { "url": "assets/sprites/npc_phidias.png" },
+    "npc_chrysis": { "url": "assets/sprites/npc_chrysis.png" },
+    "npc_kleon": { "url": "assets/sprites/npc_kleon.png" },
+    "npc_aspasia": { "url": "assets/sprites/npc_aspasia.png" },
+    "npc_exekias": { "url": "assets/sprites/npc_exekias.png" },
+    "npc_socrates": { "url": "assets/sprites/npc_socrates.png" },
+    "npc_nikias": { "url": "assets/sprites/npc_nikias.png" },
+    "npc_meton": { "url": "assets/sprites/npc_meton.png" },
+    "npc_lysander": { "url": "assets/sprites/npc_lysander.png" },
+    "owl_statue": { "url": "assets/sprites/owl_statue.png" },
+    "item_calipers": { "url": "assets/sprites/item_calipers.png", "targetSize": 32 },
+    "item_shard": { "url": "assets/sprites/item_shard.png", "targetSize": 32 },
+    "item_drachma": { "url": "assets/sprites/item_drachma.png", "targetSize": 32 },
+    "item_seal": { "url": "assets/sprites/item_seal.png", "targetSize": 32 },
+    "item_tablet": { "url": "assets/sprites/item_tablet.png", "targetSize": 32 },
+    "item_oil": { "url": "assets/sprites/item_oil.png", "targetSize": 32 },
+    "item_chart": { "url": "assets/sprites/item_chart.png", "targetSize": 32 },
+    "item_key": { "url": "assets/sprites/item_key.png", "targetSize": 32 },
+    "icon_walk": { "url": "assets/sprites/icon_walk.png", "targetSize": 28 },
+    "icon_look": { "url": "assets/sprites/icon_look.png", "targetSize": 28 },
+    "icon_hand": { "url": "assets/sprites/icon_hand.png", "targetSize": 28 },
+    "icon_talk": { "url": "assets/sprites/icon_talk.png", "targetSize": 28 },
+    "icon_flirt": { "url": "assets/sprites/icon_flirt.png", "targetSize": 28 },
+    "icon_bag": { "url": "assets/sprites/icon_bag.png", "targetSize": 28 },
+    "icon_settings": { "url": "assets/sprites/icon_settings.png", "targetSize": 26 }
+  },
+  "audio": {
+    "sfx": {
+      "click": "assets/audio/sfx_click.mp3",
+      "pickup": "assets/audio/sfx_pickup.mp3",
+      "score": "assets/audio/sfx_score.mp3",
+      "flirt": "assets/audio/sfx_reason.mp3",
+      "talk": "assets/audio/sfx_talk.mp3"
+    },
+    "music": {
+      "athens": "assets/audio/bgm_athens.mp3"
+    }
+  },
+  "items": {
+    "calipers": {
+      "id": "calipers",
+      "name": "Phidias's Brass Calipers",
+      "description": "Precision bronze sculptor's calipers - ideal for measuring hidden grooves or lifting delicate wax impressions.",
+      "spriteId": "item_calipers"
+    },
+    "pottery_shard": {
+      "id": "pottery_shard",
+      "name": "Red-Figure Owl Shard",
+      "description": "A broken terracotta amphora fragment painted with an owl wing and smelling faintly of sea-shell dye.",
+      "spriteId": "item_shard"
+    },
+    "cracked_drachma": {
+      "id": "cracked_drachma",
+      "name": "Cracked Silver Drachma",
+      "description": "An Athenian tetradrachm coin nicked cleanly across the owl's wing - a harbor smuggler's token.",
+      "spriteId": "item_drachma"
+    },
+    "wax_seal": {
+      "id": "wax_seal",
+      "name": "Trireme Wax Impression",
+      "description": "A crimson wax seal lifted from the Parthenon pedestal, stamped with a clandestine trireme crest.",
+      "spriteId": "item_seal"
+    },
+    "wax_tablet": {
+      "id": "wax_tablet",
+      "name": "Aspasia's Wax Tablet",
+      "description": "A hinged wooden diptych with bronze stylus, ready to take sworn harbor testimony.",
+      "spriteId": "item_tablet"
+    },
+    "lamp_oil": {
+      "id": "lamp_oil",
+      "name": "Flask of Lemnian Lamp Oil",
+      "description": "Golden scented olive oil from the Kerameikos quarter - burns bright even in mountain winds.",
+      "spriteId": "item_oil"
+    },
+    "star_chart": {
+      "id": "star_chart",
+      "name": "Socrates's Star Chart",
+      "description": "Papyrus chart mapping the constellation Glaux above the Acropolis.",
+      "spriteId": "item_chart"
+    },
+    "bronze_key": {
+      "id": "bronze_key",
+      "name": "Bronze Sanctum Key",
+      "description": "A heavy olive-branch sanctuary key surrendered by Captain Nikias at Piraeus Harbor.",
+      "spriteId": "item_key"
+    }
+  },
+  "sceneNames": {
+    "acropolis_steps": "1. Acropolis Steps",
+    "parthenon_treasury": "2. Parthenon Treasury",
+    "athenian_agora": "3. Athenian Agora",
+    "kerameikos_kiln": "4. Kerameikos Kiln",
+    "painted_stoa": "5. Painted Stoa",
+    "piraeus_harbor": "6. Piraeus Harbor",
+    "olive_grove": "7. Olive Observatory",
+    "sanctum_of_athena": "8. Cave of Athena"
+  },
+  "scenes": {
+    "acropolis_steps": "scenes/acropolis_steps.json",
+    "parthenon_treasury": "scenes/parthenon_treasury.json",
+    "athenian_agora": "scenes/athenian_agora.json",
+    "kerameikos_kiln": "scenes/kerameikos_kiln.json",
+    "painted_stoa": "scenes/painted_stoa.json",
+    "piraeus_harbor": "scenes/piraeus_harbor.json",
+    "olive_grove": "scenes/olive_grove.json",
+    "sanctum_of_athena": "scenes/sanctum_of_athena.json"
+  }
+}

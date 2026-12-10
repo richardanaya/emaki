@@ -1,0 +1,135 @@
+{
+  "id": "kerameikos_kiln",
+  "name": "Kerameikos Potter's & Dyer's Yard",
+  "musicId": "athens",
+  "playerStart": { "x": 274, "y": 164, "facing": "left" },
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/kerameikos_kiln_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/kerameikos_kiln_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/kerameikos_kiln_walk.png",
+    "walkmaskTweaks": {
+      "walkablePatches": [
+        { "x": 36, "y": 122, "w": 248, "h": 68 }
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "entity_exekias",
+      "spriteId": "npc_exekias",
+      "x": 116,
+      "y": 144,
+      "height": 84,
+      "sortY": 144,
+      "shadow": true
+    },
+    {
+      "id": "entity_oil",
+      "spriteId": "item_oil",
+      "x": 202,
+      "y": 142,
+      "height": 18,
+      "sortY": 142,
+      "shadow": true,
+      "hiddenIfFlag": "took_oil"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "exekias",
+      "name": "Exekias the Master Potter",
+      "kind": "person",
+      "bounds": { "x": 92, "y": 90, "w": 48, "h": 58 },
+      "walkTo": { "x": 148, "y": 152 },
+      "facing": "left",
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "identified_shard" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Exekias",
+              "portrait": "npc_exekias",
+              "text": "\"That red-figure amphora went straight to Archon Lysander's hooded agent - along with a cask of murex dye and Lemnian lamp oil!\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Exekias",
+              "portrait": "npc_exekias",
+              "text": "\"Welcome to the Kerameikos, young scholar! If you found a broken piece of Attic red-figure near the Acropolis, show it to me - I know every brushstroke fired in my kiln.\""
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "pottery_shard": [
+          { "type": "removeItem", "itemId": "pottery_shard" },
+          { "type": "setFlag", "key": "identified_shard", "value": true },
+          { "type": "addScore", "points": 6, "onceFlag": "score_exekias" },
+          { "type": "playSound", "sound": "score" },
+          {
+            "type": "say",
+            "speaker": "Exekias",
+            "portrait": "npc_exekias",
+            "text": "\"By Hephaestus, that's my own owl-wing amphora! Last night a hooded man bought it to smuggle Lemnian lamp oil up toward the Olive Grove Observatory - and brushed right against my fresh murex dye vat!\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "oil_flask",
+      "name": "Flask of Lemnian Lamp Oil",
+      "kind": "object",
+      "bounds": { "x": 190, "y": 124, "w": 24, "h": 24 },
+      "walkTo": { "x": 202, "y": 152 },
+      "hiddenIfFlag": "took_oil",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A painted terracotta lekythos brimming with golden Lemnian lamp oil - clear, bright-burning, and scented with mountain herbs."
+        }
+      ],
+      "onHand": [
+        { "type": "setFlag", "key": "took_oil", "value": true },
+        { "type": "giveItem", "itemId": "lamp_oil" },
+        { "type": "addScore", "points": 6, "onceFlag": "score_oil" },
+        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Exekias waves cheerfully as you take the spare flask of Lemnian lamp oil for your night's inquiry."
+        }
+      ]
+    },
+    {
+      "id": "murex_vats",
+      "name": "Murex-Purple Dye Vats",
+      "kind": "object",
+      "bounds": { "x": 236, "y": 100, "w": 78, "h": 54 },
+      "walkTo": { "x": 232, "y": 158 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Deep royal purple dye boiled from Aegean sea-shells - the exact shade staining Kleon's hem and smelling of the Parthenon crime scene."
+        }
+      ]
+    },
+    {
+      "id": "exit_east_agora",
+      "name": "East: Return to Athenian Agora ->",
+      "kind": "exit",
+      "bounds": { "x": 284, "y": 124, "w": 36, "h": 76 },
+      "walkTo": { "x": 288, "y": 164 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 42, "spawnY": 156, "facing": "right" }
+      ]
+    }
+  ]
+}

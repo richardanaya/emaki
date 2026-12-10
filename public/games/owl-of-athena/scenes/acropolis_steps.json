@@ -1,0 +1,179 @@
+{
+  "id": "acropolis_steps",
+  "name": "Steps of the Acropolis",
+  "musicId": "athens",
+  "playerStart": { "x": 116, "y": 176, "facing": "right" },
+  "ambientEffects": [
+    { "type": "petals", "count": 8, "color": "#e6d8a8" }
+  ],
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/acropolis_steps_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/acropolis_steps_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/acropolis_steps_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_phidias",
+      "spriteId": "npc_phidias",
+      "x": 222,
+      "y": 146,
+      "height": 88,
+      "sortY": 146,
+      "shadow": true
+    },
+    {
+      "id": "entity_shard",
+      "spriteId": "item_shard",
+      "x": 148,
+      "y": 142,
+      "height": 15,
+      "sortY": 142,
+      "shadow": true,
+      "hiddenIfFlag": "took_shard"
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": { "notFlag": "acropolis_intro" },
+      "then": [
+        { "type": "setFlag", "key": "acropolis_intro", "value": true },
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "player_idle",
+          "text": "Golden light fades over the Acropolis. Master Phidias stands by the marble columns - I should hear his account and inspect the treasury above."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "phidias",
+      "name": "Phidias the Master Sculptor",
+      "kind": "person",
+      "bounds": { "x": 198, "y": 90, "w": 48, "h": 60 },
+      "walkTo": { "x": 184, "y": 152 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Phidias, creator of the great Athena Parthenos, his hands dusted with Pentelic marble and his brow furrowed in quiet grief."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "got_calipers" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Phidias",
+              "portrait": "npc_phidias",
+              "text": "\"My brass calipers will uncover any hidden groove on the Owl's pedestal inside the Parthenon. Remember: the thief smelled of murex sea-dye and Lemnian lamp oil!\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Phidias",
+              "portrait": "npc_phidias",
+              "text": "\"Kallias, thank the gods! Kleon tells the Assembly I melted down the Bronze Owl myself. Yet whoever entered the Parthenon left behind the reek of Lemnian lamp oil and fresh murex-purple dye!\"",
+              "choices": [
+                {
+                  "label": "1. Ask how the Owl was secured on its pedestal",
+                  "actions": [
+                    { "type": "setFlag", "key": "got_calipers", "value": true },
+                    { "type": "giveItem", "itemId": "calipers" },
+                    { "type": "addScore", "points": 8, "onceFlag": "score_phidias" },
+                    { "type": "playSound", "sound": "pickup" },
+                    {
+                      "type": "say",
+                      "speaker": "Phidias",
+                      "portrait": "npc_phidias",
+                      "text": "\"It locked into precision bronze grooves I carved myself! Take my Brass Calipers - inspect the pedestal inside the Parthenon Treasury north of here.\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Reassure him that truth outlasts demagogues",
+                  "actions": [
+                    { "type": "setFlag", "key": "got_calipers", "value": true },
+                    { "type": "giveItem", "itemId": "calipers" },
+                    { "type": "addScore", "points": 8, "onceFlag": "score_phidias" },
+                    { "type": "playSound", "sound": "pickup" },
+                    {
+                      "type": "say",
+                      "speaker": "Phidias",
+                      "portrait": "npc_phidias",
+                      "text": "\"Spoken like a true student of Socrates! Take my Brass Calipers to examine the empty pedestal inside the Parthenon Treasury.\""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "player_idle",
+          "text": "\"No man who carved the Parthenon frieze steals his own bronze, Phidias. Facts will break Kleon's accusation before sunrise.\""
+        }
+      ]
+    },
+    {
+      "id": "broken_shard",
+      "name": "Red-Figure Pottery Shard",
+      "kind": "object",
+      "bounds": { "x": 138, "y": 130, "w": 22, "h": 18 },
+      "walkTo": { "x": 146, "y": 148 },
+      "hiddenIfFlag": "took_shard",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A fresh terracotta fragment painted with a red-figure owl wing, dropped along the marble steps."
+        }
+      ],
+      "onHand": [
+        { "type": "setFlag", "key": "took_shard", "value": true },
+        { "type": "giveItem", "itemId": "pottery_shard" },
+        { "type": "addScore", "points": 4, "onceFlag": "score_shard" },
+        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "You tuck the painted pottery shard into your satchel. Master Exekias in the Kerameikos potter's quarter would know its maker."
+        }
+      ]
+    },
+    {
+      "id": "exit_north_parthenon",
+      "name": "North: Parthenon Inner Treasury",
+      "kind": "exit",
+      "bounds": { "x": 80, "y": 54, "w": 84, "h": 54 },
+      "walkTo": { "x": 122, "y": 114 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "parthenon_treasury", "spawnX": 148, "spawnY": 182, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_south_agora",
+      "name": "South: Descend to Athenian Agora",
+      "kind": "exit",
+      "bounds": { "x": 30, "y": 182, "w": 160, "h": 18 },
+      "walkTo": { "x": 116, "y": 190 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 168, "spawnY": 116, "facing": "right" }
+      ]
+    }
+  ]
+}

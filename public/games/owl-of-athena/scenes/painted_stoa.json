@@ -1,0 +1,135 @@
+{
+  "id": "painted_stoa",
+  "name": "The Painted Stoa (Stoa Poikile)",
+  "musicId": "athens",
+  "playerStart": { "x": 46, "y": 168, "facing": "right" },
+  "assets": {
+    "baseBg": "/games/owl-of-athena/assets/scenes/painted_stoa_bg.png",
+    "depth": "/games/owl-of-athena/assets/scenes/painted_stoa_depth.png",
+    "walkmask": "/games/owl-of-athena/assets/scenes/painted_stoa_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_socrates",
+      "spriteId": "npc_socrates",
+      "x": 196,
+      "y": 146,
+      "height": 84,
+      "sortY": 146,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "socrates",
+      "name": "Socrates of Alopece",
+      "kind": "person",
+      "bounds": { "x": 172, "y": 90, "w": 48, "h": 60 },
+      "walkTo": { "x": 156, "y": 154 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Barefoot beneath the painted marble colonnade, Socrates grins with gentle irony as if the whole mystery were already clear."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "clue_cipher" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Socrates",
+              "portrait": "npc_socrates",
+              "text": "\"Carry that Star Chart up to Meton at the Olive Grove Observatory, Kallias. Light his brazier and the heavens will unlock what bronze hides.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Socrates",
+              "portrait": "npc_socrates",
+              "text": "\"Tell me, Kallias of Chios: if a greedy conspirator steals the bronze Owl of Wisdom to enrich himself, what has he truly taken?\"",
+              "choices": [
+                {
+                  "label": "1. Only bronze - for wisdom cannot be stolen.",
+                  "actions": [
+                    { "type": "setFlag", "key": "clue_cipher", "value": true },
+                    { "type": "giveItem", "itemId": "star_chart" },
+                    { "type": "addScore", "points": 14, "onceFlag": "score_socrates" },
+                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "say",
+                      "speaker": "Socrates",
+                      "portrait": "npc_socrates",
+                      "text": "Socrates laughs warmly! \"Well answered! The Owl's pedestal holds a star-lock: take my Astronomer's Star Chart north to Meton at the Olive Grove Observatory. There the night sky will speak the sanctum's password!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. All the wisdom of Athens, locked in metal.",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Socrates",
+                      "portrait": "npc_socrates",
+                      "text": "\"Come now, Kallias - does a purse of gold make a fool wise? Reflect on what metal truly holds, and ask me again!\""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "if",
+          "condition": { "flag": "clue_cipher" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Socrates",
+              "portrait": "npc_socrates",
+              "text": "\"Reason is the sharpest lamp in the dark, my friend. Go find Meton under the olive trees!\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Socrates",
+              "portrait": "npc_socrates",
+              "text": "\"Aha - eager for dialectic! Speak with me and answer my riddle of the stolen Owl.\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit_east_olive",
+      "name": "East: Olive Grove & Star Observatory ->",
+      "kind": "exit",
+      "bounds": { "x": 274, "y": 86, "w": 46, "h": 92 },
+      "walkTo": { "x": 282, "y": 156 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "olive_grove", "spawnX": 74, "spawnY": 182, "facing": "right" }
+      ]
+    },
+    {
+      "id": "exit_west_agora",
+      "name": "<- West: Return to Athenian Agora",
+      "kind": "exit",
+      "bounds": { "x": 0, "y": 116, "w": 36, "h": 84 },
+      "walkTo": { "x": 34, "y": 168 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 276, "spawnY": 156, "facing": "left" }
+      ]
+    }
+  ]
+}

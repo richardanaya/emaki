@@ -6,6 +6,7 @@ Every game lives cleanly in its own self-contained folder under `public/games/<s
 
 ## Included Games
 - **`irogonomi`** (`/?game=irogonomi`, default) — *Irogonomi: The Four Seals of the Autumn Moon*, an 8-scene Heian-era Kyoto courtship adventure.
+- **`owl-of-athena`** (`/?game=owl-of-athena`) — *Glaux: The Owl of Athena*, an 8-scene Classical Athens (438 BC) mystery adventure proving Emaki runs entirely different worlds purely via JSON + assets with zero engine changes.
 
 ## Quick Start
 ```bash
