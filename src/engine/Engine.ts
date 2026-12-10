@@ -1426,19 +1426,43 @@ export class EmakiEngine {
       });
     }
 
-    // 3. Declarative JSON scene entities (NPCs & pickable world items)
+    // 3. Declarative JSON scene entities (NPCs, animated props & pickable world items)
     for (const ent of scene.entities ?? []) {
       if (ent.visibleIfFlag && !this.flags[ent.visibleIfFlag]) continue;
       if (ent.hiddenIfFlag && this.flags[ent.hiddenIfFlag]) continue;
       renderList.push({
         sortY: ent.sortY,
         draw: (c) => {
-          const s = this.sprites.get(ent.spriteId);
+          const activeSpriteId =
+            ent.frames && ent.frames.length > 0
+              ? ent.frames[
+                  Math.floor(this.elapsed / (ent.frameInterval ?? 0.35)) %
+                    ent.frames.length
+                ]
+              : ent.spriteId;
+          const s = this.sprites.get(activeSpriteId) ?? this.sprites.get(ent.spriteId);
           if (!s) return;
           const th = ent.height;
           const tw = Math.round((s.w / s.h) * th);
           const rx = Math.round(ent.x * 2);
           const ry = Math.round(ent.y * 2);
+          if (ent.pulseGlow) {
+            const pulse =
+              0.72 + 0.28 * Math.sin(this.elapsed * (ent.pulseGlow.speed ?? 2.4));
+            const r = Math.round(ent.pulseGlow.radius * 2 * pulse);
+            const grad = c.createRadialGradient(
+              rx,
+              ry - Math.round(th * 0.5),
+              2,
+              rx,
+              ry - Math.round(th * 0.5),
+              r
+            );
+            grad.addColorStop(0, ent.pulseGlow.color);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            c.fillStyle = grad;
+            c.fillRect(rx - r, ry - Math.round(th * 0.5) - r, r * 2, r * 2);
+          }
           if (ent.shadow) {
             c.fillStyle = 'rgba(0,0,0,0.3)';
             c.fillRect(rx - Math.round(tw * 0.42), ry - 3, Math.round(tw * 0.84), 4);

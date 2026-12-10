@@ -42,6 +42,13 @@
       "bounds": { "x": 92, "y": 90, "w": 48, "h": 58 },
       "walkTo": { "x": 148, "y": 152 },
       "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Exekias wipes red Attic clay from his forearms - proud, plain-spoken, and immune to the vanity of politicians."
+        }
+      ],
       "onTalk": [
         { "type": "playSound", "sound": "talk" },
         {
@@ -52,7 +59,7 @@
               "type": "say",
               "speaker": "Exekias",
               "portrait": "npc_exekias",
-              "text": "\"That red-figure amphora went straight to Archon Lysander's hooded agent - along with a cask of murex dye and Lemnian lamp oil!\""
+              "text": "\"That red-figure amphora went straight to Archon Lysander's hooded agent - along with a cask of murex dye and Lemnian lamp oil! Tell Phidias the potters of Kerameikos stand with him.\""
             }
           ],
           "else": [
@@ -60,7 +67,7 @@
               "type": "say",
               "speaker": "Exekias",
               "portrait": "npc_exekias",
-              "text": "\"Welcome to the Kerameikos, young scholar! If you found a broken piece of Attic red-figure near the Acropolis, show it to me - I know every brushstroke fired in my kiln.\""
+              "text": "\"Welcome to the Kerameikos, scholar! Heat from the kiln and stench from the murex vats - honest work! If you found a broken piece of Attic red-figure near the Acropolis, show it to me - I know every brushstroke fired here.\""
             }
           ]
         }
@@ -75,7 +82,7 @@
             "type": "say",
             "speaker": "Exekias",
             "portrait": "npc_exekias",
-            "text": "\"By Hephaestus, that's my own owl-wing amphora! Last night a hooded man bought it to smuggle Lemnian lamp oil up toward the Olive Grove Observatory - and brushed right against my fresh murex dye vat!\""
+            "text": "\"By Hephaestus, that's my own owl-wing amphora! Last night a hooded man sent by Archon Lysander bought it to haul Lemnian lamp oil up toward the Olive Grove - and brushed his cloak straight against my fresh murex dye vat!\""
           }
         ]
       }
@@ -102,7 +109,22 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Exekias waves cheerfully as you take the spare flask of Lemnian lamp oil for your night's inquiry."
+          "text": "Exekias nods warmly as you take the spare flask of Lemnian lamp oil for your night's inquiry."
+        }
+      ]
+    },
+    {
+      "id": "brick_kiln",
+      "name": "Glowing Terracotta Kiln",
+      "kind": "object",
+      "bounds": { "x": 6, "y": 64, "w": 68, "h": 88 },
+      "walkTo": { "x": 80, "y": 154 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Waves of dry wood-smoke rise from the domed brick kiln, turning pale Attic clay into gleaming black-and-red-figure vessels."
         }
       ]
     },
@@ -116,7 +138,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Deep royal purple dye boiled from Aegean sea-shells - the exact shade staining Kleon's hem and smelling of the Parthenon crime scene."
+          "text": "Deep royal purple dye boiled from thousands of Aegean murex shells - the exact shade staining Kleon's hem and lingering in the Parthenon treasury."
         }
       ]
     },

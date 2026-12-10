@@ -27,6 +27,13 @@
       "bounds": { "x": 180, "y": 96, "w": 48, "h": 62 },
       "walkTo": { "x": 164, "y": 164 },
       "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Captain Nikias, veteran of the Aegean fleet. His bronze cuirass is salt-pitted, and his gaze misses no smuggler's skiff."
+        }
+      ],
       "onTalk": [
         { "type": "playSound", "sound": "talk" },
         {
@@ -37,7 +44,7 @@
               "type": "say",
               "speaker": "Captain Nikias",
               "portrait": "npc_nikias",
-              "text": "\"My sworn testimony is on your wax tablet and that Bronze Sanctum Key is yours. Stop Archon Lysander beneath the Parthenon before he ships Athena's Owl out to sea!\""
+              "text": "\"My sworn testimony is etched on your wax tablet and that Bronze Sanctum Key is yours. Stop Archon Lysander beneath the Parthenon before his galley slips the harbor!\""
             }
           ],
           "else": [
@@ -57,7 +64,7 @@
                   "type": "say",
                   "speaker": "Captain Nikias",
                   "portrait": "npc_nikias",
-                  "text": "\"Hold, scholar. A hundred ships dock at Piraeus daily - if you think smugglers hid something stolen from the Parthenon, bring me hard physical proof from the treasury!\""
+                  "text": "\"Hold, scholar. A hundred ships dock at Piraeus daily, and every politician blames his rival. Bring me hard physical proof from the Parthenon treasury and I'll open my harbor logs.\""
                 }
               ]
             }
@@ -120,7 +127,7 @@
                 "type": "say",
                 "speaker": "Captain Nikias",
                 "portrait": "npc_nikias",
-                "text": "\"That cracked coin marks Archon Lysander's smugglers! Bring me a Wax Tablet from the Agora so I can sign my sworn manifest and hand you the Bronze Sanctum Key.\""
+                "text": "\"That cracked coin marks Archon Lysander's smugglers! Bring me a Wax Tablet from the Agora so I can sign my sworn manifest and release the Bronze Sanctum Key.\""
               }
             ]
           }
@@ -153,6 +160,21 @@
           }
         ]
       }
+    },
+    {
+      "id": "moored_triremes",
+      "name": "Moored Athenian Triremes",
+      "kind": "object",
+      "bounds": { "x": 0, "y": 100, "w": 134, "h": 68 },
+      "walkTo": { "x": 116, "y": 168 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Sleek cedar warships rocking gently at their moorings - the wooden walls that built Athens's empire and its perilous thirst for Laurion silver."
+        }
+      ]
     },
     {
       "id": "exit_north_agora",

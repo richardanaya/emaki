@@ -30,6 +30,13 @@
       "bounds": { "x": 172, "y": 90, "w": 48, "h": 58 },
       "walkTo": { "x": 152, "y": 156 },
       "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Meton of Athens, chart-maker of the nineteen-year lunar cycle, squinting impatiently at the twilight heavens."
+        }
+      ],
       "onTalk": [
         { "type": "playSound", "sound": "talk" },
         {
@@ -136,7 +143,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Interlocking bronze celestial rings poised above a dry stone oil brazier."
+          "text": "Interlocking bronze celestial rings poised above a stone oil brazier - crafted to measure the hidden geometry of the night sky."
         }
       ],
       "onUseItem": {
@@ -152,6 +159,21 @@
           }
         ]
       }
+    },
+    {
+      "id": "temple_of_muses",
+      "name": "Hilltop Shrine of the Muses",
+      "kind": "object",
+      "bounds": { "x": 244, "y": 66, "w": 68, "h": 54 },
+      "walkTo": { "x": 220, "y": 162 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A silent marble tholos silhouetted against the rising stars - where astronomers and poets alike seek clarity above the noise of Athens."
+        }
+      ]
     },
     {
       "id": "exit_west_stoa",

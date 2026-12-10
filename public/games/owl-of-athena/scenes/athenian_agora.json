@@ -36,6 +36,13 @@
       "bounds": { "x": 70, "y": 98, "w": 46, "h": 60 },
       "walkTo": { "x": 120, "y": 162 },
       "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Aspasia of Miletus - teacher of rhetoric, confidante of Pericles, and fellow outsider who sees Athens more clearly than those born within its walls."
+        }
+      ],
       "onTalk": [
         { "type": "playSound", "sound": "talk" },
         {
@@ -46,7 +53,35 @@
               "type": "say",
               "speaker": "Aspasia",
               "portrait": "npc_aspasia",
-              "text": "\"Check the Kerameikos Kiln to the West for the dye and shard, Socrates in the Painted Stoa to the East for the cipher, and Piraeus Harbor to the South for the trireme mark.\""
+              "text": "\"Where does the trail point now, Kallias?\"",
+              "choices": [
+                {
+                  "label": "1. Ask about the rivalry between Kleon and Phidias",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Aspasia",
+                      "portrait": "npc_aspasia",
+                      "text": "\"Kleon hates Pericles and strikes at his friends - Phidias first. Yet Kleon is too loud to be the mastermind; look for a quiet magistrate pulling his strings!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Review the quarters of Athens around the Agora",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Aspasia",
+                      "portrait": "npc_aspasia",
+                      "text": "\"Kerameikos Kiln lies West for the dye and pottery shard; Socrates holds court in the Painted Stoa to the East; and Piraeus Harbor lies South.\""
+                    }
+                  ]
+                },
+                {
+                  "label": "3. Thank her and continue the inquiry",
+                  "actions": [{ "type": "closeDialogue" }]
+                }
+              ]
             }
           ],
           "else": [
@@ -58,7 +93,7 @@
               "type": "say",
               "speaker": "Aspasia",
               "portrait": "npc_aspasia",
-              "text": "\"Kallias! Kleon boasts of defending Athena, yet look at his fresh murex-purple hem - paid in cracked drachmas from Piraeus Harbor! Take my Wax Tablet to record sworn harbor testimony.\""
+              "text": "\"Kallias! As a fellow outsider from across the Aegean, watch Kleon closely: his fresh murex-purple hem was paid in cracked drachmas from Piraeus Harbor! Take my Wax Tablet to record sworn harbor testimony.\""
             }
           ]
         }
@@ -69,7 +104,7 @@
           "type": "say",
           "speaker": "Aspasia",
           "portrait": "npc_aspasia",
-          "text": "\"Clear reasoning suits you, Kallias. Seek Socrates in the Painted Stoa to the East - he alone understands the Owl's astronomical cipher.\""
+          "text": "\"Sharp reasoning suits you far better than flattery, Kallias. Visit Socrates in the Painted Stoa to the East - he alone understands the Owl's cipher.\""
         }
       ]
     },
@@ -84,7 +119,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Kleon waves his arms dramatically - his cloak hem bears a bright, unmistakable stain of royal murex-purple dye."
+          "text": "Kleon gestures loudly to passersby - his cloak hem bears a bright, unmistakable stain of fresh royal murex-purple dye."
         }
       ],
       "onTalk": [
@@ -93,7 +128,24 @@
           "type": "say",
           "speaker": "Kleon",
           "portrait": "npc_kleon",
-          "text": "\"Out of my way, islander! Phidias stole the Bronze Owl, and by dawn the Assembly will exile him! I know nothing of Piraeus smugglers or any secret cave!\""
+          "text": "\"Step aside, islander! Phidias stole Athena's Owl, and by dawn the Assembly will cast him out. Why meddle in the affairs of true Athenians?\"",
+          "choices": [
+            {
+              "label": "1. Point out the fresh murex-purple dye on his cloak hem",
+              "actions": [
+                {
+                  "type": "say",
+                  "speaker": "Kleon",
+                  "portrait": "npc_kleon",
+                  "text": "\"Hmph! A statesman dresses for the Panathenaea! Drop this inquiry and I'll see you appointed scribe to the Council - keep poking around and you'll sail back to Chios in chains!\""
+                }
+              ]
+            },
+            {
+              "label": "2. Refuse his intimidation and step back",
+              "actions": [{ "type": "closeDialogue" }]
+            }
+          ]
         }
       ],
       "onUseItem": {
@@ -104,7 +156,7 @@
             "type": "say",
             "speaker": "Kleon",
             "portrait": "npc_kleon",
-            "text": "Kleon's eyes widen at the cracked coin! \"Where did you - I mean, Archon Lysander swore nobody went near the Olive Grove Observatory! Silence, islander!\""
+            "text": "Kleon pales at the cracked silver coin! \"Where did you - I mean, Archon Lysander swore nobody went near the Olive Grove Observatory or the harbor! Silence, islander!\""
           }
         ]
       },
@@ -114,7 +166,21 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "player_idle",
-          "text": "\"Curious how loudly you defend a treasury whose murex dye stains your own hem, Kleon. Hard proof will settle this before dawn.\""
+          "text": "\"A man who bribes an archivist to stop asking questions has already answered the biggest question of all, Kleon.\""
+        }
+      ]
+    },
+    {
+      "id": "agora_fountain",
+      "name": "Marble Agora Fountain",
+      "kind": "object",
+      "bounds": { "x": 124, "y": 110, "w": 72, "h": 44 },
+      "walkTo": { "x": 160, "y": 164 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Cool mountain water spills over carved Pentelic stone - the beating heart where poets, cobblers, and demagogues trade rumors."
         }
       ]
     },

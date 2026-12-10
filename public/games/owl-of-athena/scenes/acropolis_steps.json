@@ -42,7 +42,7 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "player_idle",
-          "text": "Golden light fades over the Acropolis. Master Phidias stands by the marble columns - I should hear his account and inspect the treasury above."
+          "text": "Amber sunset warms the marble steps of the Propylaea. Master Phidias stands in quiet dignity beside the columns while rumor spreads below. Let me hear his story first."
         }
       ]
     }
@@ -59,7 +59,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Phidias, creator of the great Athena Parthenos, his hands dusted with Pentelic marble and his brow furrowed in quiet grief."
+          "text": "Phidias, whose hands gave Athens its gold-and-ivory Athena Parthenos. Even under accusation, he carries himself like a statue of Pentelic stone."
         }
       ],
       "onTalk": [
@@ -72,7 +72,35 @@
               "type": "say",
               "speaker": "Phidias",
               "portrait": "npc_phidias",
-              "text": "\"My brass calipers will uncover any hidden groove on the Owl's pedestal inside the Parthenon. Remember: the thief smelled of murex sea-dye and Lemnian lamp oil!\""
+              "text": "\"What else would you know, young scholar?\"",
+              "choices": [
+                {
+                  "label": "1. Why not slip away to Olympia until Kleon's anger cools?",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Phidias",
+                      "portrait": "npc_phidias",
+                      "text": "\"A guilty man runs, Kallias. If I flee, every whisper in the Agora becomes stone-carved fact. I trust the measure of truth - and your eyes.\""
+                    }
+                  ]
+                },
+                {
+                  "label": "2. Tell me again what you smelled inside the treasury.",
+                  "actions": [
+                    {
+                      "type": "say",
+                      "speaker": "Phidias",
+                      "portrait": "npc_phidias",
+                      "text": "\"Sweet herbal Lemnian lamp oil and the sharp brine of fresh murex-purple sea dye. Use my brass calipers on the Owl's empty pedestal above!\""
+                    }
+                  ]
+                },
+                {
+                  "label": "3. I will find the true thief before dawn.",
+                  "actions": [{ "type": "closeDialogue" }]
+                }
+              ]
             }
           ],
           "else": [
@@ -80,10 +108,10 @@
               "type": "say",
               "speaker": "Phidias",
               "portrait": "npc_phidias",
-              "text": "\"Kallias, thank the gods! Kleon tells the Assembly I melted down the Bronze Owl myself. Yet whoever entered the Parthenon left behind the reek of Lemnian lamp oil and fresh murex-purple dye!\"",
+              "text": "\"Kallias of Chios! Kleon shouts in the Agora that I melted down the Bronze Owl myself - as if a father would melt his own child! Yet when I entered the treasury at dusk, the air reeked of Lemnian lamp oil and fresh murex-purple dye.\"",
               "choices": [
                 {
-                  "label": "1. Ask how the Owl was secured on its pedestal",
+                  "label": "1. Ask how the Owl was anchored to its pedestal",
                   "actions": [
                     { "type": "setFlag", "key": "got_calipers", "value": true },
                     { "type": "giveItem", "itemId": "calipers" },
@@ -93,12 +121,12 @@
                       "type": "say",
                       "speaker": "Phidias",
                       "portrait": "npc_phidias",
-                      "text": "\"It locked into precision bronze grooves I carved myself! Take my Brass Calipers - inspect the pedestal inside the Parthenon Treasury north of here.\""
+                      "text": "\"It locked into hairline bronze grooves I cut to a hair's breadth! Take my Brass Calipers - inspect the pedestal inside the Parthenon Treasury north of here.\""
                     }
                   ]
                 },
                 {
-                  "label": "2. Reassure him that truth outlasts demagogues",
+                  "label": "2. Why would anyone risk sacrilege for a bronze owl?",
                   "actions": [
                     { "type": "setFlag", "key": "got_calipers", "value": true },
                     { "type": "giveItem", "itemId": "calipers" },
@@ -108,7 +136,7 @@
                       "type": "say",
                       "speaker": "Phidias",
                       "portrait": "npc_phidias",
-                      "text": "\"Spoken like a true student of Socrates! Take my Brass Calipers to examine the empty pedestal inside the Parthenon Treasury.\""
+                      "text": "\"Not for bronze - inside its base lies the astronomical cipher to the silver-mine charter of Laurion! Take my Brass Calipers and inspect the treasury pedestal above.\""
                     }
                   ]
                 }
@@ -123,7 +151,7 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "player_idle",
-          "text": "\"No man who carved the Parthenon frieze steals his own bronze, Phidias. Facts will break Kleon's accusation before sunrise.\""
+          "text": "\"No craftsman who carved the Parthenon frieze steals his own bronze, Phidias. Unbroken evidence will silence Kleon before the Panathenaic dawn.\""
         }
       ]
     },
@@ -138,7 +166,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "A fresh terracotta fragment painted with a red-figure owl wing, dropped along the marble steps."
+          "text": "A fresh terracotta fragment painted with a red-figure owl wing, dropped in haste along the sunlit marble steps."
         }
       ],
       "onHand": [
@@ -149,7 +177,38 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "You tuck the painted pottery shard into your satchel. Master Exekias in the Kerameikos potter's quarter would know its maker."
+          "text": "You tuck the painted pottery shard into your satchel. Master Exekias down in the Kerameikos quarter would recognize his own brushwork instantly."
+        }
+      ]
+    },
+    {
+      "id": "sacred_olive_tree",
+      "name": "Ancient Acropolis Olive Tree",
+      "kind": "object",
+      "bounds": { "x": 0, "y": 46, "w": 66, "h": 92 },
+      "walkTo": { "x": 76, "y": 148 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Myth says Athena struck bare rock with her spear and this silver-leafed tree sprang forth, winning the city over Poseidon's salt spring."
+        }
+      ]
+    },
+    {
+      "id": "aegean_vista",
+      "name": "Distant Aegean Sea",
+      "kind": "object",
+      "bounds": { "x": 250, "y": 86, "w": 70, "h": 56 },
+      "walkTo": { "x": 246, "y": 152 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "player_idle",
+          "text": "Far to the south, the waters of Piraeus Harbor glint like hammered bronze. Somewhere across that horizon lies my home island of Chios."
         }
       ]
     },

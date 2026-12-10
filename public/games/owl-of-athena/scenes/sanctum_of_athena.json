@@ -15,6 +15,11 @@
     {
       "id": "entity_owl",
       "spriteId": "owl_statue",
+      "pulseGlow": {
+        "color": "rgba(130, 220, 255, 0.35)",
+        "radius": 24,
+        "speed": 2.2
+      },
       "x": 160,
       "y": 134,
       "height": 34,
@@ -54,42 +59,99 @@
       "bounds": { "x": 176, "y": 88, "w": 52, "h": 62 },
       "walkTo": { "x": 156, "y": 156 },
       "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Archon Lysander - composed, aristocratic, and desperate. Even here in the dark his sleeve carries the faint brine of murex purple."
+        }
+      ],
       "onTalk": [
         { "type": "playSound", "sound": "talk" },
         {
           "type": "say",
           "speaker": "Archon Lysander",
           "portrait": "npc_lysander",
-          "text": "\"How did an island nobody unlock the star-door?! Stay back, Kallias! Once I melt down this bronze charter and blame Phidias, the silver of Laurion is mine!\"",
+          "text": "\"An island archivist? How laughable! Even if you found this cave, the Assembly will trust an Archon over an outsider. What shred of proof links me to the Parthenon pedestal?\"",
           "choices": [
             {
-              "label": "1. Present the Trireme Seal, Nikias's testimony, and Socrates's truth",
+              "label": "1. Your Crimson Trireme Wax Seal & Cracked Drachma lifted from the bronze grooves!",
               "actions": [
-                { "type": "addScore", "points": 10, "onceFlag": "score_finale" },
+                { "type": "playSound", "sound": "flirt" },
                 {
-                  "type": "victory",
-                  "title": "GLAUX: WISDOM RESTORED",
-                  "subtitle": "DAWN OVER THE ACROPOLIS",
-                  "lines": [
-                    "Caught by unbroken logic - your crimson trireme seal,",
-                    "Captain Nikias's sworn manifest, and the fresh murex dye -",
-                    "Archon Lysander lowers his lantern in silence.",
-                    "",
-                    "As dawn breaks over the Great Panathenaea, you restore",
-                    "the gleaming Bronze Owl to the Parthenon and clear Phidias.",
-                    "Even Socrates smiles: 'Not bad for an islander.'"
+                  "type": "say",
+                  "speaker": "Archon Lysander",
+                  "portrait": "npc_lysander",
+                  "text": "Lysander's jaw tightens. \"A dropped seal proves nothing! Anyone could steal a signet ring. No citizen in Athens saw my hand in this night's work!\"",
+                  "choices": [
+                    {
+                      "label": "1. Captain Nikias signed his harbor manifest - and Exekias traced your murex-stained amphora!",
+                      "actions": [
+                        { "type": "playSound", "sound": "flirt" },
+                        {
+                          "type": "say",
+                          "speaker": "Archon Lysander",
+                          "portrait": "npc_lysander",
+                          "text": "Cornered, Lysander raises his bronze lantern above the Owl! \"Stay back, Kallias! One blow and I shatter this bronze - without it, Athens loses its wisdom forever!\"",
+                          "choices": [
+                            {
+                              "label": "1. 'Smash the bronze if you must - wisdom lives in reason, never in metal!'",
+                              "actions": [
+                                { "type": "addScore", "points": 10, "onceFlag": "score_finale" },
+                                {
+                                  "type": "victory",
+                                  "title": "GLAUX: WISDOM RESTORED",
+                                  "subtitle": "DAWN OVER THE ACROPOLIS",
+                                  "lines": [
+                                    "Confronted by unbroken proof - your crimson trireme seal,",
+                                    "Nikias's sworn manifest, Exekias's clay, and Socrates's truth -",
+                                    "Archon Lysander lowers his lantern in defeated silence.",
+                                    "",
+                                    "As dawn crowns the Great Panathenaea, you return",
+                                    "the gleaming Bronze Owl to the Parthenon and clear Phidias.",
+                                    "Even Socrates smiles: 'Not bad for an islander.'"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "label": "2. 'Please don't! The silver charter is worth too much!'",
+                              "actions": [
+                                {
+                                  "type": "say",
+                                  "speaker": "Archon Lysander",
+                                  "portrait": "npc_lysander",
+                                  "text": "Lysander sneers. \"Then you care only for silver, just like me! Think harder, student of Socrates.\""
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "label": "2. Kleon confessed everything in tears in the Agora!",
+                      "actions": [
+                        {
+                          "type": "say",
+                          "speaker": "Archon Lysander",
+                          "portrait": "npc_lysander",
+                          "text": "\"A clumsy bluff - Kleon doesn't even know how to weep! Bring real witnesses from Piraeus and the Kerameikos.\""
+                        }
+                      ]
+                    }
                   ]
                 }
               ]
             },
             {
-              "label": "2. Demand he surrender without offering proof",
+              "label": "2. Your suspiciously villainous cloak!",
               "actions": [
                 {
                   "type": "say",
                   "speaker": "Archon Lysander",
                   "portrait": "npc_lysander",
-                  "text": "\"Empty threats mean nothing in Athens! Only irrefutable evidence will stop me.\""
+                  "text": "\"Hah! The Assembly does not convict an Archon for wearing dark wool in a damp cave. Present real forensic proof!\""
                 }
               ]
             }
@@ -102,7 +164,7 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "player_idle",
-          "text": "\"Reason leaves you no escape, Lysander. Speak with me and face the evidence gathered across Athens.\""
+          "text": "\"Every link in your conspiracy is broken, Lysander. Speak with me and answer the evidence.\""
         }
       ]
     },
@@ -116,7 +178,22 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "The sacred Glaux of Athens gleams in silver moonlight, its sapphire eyes untouched and its astronomical rings intact."
+          "text": "The sacred Glaux of Athens gleams in silver moonlight, its sapphire eyes untouched and its astronomical charter rings intact."
+        }
+      ]
+    },
+    {
+      "id": "grotto_spring",
+      "name": "Underground Spring of Athena",
+      "kind": "object",
+      "bounds": { "x": 12, "y": 134, "w": 78, "h": 62 },
+      "walkTo": { "x": 118, "y": 168 },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Luminous turquoise water ripples silently around ancient owl-carved pillars - older than the Parthenon itself."
         }
       ]
     },

@@ -126,6 +126,13 @@ export interface SceneAssetsDef {
 export interface SceneEntityDef {
   id: string;
   spriteId: string;
+  frames?: string[];
+  frameInterval?: number;
+  pulseGlow?: {
+    color: string;
+    radius: number;
+    speed?: number;
+  };
   x: number;
   y: number;
   height: number;

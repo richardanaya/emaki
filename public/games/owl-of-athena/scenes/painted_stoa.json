@@ -31,7 +31,7 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Barefoot beneath the painted marble colonnade, Socrates grins with gentle irony as if the whole mystery were already clear."
+          "text": "Barefoot in a threadbare cloak beneath the painted marble colonnade, Socrates grins with gentle irony as if the whole mystery were merely an exercise in clear thinking."
         }
       ],
       "onTalk": [
@@ -44,7 +44,7 @@
               "type": "say",
               "speaker": "Socrates",
               "portrait": "npc_socrates",
-              "text": "\"Carry that Star Chart up to Meton at the Olive Grove Observatory, Kallias. Light his brazier and the heavens will unlock what bronze hides.\""
+              "text": "\"Carry that Star Chart up to Meton at the Olive Grove Observatory to the East, Kallias. Light his brazier and the heavens will unlock what bronze hides.\""
             }
           ],
           "else": [
@@ -57,26 +57,50 @@
                 {
                   "label": "1. Only bronze - for wisdom cannot be stolen.",
                   "actions": [
-                    { "type": "setFlag", "key": "clue_cipher", "value": true },
-                    { "type": "giveItem", "itemId": "star_chart" },
-                    { "type": "addScore", "points": 14, "onceFlag": "score_socrates" },
-                    { "type": "playSound", "sound": "score" },
                     {
                       "type": "say",
                       "speaker": "Socrates",
                       "portrait": "npc_socrates",
-                      "text": "Socrates laughs warmly! \"Well answered! The Owl's pedestal holds a star-lock: take my Astronomer's Star Chart north to Meton at the Olive Grove Observatory. There the night sky will speak the sanctum's password!\""
+                      "text": "\"Well said! One more question, islander: why risk Kleon's wrath to save an old sculptor when you owe Athens nothing?\"",
+                      "choices": [
+                        {
+                          "label": "1. Because letting an innocent man fall corrupts every city.",
+                          "actions": [
+                            { "type": "setFlag", "key": "clue_cipher", "value": true },
+                            { "type": "giveItem", "itemId": "star_chart" },
+                            { "type": "addScore", "points": 14, "onceFlag": "score_socrates" },
+                            { "type": "playSound", "sound": "score" },
+                            {
+                              "type": "say",
+                              "speaker": "Socrates",
+                              "portrait": "npc_socrates",
+                              "text": "Socrates laughs in delight! \"Then Athena herself chose her champion! The Owl's sanctum holds a star-lock: take my Astronomer's Star Chart east to Meton at the Olive Grove Observatory. There the night sky will speak the password!\""
+                            }
+                          ]
+                        },
+                        {
+                          "label": "2. For the glory of seeing my name carved on a plinth.",
+                          "actions": [
+                            {
+                              "type": "say",
+                              "speaker": "Socrates",
+                              "portrait": "npc_socrates",
+                              "text": "\"Haha! Spoken like Kleon! Yet I see a sharper conscience behind your eyes - speak truly and ask me again.\""
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 },
                 {
-                  "label": "2. All the wisdom of Athens, locked in metal.",
+                  "label": "2. All the wisdom of Athens, locked inside metal.",
                   "actions": [
                     {
                       "type": "say",
                       "speaker": "Socrates",
                       "portrait": "npc_socrates",
-                      "text": "\"Come now, Kallias - does a purse of gold make a fool wise? Reflect on what metal truly holds, and ask me again!\""
+                      "text": "\"Come now, Kallias - does a purse of gold make a fool wise? Reflect on what metal truly holds, and speak with me again!\""
                     }
                   ]
                 }
@@ -106,6 +130,20 @@
               "text": "\"Aha - eager for dialectic! Speak with me and answer my riddle of the stolen Owl.\""
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "stoa_frescoes",
+      "name": "Frescoes of Marathon",
+      "kind": "object",
+      "bounds": { "x": 38, "y": 64, "w": 116, "h": 54 },
+      "walkTo": { "x": 96, "y": 144 },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Polygnotus's vivid mural of Athenian hoplites at Marathon - reminding every citizen what courage looks like when the city is tested."
         }
       ]
     },
