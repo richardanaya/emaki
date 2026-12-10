@@ -21,9 +21,9 @@
         "speed": 2.2
       },
       "x": 160,
-      "y": 134,
+      "y": 114,
       "height": 34,
-      "sortY": 134,
+      "sortY": 114,
       "shadow": true
     },
     {
@@ -172,7 +172,7 @@
       "id": "sacred_owl",
       "name": "The Bronze Owl of Athena",
       "kind": "object",
-      "bounds": { "x": 140, "y": 100, "w": 40, "h": 38 },
+      "bounds": { "x": 140, "y": 82, "w": 40, "h": 38 },
       "walkTo": { "x": 156, "y": 154 },
       "onLook": [
         {
