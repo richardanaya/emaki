@@ -2,17 +2,23 @@
   "id": "imperial_banquet",
   "name": "Imperial Harvest Moon Banquet",
   "musicId": "garden",
-  "playerStart": { "x": 160, "y": 182, "facing": "right" },
-  "ambientEffects": [
-    { "type": "petals", "count": 14, "color": "#ffd97d" }
-  ],
+  "playerStart": {
+    "x": 160,
+    "y": 182,
+    "facing": "right"
+  },
   "assets": {
     "baseBg": "/games/irogonomi/assets/scenes/imperial_banquet_bg.png",
     "depth": "/games/irogonomi/assets/scenes/imperial_banquet_depth.png",
     "walkmask": "/games/irogonomi/assets/scenes/imperial_banquet_walk.png",
     "walkmaskTweaks": {
       "walkablePatches": [
-        { "x": 28, "y": 134, "w": 264, "h": 62 }
+        {
+          "x": 28,
+          "y": 134,
+          "w": 264,
+          "h": 62
+        }
       ]
     }
   },
@@ -48,9 +54,15 @@
   "onEnter": [
     {
       "type": "if",
-      "condition": { "notFlag": "banquet_intro" },
+      "condition": {
+        "notFlag": "banquet_intro"
+      },
       "then": [
-        { "type": "setFlag", "key": "banquet_intro", "value": true },
+        {
+          "type": "setFlag",
+          "key": "banquet_intro",
+          "value": true
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -65,11 +77,22 @@
       "id": "lady_banquet",
       "name": "Lady Fujitsubo on the Moonlit Dais",
       "kind": "person",
-      "bounds": { "x": 134, "y": 76, "w": 52, "h": 50 },
-      "walkTo": { "x": 160, "y": 146 },
+      "bounds": {
+        "x": 134,
+        "y": 76,
+        "w": 52,
+        "h": 50
+      },
+      "walkTo": {
+        "x": 160,
+        "y": 146
+      },
       "facing": "right",
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "say",
           "speaker": "Lady Fujitsubo",
@@ -79,7 +102,11 @@
             {
               "label": "1. 'Crimson sleeves fade, yet cedar & river-song linger beneath this moon.'",
               "actions": [
-                { "type": "addScore", "points": 8, "onceFlag": "score_finale" },
+                {
+                  "type": "addScore",
+                  "points": 8,
+                  "onceFlag": "score_finale"
+                },
                 {
                   "type": "victory",
                   "title": "TRUE IROGONOMI",
@@ -112,8 +139,14 @@
       ],
       "onUseItem": {
         "golden_comb": [
-          { "type": "removeItem", "itemId": "golden_comb" },
-          { "type": "playSound", "sound": "score" },
+          {
+            "type": "removeItem",
+            "itemId": "golden_comb"
+          },
+          {
+            "type": "playSound",
+            "sound": "score"
+          },
           {
             "type": "say",
             "speaker": "Lady Fujitsubo",
@@ -127,11 +160,28 @@
       "id": "exit_south_suzaku",
       "name": "South: Return to Suzaku Avenue",
       "kind": "exit",
-      "bounds": { "x": 110, "y": 182, "w": 100, "h": 18 },
-      "walkTo": { "x": 160, "y": 188 },
+      "bounds": {
+        "x": 110,
+        "y": 182,
+        "w": 100,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 160,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 158, "spawnY": 106, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "suzaku_avenue",
+          "spawnX": 158,
+          "spawnY": 106,
+          "facing": "right"
+        }
       ]
     }
   ]

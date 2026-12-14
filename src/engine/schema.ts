@@ -1,7 +1,14 @@
 export type Verb = 'walk' | 'look' | 'hand' | 'talk' | 'flirt' | 'item';
 export type InventoryVerb = 'point' | 'look' | 'use' | 'talk';
 export type DebugLayer = 'none' | 'depth' | 'normals' | 'walkmask';
-export type ScreenMode = 'title' | 'intro' | 'playing' | 'victory' | 'death';
+export type ScreenMode =
+  | 'boot'
+  | 'title'
+  | 'intro'
+  | 'playing'
+  | 'cutscene'
+  | 'victory'
+  | 'death';
 export type ModalTab = 'settings' | 'saves' | 'journal';
 export type SynthEra = 'adlib' | 'mt32' | 'pc98';
 
@@ -72,6 +79,57 @@ export interface IntroSlideDef {
   text: string;
 }
 
+/**
+ * One screen of the startup sequence shown before the main menu (`KQ6`-style
+ * copyright page → maker screen → menu intro), each fading in and out.
+ */
+export interface BootScreenTextDef {
+  text: string;
+  /** Render-space X in 640x400; default is horizontally centred. */
+  x?: number;
+  /** Render-space Y in 640x400. */
+  y?: number;
+  scale?: number;
+  color?: string;
+  shadow?: string;
+  align?: 'left' | 'center' | 'right';
+  /** Seconds after the screen appears before this line fades in. */
+  delay?: number;
+  /** Scrim painted behind the line (e.g. "rgba(6,8,14,0.72)") so art stays readable. */
+  backdrop?: string;
+}
+
+export interface BootScreenDef {
+  id?: string;
+  /** Full-frame artwork (usually `assets/boot/*.png`). */
+  background?: string;
+  /** Solid fill used when no background art is given. */
+  color?: string;
+  /** Manifest `audio.music` key to play while this screen is up. */
+  music?: string;
+  /** Manifest `audio.sfx` key fired when the screen appears. */
+  sound?: string;
+  /** Total seconds on screen. Ignored when `waitForClick` is set. */
+  duration?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  /** Seconds fully visible; defaults to `duration - fadeIn - fadeOut`. */
+  hold?: number;
+  /** Stay on this screen until the player clicks (used for the menu intro). */
+  waitForClick?: boolean;
+  /** Allow click/space to jump past this screen (default true). */
+  skippable?: boolean;
+  lines?: BootScreenTextDef[];
+}
+
+/** Optional engine features a game may switch off to fit its own tone. */
+export interface GameFeatures {
+  /** Show the Flirt tool and allow `onFlirt` interactions (default true). */
+  flirt?: boolean;
+  /** Render the first letter of a line as an illuminated scroll initial (default true). */
+  illuminatedInitials?: boolean;
+}
+
 export interface GameManifest {
   id: string;
   storagePrefix: string;
@@ -87,7 +145,12 @@ export interface GameManifest {
     creditText?: string;
   };
   faviconUrl?: string;
+  features?: GameFeatures;
+  /** Optional sweet-talk before quitting to the main menu. */
+  quitPrompt?: QuitPromptDef;
   introSlides?: IntroSlideDef[];
+  /** Startup screens shown before the main menu, fade-in/fade-out, in order. */
+  bootScreens?: BootScreenDef[];
   ui: {
     inventoryTitle: string;
     scoreLabel: string;
@@ -224,14 +287,124 @@ export interface SceneEntityDef {
 }
 
 export type AmbientEffectDef =
-  | { type: 'petals'; count: number; color: string }
   | { type: 'koi'; x: number; y: number; rangeX: number; rangeY: number; color: string };
+
+export type CutsceneEase = 'linear' | 'in' | 'out' | 'inOut';
+
+/**
+ * A performer in a cutscene. `spriteId` may be the literal `player`, which resolves
+ * to the manifest player sprite set (idle + walk frames + portrait).
+ */
+export interface CutsceneActorDef {
+  id: string;
+  spriteId: string;
+  walkSprites?: string[];
+  portrait?: string;
+  /** Ground-contact point in logical 320x200 space. */
+  x: number;
+  y: number;
+  /** Drawn height in logical px (a standing nobleman is ~53 at the deepest). */
+  height: number;
+  facing?: 'left' | 'right';
+  walkFps?: number;
+  alpha?: number;
+  hidden?: boolean;
+  /** Draw over the whole scene (wave crests, splash FX) instead of Y-sorted. */
+  overlay?: boolean;
+  sortY?: number;
+}
+
+export interface CutsceneTweenDef {
+  actor: string;
+  x?: number;
+  y?: number;
+  height?: number;
+  alpha?: number;
+  facing?: 'left' | 'right';
+  /** Swap the actor's sprite (bend, kneel, collapse...). */
+  spriteId?: string;
+  /** Seconds; 0 or omitted = instant. */
+  duration?: number;
+  ease?: CutsceneEase;
+  /** Route walked in a → b order; overrides straight-line x/y interpolation. */
+  lane?: Point[];
+  /** Hide the actor when the tween completes. */
+  hideAtEnd?: boolean;
+}
+
+export type CutsceneEffectDef =
+  | { type: 'fade'; direction: 'in' | 'out'; duration?: number }
+  | { type: 'flash'; color?: string; duration?: number }
+  | { type: 'camera'; x?: number; y?: number; zoom?: number; duration?: number }
+  | { type: 'music'; sceneId?: string; stop?: boolean }
+  | { type: 'sound'; sound: string };
+
+export interface CutsceneStepDef {
+  /** Seconds from cutscene start. */
+  at: number;
+  tween?: CutsceneTweenDef[];
+  say?: {
+    speaker?: string;
+    text: string;
+    portrait?: string;
+    audio?: string;
+  };
+  /** Ordinary actions (setFlag, playSound, giveItem...). `die`/`victory` belong in `then`. */
+  actions?: ActionDef[];
+  effects?: CutsceneEffectDef[];
+}
+
+export interface CutsceneDef {
+  /** Perform on this scene's backdrop (loaded, never entered). Defaults to the current scene. */
+  sceneId?: string;
+  /** Or a one-off painted backdrop image, relative to the game folder. */
+  background?: string;
+  /** Cinema bars (default true). */
+  letterbox?: boolean;
+  /** Seconds to hold the final frame before handing over (default 0.8). */
+  hold?: number;
+  /** A click jumps to the end of the timeline. */
+  skippable?: boolean;
+  actors?: CutsceneActorDef[];
+  steps: CutsceneStepDef[];
+  then:
+    | { type: 'die'; title?: string; message: string; portrait?: string; sound?: string }
+    | {
+        type: 'victory';
+        title: string;
+        subtitle: string;
+        lines: string[];
+        /** The cutscene already staged the keepsake, so the flourish is off unless asked. */
+        showRose?: boolean;
+        crest?: string;
+      }
+    | { type: 'resume' };
+}
 
 export interface ConditionDef {
   flag?: string;
   notFlag?: string;
   hasItem?: string;
   notHasItem?: string;
+}
+
+/**
+ * Confirmation shown when the player chooses QUIT from a pause menu, so a game
+ * can gently tease them (KQ6: "Taking off your adventurer's hat so soon?").
+ */
+export interface QuitPromptDef {
+  speaker?: string;
+  portrait?: string;
+  text: string;
+  /** Recorded voice-over, relative to the game folder. */
+  audio?: string;
+  yesLabel?: string;
+  noLabel?: string;
+  /** Show the full line immediately while the voice plays (default true). */
+  instant?: boolean;
+  /** Runs before quitting to the title screen (defaults to saving + quitting). */
+  yesActions?: ActionDef[];
+  noActions?: ActionDef[];
 }
 
 export interface DialogueChoiceDef {
@@ -248,6 +421,8 @@ export type ActionDef =
       text: string;
       /** Recorded voice-over for this line, relative to the game folder. */
       audio?: string;
+      /** Show the whole line at once instead of revealing it with the voice. */
+      instant?: boolean;
       choices?: DialogueChoiceDef[];
     }
   | { type: 'addScore'; points: number; onceFlag?: string }
@@ -286,8 +461,15 @@ export type ActionDef =
       title: string;
       subtitle: string;
       lines: string[];
+      /** Play the engine's floating keepsake flourish over the ending art (default true). */
+      showRose?: boolean;
+      /** Sprite drawn as the plaque crest (game data decides, never the engine). */
+      crest?: string;
     }
-  | { type: 'closeDialogue' };
+  | { type: 'closeDialogue' }
+  | { type: 'cutscene'; cutscene: CutsceneDef }
+  /** Leave the game for the main menu (optionally autosaving first). */
+  | { type: 'quitToTitle'; save?: boolean };
 
 export interface HotspotDef {
   id: string;

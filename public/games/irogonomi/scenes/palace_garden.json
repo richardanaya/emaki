@@ -2,10 +2,20 @@
   "id": "palace_garden",
   "name": "Imperial Palace Garden",
   "musicId": "garden",
-  "playerStart": { "x": 42, "y": 176, "facing": "right" },
+  "playerStart": {
+    "x": 42,
+    "y": 176,
+    "facing": "right"
+  },
   "ambientEffects": [
-    { "type": "petals", "count": 16, "color": "#ffc4dc" },
-    { "type": "koi", "x": 212, "y": 176, "rangeX": 14, "rangeY": 3, "color": "#ff7b33" }
+    {
+      "type": "koi",
+      "x": 212,
+      "y": 176,
+      "rangeX": 14,
+      "rangeY": 3,
+      "color": "#ff7b33"
+    }
   ],
   "assets": {
     "baseBg": "/games/irogonomi/assets/layers/base_bg.png",
@@ -16,24 +26,69 @@
       "cyanBridgeTrimStartX": 74,
       "cyanBridgeTrimBottomPx": 5,
       "walkablePatches": [
-        { "x": 148, "y": 87, "w": 18, "h": 4 }
+        {
+          "x": 148,
+          "y": 87,
+          "w": 18,
+          "h": 4
+        }
       ]
     },
     "lights": [
-      { "x": 16, "y": 138, "r": 1.0, "g": 0.68, "b": 0.25, "radius": 69, "power": 0.95 },
-      { "x": 138, "y": 98, "r": 1.0, "g": 0.68, "b": 0.25, "radius": 54, "power": 0.8 }
+      {
+        "x": 16,
+        "y": 138,
+        "r": 1.0,
+        "g": 0.68,
+        "b": 0.25,
+        "radius": 69,
+        "power": 0.95
+      },
+      {
+        "x": 138,
+        "y": 98,
+        "r": 1.0,
+        "g": 0.68,
+        "b": 0.25,
+        "radius": 54,
+        "power": 0.8
+      }
     ],
     "layers": [
-      { "id": "willow_center", "url": "/games/irogonomi/assets/layers/willow_center.png", "sortY": 96 },
-      { "id": "pavilion_overlay", "url": "/games/irogonomi/assets/layers/pavilion_overlay.png", "sortY": 103 },
-      { "id": "lantern_mid", "url": "/games/irogonomi/assets/layers/lantern_mid.png", "sortY": 114 },
-      { "id": "bridge_back_rail", "url": "/games/irogonomi/assets/layers/bridge_back_rail.png", "sortY": 122 },
-      { "id": "bridge_front_rail", "url": "/games/irogonomi/assets/layers/bridge_front_rail.png", "sortY": 178 },
+      {
+        "id": "willow_center",
+        "url": "/games/irogonomi/assets/layers/willow_center.png",
+        "sortY": 96
+      },
+      {
+        "id": "pavilion_overlay",
+        "url": "/games/irogonomi/assets/layers/pavilion_overlay.png",
+        "sortY": 103
+      },
+      {
+        "id": "lantern_mid",
+        "url": "/games/irogonomi/assets/layers/lantern_mid.png",
+        "sortY": 114
+      },
+      {
+        "id": "bridge_back_rail",
+        "url": "/games/irogonomi/assets/layers/bridge_back_rail.png",
+        "sortY": 122
+      },
+      {
+        "id": "bridge_front_rail",
+        "url": "/games/irogonomi/assets/layers/bridge_front_rail.png",
+        "sortY": 178
+      },
       {
         "id": "fg_lantern_rocks",
         "url": "/games/irogonomi/assets/layers/fg_lantern_rocks.png",
         "sortY": 162,
-        "splitY": { "threshold": 170, "topSortY": 162, "bottomSortY": 199 }
+        "splitY": {
+          "threshold": 170,
+          "topSortY": 162,
+          "bottomSortY": 199
+        }
       }
     ]
   },
@@ -71,9 +126,15 @@
   "onEnter": [
     {
       "type": "if",
-      "condition": { "notFlag": "intro_shown" },
+      "condition": {
+        "notFlag": "intro_shown"
+      },
       "then": [
-        { "type": "setFlag", "key": "intro_shown", "value": true },
+        {
+          "type": "setFlag",
+          "key": "intro_shown",
+          "value": true
+        },
         {
           "type": "say",
           "speaker": "Lord Hikaru",
@@ -88,8 +149,16 @@
       "id": "lady_fujitsubo",
       "name": "Lady Behind the Sudare",
       "kind": "person",
-      "bounds": { "x": 238, "y": 70, "w": 46, "h": 38 },
-      "walkTo": { "x": 242, "y": 124 },
+      "bounds": {
+        "x": 238,
+        "y": 70,
+        "w": 46,
+        "h": 38
+      },
+      "walkTo": {
+        "x": 242,
+        "y": 124
+      },
       "facing": "right",
       "onLook": [
         {
@@ -108,10 +177,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "impressed_lady" },
+          "condition": {
+            "flag": "impressed_lady"
+          },
           "then": [
             {
               "type": "say",
@@ -130,7 +204,11 @@
                 {
                   "label": "1. Recite an impromptu waka on spring mist",
                   "actions": [
-                    { "type": "addScore", "points": 3, "onceFlag": "recited_waka" },
+                    {
+                      "type": "addScore",
+                      "points": 3,
+                      "onceFlag": "recited_waka"
+                    },
                     {
                       "type": "say",
                       "speaker": "Lady Fujitsubo",
@@ -152,7 +230,11 @@
                 },
                 {
                   "label": "3. Bow and take your leave gracefully",
-                  "actions": [{ "type": "closeDialogue" }]
+                  "actions": [
+                    {
+                      "type": "closeDialogue"
+                    }
+                  ]
                 }
               ]
             }
@@ -160,10 +242,15 @@
         }
       ],
       "onFlirt": [
-        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
         {
           "type": "if",
-          "condition": { "flag": "impressed_lady" },
+          "condition": {
+            "flag": "impressed_lady"
+          },
           "then": [
             {
               "type": "say",
@@ -186,13 +273,32 @@
         "waka_scroll": [
           {
             "type": "if",
-            "condition": { "hasItem": "plum_branch" },
+            "condition": {
+              "hasItem": "plum_branch"
+            },
             "then": [
-              { "type": "removeItem", "itemId": "waka_scroll" },
-              { "type": "removeItem", "itemId": "plum_branch" },
-              { "type": "setFlag", "key": "impressed_lady", "value": true },
-              { "type": "addScore", "points": 7, "onceFlag": "impressed_lady_score" },
-              { "type": "playSound", "sound": "flirt" },
+              {
+                "type": "removeItem",
+                "itemId": "waka_scroll"
+              },
+              {
+                "type": "removeItem",
+                "itemId": "plum_branch"
+              },
+              {
+                "type": "setFlag",
+                "key": "impressed_lady",
+                "value": true
+              },
+              {
+                "type": "addScore",
+                "points": 7,
+                "onceFlag": "impressed_lady_score"
+              },
+              {
+                "type": "playSound",
+                "sound": "flirt"
+              },
               {
                 "type": "say",
                 "speaker": "Lady Fujitsubo",
@@ -213,13 +319,32 @@
         "plum_branch": [
           {
             "type": "if",
-            "condition": { "hasItem": "waka_scroll" },
+            "condition": {
+              "hasItem": "waka_scroll"
+            },
             "then": [
-              { "type": "removeItem", "itemId": "waka_scroll" },
-              { "type": "removeItem", "itemId": "plum_branch" },
-              { "type": "setFlag", "key": "impressed_lady", "value": true },
-              { "type": "addScore", "points": 7, "onceFlag": "impressed_lady_score" },
-              { "type": "playSound", "sound": "flirt" },
+              {
+                "type": "removeItem",
+                "itemId": "waka_scroll"
+              },
+              {
+                "type": "removeItem",
+                "itemId": "plum_branch"
+              },
+              {
+                "type": "setFlag",
+                "key": "impressed_lady",
+                "value": true
+              },
+              {
+                "type": "addScore",
+                "points": 7,
+                "onceFlag": "impressed_lady_score"
+              },
+              {
+                "type": "playSound",
+                "sound": "flirt"
+              },
               {
                 "type": "say",
                 "speaker": "Lady Fujitsubo",
@@ -243,8 +368,16 @@
       "id": "plum_branch",
       "name": "Flowering Plum Branch",
       "kind": "object",
-      "bounds": { "x": 213, "y": 134, "w": 18, "h": 14 },
-      "walkTo": { "x": 222, "y": 138 },
+      "bounds": {
+        "x": 213,
+        "y": 134,
+        "w": 18,
+        "h": 14
+      },
+      "walkTo": {
+        "x": 222,
+        "y": 138
+      },
       "facing": "right",
       "hiddenIfFlag": "took_plum",
       "onLook": [
@@ -255,10 +388,24 @@
         }
       ],
       "onHand": [
-        { "type": "setFlag", "key": "took_plum", "value": true },
-        { "type": "giveItem", "itemId": "plum_branch" },
-        { "type": "addScore", "points": 2, "onceFlag": "score_plum" },
-        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "setFlag",
+          "key": "took_plum",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "plum_branch"
+        },
+        {
+          "type": "addScore",
+          "points": 2,
+          "onceFlag": "score_plum"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -270,8 +417,16 @@
       "id": "waka_scroll",
       "name": "Scented Waka Scroll",
       "kind": "object",
-      "bounds": { "x": 233, "y": 112, "w": 18, "h": 14 },
-      "walkTo": { "x": 242, "y": 124 },
+      "bounds": {
+        "x": 233,
+        "y": 112,
+        "w": 18,
+        "h": 14
+      },
+      "walkTo": {
+        "x": 242,
+        "y": 124
+      },
       "facing": "right",
       "hiddenIfFlag": "took_waka",
       "onLook": [
@@ -282,10 +437,24 @@
         }
       ],
       "onHand": [
-        { "type": "setFlag", "key": "took_waka", "value": true },
-        { "type": "giveItem", "itemId": "waka_scroll" },
-        { "type": "addScore", "points": 2, "onceFlag": "score_waka" },
-        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "setFlag",
+          "key": "took_waka",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "waka_scroll"
+        },
+        {
+          "type": "addScore",
+          "points": 2,
+          "onceFlag": "score_waka"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -297,8 +466,16 @@
       "id": "red_bridge",
       "name": "Lacquer Arched Bridge",
       "kind": "object",
-      "bounds": { "x": 64, "y": 122, "w": 112, "h": 32 },
-      "walkTo": { "x": 118, "y": 142 },
+      "bounds": {
+        "x": 64,
+        "y": 122,
+        "w": 112,
+        "h": 32
+      },
+      "walkTo": {
+        "x": 118,
+        "y": 142
+      },
       "onLook": [
         {
           "type": "say",
@@ -307,7 +484,10 @@
         }
       ],
       "onFlirt": [
-        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
         {
           "type": "say",
           "speaker": "Lord Hikaru",
@@ -320,8 +500,16 @@
       "id": "koi_pond",
       "name": "Imperial Koi Pond",
       "kind": "object",
-      "bounds": { "x": 165, "y": 160, "w": 120, "h": 36 },
-      "walkTo": { "x": 218, "y": 138 },
+      "bounds": {
+        "x": 165,
+        "y": 160,
+        "w": 120,
+        "h": 36
+      },
+      "walkTo": {
+        "x": 218,
+        "y": 138
+      },
       "onLook": [
         {
           "type": "say",
@@ -342,8 +530,16 @@
       "id": "stone_lantern",
       "name": "Mossy Stone Lantern",
       "kind": "object",
-      "bounds": { "x": 4, "y": 118, "w": 28, "h": 46 },
-      "walkTo": { "x": 34, "y": 174 },
+      "bounds": {
+        "x": 4,
+        "y": 118,
+        "w": 28,
+        "h": 46
+      },
+      "walkTo": {
+        "x": 34,
+        "y": 174
+      },
       "facing": "left",
       "onLook": [
         {
@@ -357,15 +553,34 @@
       "id": "palace_gate",
       "name": "Northern Gate -> Suzaku Avenue",
       "kind": "exit",
-      "bounds": { "x": 72, "y": 56, "w": 44, "h": 36 },
-      "walkTo": { "x": 94, "y": 85 },
+      "bounds": {
+        "x": 72,
+        "y": 56,
+        "w": 44,
+        "h": 36
+      },
+      "walkTo": {
+        "x": 94,
+        "y": 85
+      },
       "onWalk": [
         {
           "type": "if",
-          "condition": { "flag": "impressed_lady" },
+          "condition": {
+            "flag": "impressed_lady"
+          },
           "then": [
-            { "type": "playSound", "sound": "click" },
-            { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 152, "spawnY": 182, "facing": "right" }
+            {
+              "type": "playSound",
+              "sound": "click"
+            },
+            {
+              "type": "changeScene",
+              "sceneId": "suzaku_avenue",
+              "spawnX": 152,
+              "spawnY": 182,
+              "facing": "right"
+            }
           ],
           "else": [
             {
@@ -387,9 +602,17 @@
       "onHand": [
         {
           "type": "if",
-          "condition": { "flag": "impressed_lady" },
+          "condition": {
+            "flag": "impressed_lady"
+          },
           "then": [
-            { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 152, "spawnY": 182, "facing": "right" }
+            {
+              "type": "changeScene",
+              "sceneId": "suzaku_avenue",
+              "spawnX": 152,
+              "spawnY": 182,
+              "facing": "right"
+            }
           ],
           "else": [
             {

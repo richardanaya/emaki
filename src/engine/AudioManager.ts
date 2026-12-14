@@ -5,7 +5,7 @@ export class AudioManager {
   private sfxUrls: Record<string, string> = {};
   private musicUrls: Record<string, string> = {};
   private bgmEl: HTMLAudioElement | null = null;
-  private currentMusicId: string | null = null;
+  public currentMusicId: string | null = null;
   private unlocked = false;
   private synth = new RetroSynth();
 
@@ -76,6 +76,54 @@ export class AudioManager {
     this.synth.startSceneMusic(sceneId, synthConfig);
   }
 
+  private musicFade: {
+    from: number;
+    to: number;
+    t: number;
+    dur: number;
+    stopAtEnd: boolean;
+  } | null = null;
+
+  /** Jump the current background track to an exact volume (used for fade-ins). */
+  public setMusicVolume(v: number): void {
+    this.musicFade = null;
+    if (!this.bgmEl) return;
+    this.bgmEl.volume = Math.max(0, Math.min(1, v));
+  }
+
+  /** Ramp the current background track toward `to` over `seconds`. */
+  public fadeMusicTo(to: number, seconds: number, stopAtEnd = false): void {
+    if (!this.bgmEl) {
+      if (stopAtEnd) this.stopMusic();
+      return;
+    }
+    this.musicFade = {
+      from: this.bgmEl.volume,
+      to,
+      t: 0,
+      dur: Math.max(0.01, seconds),
+      stopAtEnd
+    };
+  }
+
+  /** Advance any music ramp; called once per frame by the engine. */
+  public tick(dt: number): void {
+    const f = this.musicFade;
+    if (!f || !this.bgmEl) return;
+    f.t = Math.min(f.dur, f.t + dt);
+    const k = f.dur > 0 ? f.t / f.dur : 1;
+    const vol = f.from + (f.to - f.from) * k;
+    this.bgmEl.volume = Math.max(0, Math.min(1, vol));
+    if (f.t >= f.dur) {
+      this.musicFade = null;
+      if (f.stopAtEnd) {
+        this.bgmEl.pause();
+        this.bgmEl = null;
+        this.currentMusicId = null;
+      }
+    }
+  }
+
   public playMusic(musicId?: string): void {
     if (!musicId) {
       this.stopMusic();
@@ -100,6 +148,7 @@ export class AudioManager {
       this.bgmEl = null;
     }
 
+    this.musicFade = null;
     const el = new Audio(url);
     el.loop = true;
     el.volume = this.musicVolume;
@@ -112,6 +161,7 @@ export class AudioManager {
   }
 
   public stopMusic(): void {
+    this.musicFade = null;
     this.synth.stopMusic();
     if (this.bgmEl) {
       this.bgmEl.pause();

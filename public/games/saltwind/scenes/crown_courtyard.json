@@ -27,18 +27,34 @@
   "autoWalk": [
     {
       "id": "castle_gate",
-      "a": { "x": 236, "y": 164 },
-      "b": { "x": 262, "y": 146 },
+      "a": {
+        "x": 236,
+        "y": 164
+      },
+      "b": {
+        "x": 262,
+        "y": 146
+      },
       "radius": 20,
       "lane": [
-        { "x": 244, "y": 158 },
-        { "x": 251, "y": 153 },
-        { "x": 257, "y": 149 }
+        {
+          "x": 244,
+          "y": 158
+        },
+        {
+          "x": 251,
+          "y": 153
+        },
+        {
+          "x": 257,
+          "y": 149
+        }
       ]
     }
   ],
   "assets": {
     "baseBg": "assets/scenes/crown_courtyard_bg.png",
+    "depth": "assets/scenes/crown_courtyard_depth.png",
     "walkmask": "assets/scenes/crown_courtyard_walkmask.png"
   },
   "entities": [
@@ -159,7 +175,7 @@
                 "type": "say",
                 "speaker": "Island Peddler",
                 "portrait": "pf_peddler",
-                "text": "By the stars — the winged crest of Daventry! Keep your ring, Your Highness, and accept this Crystal Glass Rose with my deepest respect!",
+                "text": "By the stars — the winged crest of a true royal house! Keep your ring, Your Highness, and accept this Crystal Glass Rose with my deepest respect!",
                 "audio": "assets/voice/v10_peddler.mp3"
               }
             ],
@@ -284,9 +300,98 @@
       ],
       "onHand": [
         {
-          "type": "die",
-          "title": "A BITTER HARVEST",
-          "message": "Against all common sense, Alexander plucks and samples the glossy purple nightshade berries. Within moments, the courtyard spins into darkness. Never eat unidentified berries in a Sierra game!"
+          "type": "cutscene",
+          "cutscene": {
+            "sceneId": "crown_courtyard",
+            "hold": 0.7,
+            "skippable": true,
+            "actors": [
+              {
+                "id": "alex",
+                "spriteId": "player",
+                "x": 44,
+                "y": 152,
+                "height": 53,
+                "facing": "right"
+              }
+            ],
+            "steps": [
+              {
+                "at": 0.0,
+                "effects": [
+                  {
+                    "type": "camera",
+                    "zoom": 1.4,
+                    "x": -91,
+                    "y": 57,
+                    "duration": 2.4
+                  }
+                ]
+              },
+              {
+                "at": 0.2,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "Against all common sense, Alexander plucks and samples the glossy purple nightshade berries.",
+                  "audio": "assets/voice/v27_narrator.mp3"
+                }
+              },
+              {
+                "at": 0.4,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "prince_bend_2",
+                    "duration": 0
+                  }
+                ]
+              },
+              {
+                "at": 2.2,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "player",
+                    "alpha": 0.9,
+                    "duration": 0
+                  }
+                ]
+              },
+              {
+                "at": 2.8,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "Within moments the courtyard spins into darkness. Never eat berries you cannot name.",
+                  "audio": "assets/voice/v28_narrator.mp3"
+                },
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "prince_fallen",
+                    "height": 16,
+                    "duration": 0,
+                    "x": 44,
+                    "y": 162
+                  }
+                ]
+              },
+              {
+                "at": 5.2,
+                "effects": [
+                  {
+                    "type": "fade",
+                    "direction": "out",
+                    "duration": 1.4
+                  }
+                ]
+              }
+            ],
+            "then": {
+              "type": "die",
+              "title": "A BITTER HARVEST",
+              "message": "Against all common sense, Alexander plucks and samples the glossy purple nightshade berries. Within moments, the courtyard spins into darkness. Never eat berries you cannot name."
+            }
+          }
         }
       ]
     },

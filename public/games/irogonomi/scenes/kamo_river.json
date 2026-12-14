@@ -2,10 +2,11 @@
   "id": "kamo_river",
   "name": "Kamo River Fireflies & Boat",
   "musicId": "garden",
-  "playerStart": { "x": 258, "y": 176, "facing": "left" },
-  "ambientEffects": [
-    { "type": "petals", "count": 14, "color": "#ffe96b" }
-  ],
+  "playerStart": {
+    "x": 258,
+    "y": 176,
+    "facing": "left"
+  },
   "assets": {
     "baseBg": "/games/irogonomi/assets/scenes/kamo_river_bg.png",
     "depth": "/games/irogonomi/assets/scenes/kamo_river_depth.png",
@@ -27,8 +28,16 @@
       "id": "biwa_monk",
       "name": "Blind Biwa Monk Semimaru",
       "kind": "person",
-      "bounds": { "x": 196, "y": 100, "w": 46, "h": 52 },
-      "walkTo": { "x": 194, "y": 168 },
+      "bounds": {
+        "x": 196,
+        "y": 100,
+        "w": 46,
+        "h": 52
+      },
+      "walkTo": {
+        "x": 194,
+        "y": 168
+      },
       "facing": "right",
       "onLook": [
         {
@@ -38,10 +47,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "seal_sound" },
+          "condition": {
+            "flag": "seal_sound"
+          },
           "then": [
             {
               "type": "say",
@@ -53,7 +67,9 @@
           "else": [
             {
               "type": "if",
-              "condition": { "flag": "tuned_boat" },
+              "condition": {
+                "flag": "tuned_boat"
+              },
               "then": [
                 {
                   "type": "say",
@@ -76,10 +92,24 @@
       ],
       "onUseItem": {
         "biwa_key": [
-          { "type": "removeItem", "itemId": "biwa_key" },
-          { "type": "setFlag", "key": "tuned_boat", "value": true },
-          { "type": "addScore", "points": 5, "onceFlag": "score_tuned_boat" },
-          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "removeItem",
+            "itemId": "biwa_key"
+          },
+          {
+            "type": "setFlag",
+            "key": "tuned_boat",
+            "value": true
+          },
+          {
+            "type": "addScore",
+            "points": 5,
+            "onceFlag": "score_tuned_boat"
+          },
+          {
+            "type": "playSound",
+            "sound": "pickup"
+          },
           {
             "type": "say",
             "speaker": "Monk Semimaru",
@@ -93,8 +123,16 @@
       "id": "pleasure_boat",
       "name": "Moored Pleasure Boat & Koto",
       "kind": "object",
-      "bounds": { "x": 18, "y": 120, "w": 116, "h": 62 },
-      "walkTo": { "x": 144, "y": 172 },
+      "bounds": {
+        "x": 18,
+        "y": 120,
+        "w": 116,
+        "h": 62
+      },
+      "walkTo": {
+        "x": 144,
+        "y": 172
+      },
       "facing": "left",
       "onLook": [
         {
@@ -106,9 +144,14 @@
       "onHand": [
         {
           "type": "if",
-          "condition": { "flag": "seal_sound" },
+          "condition": {
+            "flag": "seal_sound"
+          },
           "then": [
-            { "type": "playSound", "sound": "flirt" },
+            {
+              "type": "playSound",
+              "sound": "flirt"
+            },
             {
               "type": "say",
               "speaker": "Narrator",
@@ -118,7 +161,9 @@
           "else": [
             {
               "type": "if",
-              "condition": { "flag": "tuned_boat" },
+              "condition": {
+                "flag": "tuned_boat"
+              },
               "then": [
                 {
                   "type": "say",
@@ -129,9 +174,20 @@
                     {
                       "label": "1. High Moon  -  Falling Leaf  -  Still Water",
                       "actions": [
-                        { "type": "setFlag", "key": "seal_sound", "value": true },
-                        { "type": "addScore", "points": 8, "onceFlag": "score_seal_sound" },
-                        { "type": "playSound", "sound": "score" },
+                        {
+                          "type": "setFlag",
+                          "key": "seal_sound",
+                          "value": true
+                        },
+                        {
+                          "type": "addScore",
+                          "points": 8,
+                          "onceFlag": "score_seal_sound"
+                        },
+                        {
+                          "type": "playSound",
+                          "sound": "score"
+                        },
                         {
                           "type": "say",
                           "speaker": "Monk Semimaru",
@@ -169,9 +225,14 @@
       "onFlirt": [
         {
           "type": "if",
-          "condition": { "flag": "tuned_boat" },
+          "condition": {
+            "flag": "tuned_boat"
+          },
           "then": [
-            { "type": "playSound", "sound": "flirt" },
+            {
+              "type": "playSound",
+              "sound": "flirt"
+            },
             {
               "type": "say",
               "speaker": "Narrator",
@@ -193,22 +254,56 @@
       "id": "exit_north_onsen",
       "name": "North Trail: Misty Bamboo Onsen ->",
       "kind": "exit",
-      "bounds": { "x": 244, "y": 76, "w": 68, "h": 48 },
-      "walkTo": { "x": 268, "y": 134 },
+      "bounds": {
+        "x": 244,
+        "y": 76,
+        "w": 68,
+        "h": 48
+      },
+      "walkTo": {
+        "x": 268,
+        "y": 134
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "bamboo_onsen", "spawnX": 118, "spawnY": 182, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "bamboo_onsen",
+          "spawnX": 118,
+          "spawnY": 182,
+          "facing": "right"
+        }
       ]
     },
     {
       "id": "exit_south_suzaku",
       "name": "South: Return to Suzaku Avenue",
       "kind": "exit",
-      "bounds": { "x": 200, "y": 182, "w": 116, "h": 18 },
-      "walkTo": { "x": 258, "y": 188 },
+      "bounds": {
+        "x": 200,
+        "y": 182,
+        "w": 116,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 258,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 186, "spawnY": 114, "facing": "left" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "suzaku_avenue",
+          "spawnX": 186,
+          "spawnY": 114,
+          "facing": "left"
+        }
       ]
     }
   ]

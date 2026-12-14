@@ -27,23 +27,54 @@
   "autoWalk": [
     {
       "id": "cliff_stairs",
-      "a": { "x": 254, "y": 140 },
-      "b": { "x": 262, "y": 82 },
+      "a": {
+        "x": 254,
+        "y": 140
+      },
+      "b": {
+        "x": 262,
+        "y": 82
+      },
       "radius": 22,
       "lane": [
-        { "x": 262, "y": 132 },
-        { "x": 270, "y": 122 },
-        { "x": 278, "y": 112 },
-        { "x": 286, "y": 102 },
-        { "x": 292, "y": 94 },
-        { "x": 288, "y": 87 },
-        { "x": 277, "y": 82 },
-        { "x": 266, "y": 82 }
+        {
+          "x": 262,
+          "y": 132
+        },
+        {
+          "x": 270,
+          "y": 122
+        },
+        {
+          "x": 278,
+          "y": 112
+        },
+        {
+          "x": 286,
+          "y": 102
+        },
+        {
+          "x": 292,
+          "y": 94
+        },
+        {
+          "x": 288,
+          "y": 87
+        },
+        {
+          "x": 277,
+          "y": 82
+        },
+        {
+          "x": 266,
+          "y": 82
+        }
       ]
     }
   ],
   "assets": {
     "baseBg": "assets/scenes/shipwreck_shore_bg.png",
+    "depth": "assets/scenes/shipwreck_shore_depth.png",
     "walkmask": "assets/scenes/shipwreck_shore_walkmask.png"
   },
   "entities": [
@@ -52,15 +83,18 @@
       "spriteId": "item_ring",
       "x": 122,
       "y": 154,
-      "height": 14,
+      "height": 5,
       "sortY": 154,
       "shadow": true,
       "hiddenIfFlag": "got_ring",
       "glint": {
-        "sprites": ["fx_glint_0", "fx_glint_1"],
-        "x": 2,
-        "y": 3,
-        "size": 18,
+        "sprites": [
+          "fx_glint_0",
+          "fx_glint_1"
+        ],
+        "x": 1,
+        "y": 1,
+        "size": 10,
         "period": 3.2,
         "frameInterval": 0.14,
         "delay": 1.2
@@ -197,9 +231,131 @@
       ],
       "onHand": [
         {
-          "type": "die",
-          "title": "SWEPT OUT TO SEA",
-          "message": "Ignoring the warnings of the churning surf, Alexander wades too far into the undertow. A towering wave pulls him beneath the foam — another cautionary tale for careless adventurers!"
+          "type": "cutscene",
+          "cutscene": {
+            "sceneId": "shipwreck_shore",
+            "letterbox": true,
+            "hold": 0.9,
+            "skippable": true,
+            "actors": [
+              {
+                "id": "alex",
+                "spriteId": "player",
+                "x": 118,
+                "y": 166,
+                "height": 50,
+                "facing": "left"
+              },
+              {
+                "id": "wave_a",
+                "spriteId": "fx_wave_0",
+                "x": 150,
+                "y": 206,
+                "height": 96,
+                "overlay": true,
+                "hidden": true
+              },
+              {
+                "id": "wave_b",
+                "spriteId": "fx_wave_1",
+                "x": 150,
+                "y": 214,
+                "height": 112,
+                "overlay": true,
+                "hidden": true
+              }
+            ],
+            "steps": [
+              {
+                "at": 0.0,
+                "effects": [
+                  {
+                    "type": "camera",
+                    "zoom": 1.1,
+                    "x": -34,
+                    "y": 18,
+                    "duration": 2.6
+                  }
+                ]
+              },
+              {
+                "at": 0.3,
+                "say": {
+                  "speaker": "Prince Alexander",
+                  "text": "Just a few steps further — the tide cannot be that strong.",
+                  "audio": "assets/voice/v26_prince.mp3"
+                }
+              },
+              {
+                "at": 0.5,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "x": 94,
+                    "y": 178,
+                    "duration": 1.7,
+                    "ease": "inOut"
+                  }
+                ]
+              },
+              {
+                "at": 2.1,
+                "tween": [
+                  {
+                    "actor": "wave_a",
+                    "x": 148,
+                    "y": 196,
+                    "duration": 0.9,
+                    "ease": "in"
+                  }
+                ]
+              },
+              {
+                "at": 2.4,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "The riptide takes him at once. Alexander is dragged from the shore into the churning foam.",
+                  "audio": "assets/voice/v25_narrator.mp3"
+                }
+              },
+              {
+                "at": 3.0,
+                "tween": [
+                  {
+                    "actor": "wave_b",
+                    "x": 150,
+                    "y": 178,
+                    "duration": 0.6,
+                    "ease": "out"
+                  },
+                  {
+                    "actor": "alex",
+                    "x": 86,
+                    "y": 194,
+                    "alpha": 0,
+                    "duration": 0.8,
+                    "ease": "in",
+                    "hideAtEnd": true
+                  }
+                ]
+              },
+              {
+                "at": 4.4,
+                "effects": [
+                  {
+                    "type": "fade",
+                    "direction": "out",
+                    "duration": 1.3
+                  }
+                ]
+              }
+            ],
+            "then": {
+              "type": "die",
+              "title": "SWEPT OUT TO SEA",
+              "message": "Ignoring the warnings of the churning surf, Alexander wades too far into the undertow. A towering wave pulls him beneath the foam — another cautionary tale for careless adventurers!"
+            }
+          }
         }
       ]
     },

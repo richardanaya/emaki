@@ -26,6 +26,123 @@ Dialogue lines are **real recorded speech**, not babble:
 - **Inventory** has its own LOOK / USE / POINT / TALK / SCROLL / OK buttons.
 - **Death** is possible: `{"type": "die", ...}` ends the game with a RESTORE / RESTART / QUIT screen.
 
+## Scripted cutscenes (death plays, endings, vignettes)
+
+Deaths and endings are **data**, not engine code. The engine ships one generic
+cutscene interpreter; every beat is authored in scene JSON, so a new game needs
+no TypeScript at all.
+
+```json
+{
+  "type": "cutscene",
+  "cutscene": {
+    "sceneId": "shipwreck_shore",          // play on an existing room
+    // "background": "assets/scenes/x.png",// …or on a one-off painted backdrop
+    "letterbox": true,                     // cinema bars (default true)
+    "skippable": true,                     // a click fast-forwards the play
+    "hold": 0.9,                           // seconds to hold the last frame
+    "actors": [
+      { "id": "alex", "spriteId": "player", "x": 118, "y": 166, "height": 53, "facing": "left" },
+      { "id": "wave", "spriteId": "fx_wave_0", "x": 150, "y": 206, "height": 96, "overlay": true, "hidden": true }
+    ],
+    "steps": [
+      { "at": 0.3, "say": { "speaker": "Prince Alexander", "text": "...", "audio": "assets/voice/v26_prince.mp3" } },
+      { "at": 0.5, "tween": [{ "actor": "alex", "x": 94, "y": 178, "duration": 1.7 }] },
+      { "at": 2.1, "effects": [{ "type": "shake", "intensity": 3, "duration": 0.8 }],
+        "tween": [{ "actor": "wave", "x": 148, "y": 196, "duration": 0.9, "ease": "in" }] },
+      { "at": 3.0, "tween": [{ "actor": "alex", "alpha": 0, "hideAtEnd": true, "duration": 0.8 }] },
+      { "at": 4.4, "effects": [{ "type": "fade", "direction": "out", "duration": 1.3 }] }
+    ],
+    "then": { "type": "die", "title": "SWEPT OUT TO SEA", "message": "..." }
+  }
+}
+```
+
+- **Actors** may be `"spriteId": "player"` (uses the manifest player sprite set, idle +
+  walk frames + portrait), any registered sprite, optional `walkSprites`, `overlay`,
+  `hidden`, `alpha`, `facing`, `height` (authored at scale 1.0 — the scene's depth
+  field and cutscene camera scale it). Performers join the same Y-sorted draw list as
+  the pillars and lanterns, so they occlude correctly.
+- **Steps** fire at `at` seconds and can carry `say` (talking head + subtitle strip),
+  `tween` (move along a straight line or an authored `lane`, fade, swap pose via
+  `spriteId`, `hideAtEnd`), `effects`, and any ordinary `actions`.
+- **Effects**: `fade`, `shake`, `flash`, `camera` (pan/zoom), `music`, `sound`.
+- **`then`**: `die`, `victory` (with optional `crest` sprite and `showRose`) or `resume`
+  (hand control back to the player). The death and victory plaques zoom into the
+  frozen final frame, so an ending staged on a one-off backdrop stays on screen.
+
+Plain `{"type": "die"}` / `{"type": "victory"}` still work without a cutscene.
+
+## Optional per-game features
+
+Two engine flourishes are opt-out per game manifest, because not every world wants
+them:
+
+```json
+{
+  "features": {
+    "flirt": false,               // hide the Flirt tool and ignore onFlirt hooks
+    "illuminatedInitials": false  // plain dialogue wrap, no parchment drop cap
+  }
+}
+```
+
+Both default to `true`, so existing games are unchanged.
+
+## Startup screens (copyright → maker → menu intro)
+
+`bootScreens` plays a `KQ6`-style sequence before the main menu: every plate fades
+in, holds, fades out, and any click or key skips ahead (fast-fading picture and
+music). The last plate usually waits for a click and shares the main menu artwork,
+so the menu appears seamlessly out of it. Add `?boot=0` to the URL to skip the
+sequence while iterating.
+
+```json
+{
+  "audio": { "music": { "theme": "audio/theme.mp3" } },
+  "bootScreens": [
+    {
+      "background": "assets/boot/copyright.png",
+      "music": "theme",              // optional track, cross-faded between plates
+      "fadeIn": 2.0, "hold": 3.0, "fadeOut": 1.0,
+      "lines": [
+        { "text": "EMAKI ADVENTURE ENGINE", "y": 22, "scale": 1, "color": "#c8be9e" },
+        { "text": "SALTWIND ISLE", "y": 72, "scale": 3, "color": "#fce07a", "delay": 0.9 }
+      ]
+    },
+    {
+      "background": "assets/title_art.png",  // same plate as the menu
+      "waitForClick": true,                   // stays until the player clicks
+      "lines": [{ "text": "click to begin", "y": 372, "scale": 1, "backdrop": "rgba(6,8,14,0.72)", "delay": 1.0 }]
+    }
+  ]
+}
+```
+
+Line fields: `x`, `y`, `scale`, `color`, `shadow`, `align`, `delay`, and an optional
+`backdrop` scrim so text stays readable over busy artwork. `waitForClick`,
+`skippable: false`, and `duration` give you full pacing control.
+
+## Quitting with a quip
+
+`quitPrompt` replaces the instant jump to the menu with a confirmation that plays a
+recorded line — the `KQ6` "Taking off your adventurer's hat so soon?" moment. It is
+drawn as the same stone-grey window as Options, with Yes / No buttons.
+
+```json
+{
+  "quitPrompt": {
+    "text": "Taking off your adventurer's hat so soon? Will you truly abandon your quest?",
+    "audio": "assets/voice/quit.mp3",
+    "yesLabel": "Yes",
+    "noLabel": "No",
+    "yesActions": [{ "type": "quitToTitle", "save": true }]
+  }
+}
+```
+
+Without a `quitPrompt`, quitting goes straight to the title screen as before.
+
 ## Quick Start
 ```bash
 npm install

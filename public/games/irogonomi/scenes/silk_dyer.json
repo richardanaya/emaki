@@ -2,10 +2,11 @@
   "id": "silk_dyer",
   "name": "Master Silk Dyer's Courtyard",
   "musicId": "garden",
-  "playerStart": { "x": 274, "y": 168, "facing": "left" },
-  "ambientEffects": [
-    { "type": "petals", "count": 10, "color": "#e87842" }
-  ],
+  "playerStart": {
+    "x": 274,
+    "y": 168,
+    "facing": "left"
+  },
   "assets": {
     "baseBg": "/games/irogonomi/assets/scenes/silk_dyer_bg.png",
     "depth": "/games/irogonomi/assets/scenes/silk_dyer_depth.png",
@@ -27,8 +28,16 @@
       "id": "master_dyer",
       "name": "Master Dyer Benkei-no-Suke",
       "kind": "person",
-      "bounds": { "x": 112, "y": 88, "w": 46, "h": 52 },
-      "walkTo": { "x": 164, "y": 144 },
+      "bounds": {
+        "x": 112,
+        "y": 88,
+        "w": 46,
+        "h": 52
+      },
+      "walkTo": {
+        "x": 164,
+        "y": 144
+      },
       "facing": "left",
       "onLook": [
         {
@@ -38,10 +47,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "seal_hue" },
+          "condition": {
+            "flag": "seal_hue"
+          },
           "then": [
             {
               "type": "say",
@@ -59,13 +73,32 @@
               "choices": [
                 {
                   "label": "1. Present Lady Aoi's Autumn Maple Swatch",
-                  "condition": { "hasItem": "autumn_swatch" },
+                  "condition": {
+                    "hasItem": "autumn_swatch"
+                  },
                   "actions": [
-                    { "type": "removeItem", "itemId": "autumn_swatch" },
-                    { "type": "setFlag", "key": "seal_hue", "value": true },
-                    { "type": "giveItem", "itemId": "orange_peel" },
-                    { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
-                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "removeItem",
+                      "itemId": "autumn_swatch"
+                    },
+                    {
+                      "type": "setFlag",
+                      "key": "seal_hue",
+                      "value": true
+                    },
+                    {
+                      "type": "giveItem",
+                      "itemId": "orange_peel"
+                    },
+                    {
+                      "type": "addScore",
+                      "points": 12,
+                      "onceFlag": "score_seal_hue"
+                    },
+                    {
+                      "type": "playSound",
+                      "sound": "score"
+                    },
                     {
                       "type": "say",
                       "speaker": "Master Dyer",
@@ -77,10 +110,24 @@
                 {
                   "label": "2. Choose Crimson-Gold (Kuchiba) for the Harvest Moon",
                   "actions": [
-                    { "type": "setFlag", "key": "seal_hue", "value": true },
-                    { "type": "giveItem", "itemId": "orange_peel" },
-                    { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
-                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "setFlag",
+                      "key": "seal_hue",
+                      "value": true
+                    },
+                    {
+                      "type": "giveItem",
+                      "itemId": "orange_peel"
+                    },
+                    {
+                      "type": "addScore",
+                      "points": 12,
+                      "onceFlag": "score_seal_hue"
+                    },
+                    {
+                      "type": "playSound",
+                      "sound": "score"
+                    },
                     {
                       "type": "say",
                       "speaker": "Master Dyer",
@@ -107,11 +154,28 @@
       ],
       "onUseItem": {
         "autumn_swatch": [
-          { "type": "removeItem", "itemId": "autumn_swatch" },
-          { "type": "setFlag", "key": "seal_hue", "value": true },
-          { "type": "giveItem", "itemId": "orange_peel" },
-          { "type": "addScore", "points": 12, "onceFlag": "score_seal_hue" },
-          { "type": "playSound", "sound": "score" },
+          {
+            "type": "removeItem",
+            "itemId": "autumn_swatch"
+          },
+          {
+            "type": "setFlag",
+            "key": "seal_hue",
+            "value": true
+          },
+          {
+            "type": "giveItem",
+            "itemId": "orange_peel"
+          },
+          {
+            "type": "addScore",
+            "points": 12,
+            "onceFlag": "score_seal_hue"
+          },
+          {
+            "type": "playSound",
+            "sound": "score"
+          },
           {
             "type": "say",
             "speaker": "Master Dyer",
@@ -125,8 +189,16 @@
       "id": "silk_racks",
       "name": "Seasonal Silk Drying Racks",
       "kind": "object",
-      "bounds": { "x": 168, "y": 64, "w": 144, "h": 68 },
-      "walkTo": { "x": 220, "y": 144 },
+      "bounds": {
+        "x": 168,
+        "y": 64,
+        "w": 144,
+        "h": 68
+      },
+      "walkTo": {
+        "x": 220,
+        "y": 144
+      },
       "onLook": [
         {
           "type": "say",
@@ -139,11 +211,28 @@
       "id": "exit_east_suzaku",
       "name": "East: Return to Suzaku Avenue ->",
       "kind": "exit",
-      "bounds": { "x": 284, "y": 124, "w": 36, "h": 76 },
-      "walkTo": { "x": 292, "y": 168 },
+      "bounds": {
+        "x": 284,
+        "y": 124,
+        "w": 36,
+        "h": 76
+      },
+      "walkTo": {
+        "x": 292,
+        "y": 168
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 42, "spawnY": 152, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "suzaku_avenue",
+          "spawnX": 42,
+          "spawnY": 152,
+          "facing": "right"
+        }
       ]
     }
   ]

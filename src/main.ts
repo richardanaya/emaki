@@ -1,5 +1,5 @@
 import { EmakiEngine } from './engine/Engine';
-import { GameManifest, Verb } from './engine/schema';
+import type { GameManifest } from './engine/schema';
 
 interface GamesIndex {
   defaultGame: string;
@@ -21,6 +21,15 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
       backgroundUrl: resolvePath(gameBase, s.backgroundUrl)
     }));
   }
+  if (m.bootScreens) {
+    m.bootScreens = m.bootScreens.map((s) => ({
+      ...s,
+      background: s.background ? resolvePath(gameBase, s.background) : undefined
+    }));
+  }
+  if (m.quitPrompt?.audio) {
+    m.quitPrompt.audio = resolvePath(gameBase, m.quitPrompt.audio);
+  }
   for (const key of Object.keys(m.sprites)) {
     m.sprites[key].url = resolvePath(gameBase, m.sprites[key].url);
   }
@@ -34,72 +43,6 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
     m.scenes[key] = resolvePath(gameBase, m.scenes[key]);
   }
   return m;
-}
-
-function shortVerbLabel(manifest: GameManifest, key: string, fallback: string): string {
-  const custom = manifest.ui.mobileVerbLabels?.[key];
-  if (custom) return custom.toUpperCase();
-  const full = manifest.ui.verbLabels?.[key];
-  if (!full) return fallback;
-  return full.split(/[ /]/)[0].slice(0, 6).toUpperCase();
-}
-
-function bindMobileControls(engine: EmakiEngine, manifest: GameManifest): void {
-  const root = document.getElementById('mobile-controls');
-  if (!root) return;
-
-  const verbBtns = root.querySelectorAll<HTMLButtonElement>('[data-verb]');
-  const bagBtn = root.querySelector<HTMLButtonElement>('[data-action="bag"]');
-  const menuBtn = root.querySelector<HTMLButtonElement>('[data-action="settings"]');
-  const dirBtns = root.querySelectorAll<HTMLButtonElement>('[data-dir]');
-
-  verbBtns.forEach((btn) => {
-    const verb = btn.dataset.verb as Verb;
-    btn.textContent = shortVerbLabel(manifest, verb, verb.toUpperCase());
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      engine.selectVerb(verb);
-    });
-  });
-
-  if (bagBtn) {
-    bagBtn.textContent = shortVerbLabel(manifest, 'bag', 'BAG');
-  }
-
-  bagBtn?.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    engine.toggleBag();
-  });
-
-  menuBtn?.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    engine.toggleSettings();
-  });
-
-  dirBtns.forEach((btn) => {
-    const dir = btn.dataset.dir as 'w' | 'a' | 's' | 'd';
-    const press = (e: PointerEvent) => {
-      e.preventDefault();
-      btn.classList.add('active');
-      engine.setVirtualKey(dir, true);
-    };
-    const release = () => {
-      btn.classList.remove('active');
-      engine.setVirtualKey(dir, false);
-    };
-    btn.addEventListener('pointerdown', press);
-    btn.addEventListener('pointerup', release);
-    btn.addEventListener('pointercancel', release);
-    btn.addEventListener('pointerleave', release);
-  });
-
-  engine.setStateListener((verb, bagOpen, settingsOpen) => {
-    verbBtns.forEach((btn) => {
-      btn.classList.toggle('active', !bagOpen && !settingsOpen && btn.dataset.verb === verb);
-    });
-    bagBtn?.classList.toggle('active', bagOpen);
-    menuBtn?.classList.toggle('active', settingsOpen);
-  });
 }
 
 async function boot(): Promise<void> {
@@ -129,7 +72,6 @@ async function boot(): Promise<void> {
   }
 
   const engine = new EmakiEngine(canvas, manifest, crtOverlay, gameBase);
-  bindMobileControls(engine, manifest);
 }
 
 void boot();

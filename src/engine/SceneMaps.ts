@@ -731,3 +731,10 @@ export class SceneMaps {
     }
   }
 }
+
+/** Load a one-off painted backdrop (cutscenes) pre-scaled to the 640x400 render size. */
+export async function loadBackdropCanvas(url: string): Promise<HTMLCanvasElement> {
+  const img = await loadImage(url);
+  const c = imageToCanvas(img, RW, RH);
+  return c;
+}

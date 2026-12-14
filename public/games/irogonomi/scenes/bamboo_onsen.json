@@ -2,10 +2,11 @@
   "id": "bamboo_onsen",
   "name": "Misty Bamboo Grove & Onsen",
   "musicId": "garden",
-  "playerStart": { "x": 118, "y": 182, "facing": "right" },
-  "ambientEffects": [
-    { "type": "petals", "count": 10, "color": "#d6f2e8" }
-  ],
+  "playerStart": {
+    "x": 118,
+    "y": 182,
+    "facing": "right"
+  },
   "assets": {
     "baseBg": "/games/irogonomi/assets/scenes/bamboo_onsen_bg.png",
     "depth": "/games/irogonomi/assets/scenes/bamboo_onsen_depth.png",
@@ -47,8 +48,16 @@
       "id": "eboshi_monkey",
       "name": "Eboshi-Wearing Mountain Macaque",
       "kind": "person",
-      "bounds": { "x": 212, "y": 112, "w": 48, "h": 46 },
-      "walkTo": { "x": 176, "y": 172 },
+      "bounds": {
+        "x": 212,
+        "y": 112,
+        "w": 48,
+        "h": 46
+      },
+      "walkTo": {
+        "x": 176,
+        "y": 172
+      },
       "facing": "right",
       "onLook": [
         {
@@ -58,10 +67,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "befriended_monkey" },
+          "condition": {
+            "flag": "befriended_monkey"
+          },
           "then": [
             {
               "type": "say",
@@ -81,10 +95,15 @@
         }
       ],
       "onFlirt": [
-        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
         {
           "type": "if",
-          "condition": { "flag": "befriended_monkey" },
+          "condition": {
+            "flag": "befriended_monkey"
+          },
           "then": [
             {
               "type": "say",
@@ -93,10 +112,24 @@
             }
           ],
           "else": [
-            { "type": "setFlag", "key": "befriended_monkey", "value": true },
-            { "type": "giveItem", "itemId": "golden_comb" },
-            { "type": "addScore", "points": 9, "onceFlag": "score_monkey_friend" },
-            { "type": "playSound", "sound": "score" },
+            {
+              "type": "setFlag",
+              "key": "befriended_monkey",
+              "value": true
+            },
+            {
+              "type": "giveItem",
+              "itemId": "golden_comb"
+            },
+            {
+              "type": "addScore",
+              "points": 9,
+              "onceFlag": "score_monkey_friend"
+            },
+            {
+              "type": "playSound",
+              "sound": "score"
+            },
             {
               "type": "say",
               "speaker": "Narrator",
@@ -108,11 +141,28 @@
       ],
       "onUseItem": {
         "persimmon": [
-          { "type": "removeItem", "itemId": "persimmon" },
-          { "type": "setFlag", "key": "befriended_monkey", "value": true },
-          { "type": "giveItem", "itemId": "golden_comb" },
-          { "type": "addScore", "points": 9, "onceFlag": "score_monkey_friend" },
-          { "type": "playSound", "sound": "score" },
+          {
+            "type": "removeItem",
+            "itemId": "persimmon"
+          },
+          {
+            "type": "setFlag",
+            "key": "befriended_monkey",
+            "value": true
+          },
+          {
+            "type": "giveItem",
+            "itemId": "golden_comb"
+          },
+          {
+            "type": "addScore",
+            "points": 9,
+            "onceFlag": "score_monkey_friend"
+          },
+          {
+            "type": "playSound",
+            "sound": "score"
+          },
           {
             "type": "say",
             "speaker": "Narrator",
@@ -126,8 +176,16 @@
       "id": "wild_persimmon",
       "name": "Ripe Mountain Persimmon",
       "kind": "object",
-      "bounds": { "x": 158, "y": 154, "w": 24, "h": 20 },
-      "walkTo": { "x": 152, "y": 174 },
+      "bounds": {
+        "x": 158,
+        "y": 154,
+        "w": 24,
+        "h": 20
+      },
+      "walkTo": {
+        "x": 152,
+        "y": 174
+      },
       "hiddenIfFlag": "took_persimmon",
       "onLook": [
         {
@@ -137,10 +195,24 @@
         }
       ],
       "onHand": [
-        { "type": "setFlag", "key": "took_persimmon", "value": true },
-        { "type": "giveItem", "itemId": "persimmon" },
-        { "type": "addScore", "points": 3, "onceFlag": "score_persimmon" },
-        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "setFlag",
+          "key": "took_persimmon",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "persimmon"
+        },
+        {
+          "type": "addScore",
+          "points": 3,
+          "onceFlag": "score_persimmon"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -152,8 +224,16 @@
       "id": "sacred_cedar_resin",
       "name": "Sacred Cedar & Pine Resin",
       "kind": "object",
-      "bounds": { "x": 76, "y": 124, "w": 36, "h": 46 },
-      "walkTo": { "x": 114, "y": 168 },
+      "bounds": {
+        "x": 76,
+        "y": 124,
+        "w": 36,
+        "h": 46
+      },
+      "walkTo": {
+        "x": 114,
+        "y": 168
+      },
       "facing": "left",
       "hiddenIfFlag": "took_resin",
       "onLook": [
@@ -166,12 +246,28 @@
       "onHand": [
         {
           "type": "if",
-          "condition": { "flag": "befriended_monkey" },
+          "condition": {
+            "flag": "befriended_monkey"
+          },
           "then": [
-            { "type": "setFlag", "key": "took_resin", "value": true },
-            { "type": "giveItem", "itemId": "mountain_resin" },
-            { "type": "addScore", "points": 4, "onceFlag": "score_resin" },
-            { "type": "playSound", "sound": "pickup" },
+            {
+              "type": "setFlag",
+              "key": "took_resin",
+              "value": true
+            },
+            {
+              "type": "giveItem",
+              "itemId": "mountain_resin"
+            },
+            {
+              "type": "addScore",
+              "points": 4,
+              "onceFlag": "score_resin"
+            },
+            {
+              "type": "playSound",
+              "sound": "pickup"
+            },
             {
               "type": "say",
               "speaker": "Narrator",
@@ -193,22 +289,56 @@
       "id": "exit_sw_kemari",
       "name": "<- South-West: Kemari Courtyard",
       "kind": "exit",
-      "bounds": { "x": 40, "y": 182, "w": 96, "h": 18 },
-      "walkTo": { "x": 98, "y": 188 },
+      "bounds": {
+        "x": 40,
+        "y": 182,
+        "w": 96,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 98,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "kemari_courtyard", "spawnX": 148, "spawnY": 114, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "kemari_courtyard",
+          "spawnX": 148,
+          "spawnY": 114,
+          "facing": "right"
+        }
       ]
     },
     {
       "id": "exit_se_river",
       "name": "South-East: Kamo River Canal ->",
       "kind": "exit",
-      "bounds": { "x": 144, "y": 182, "w": 110, "h": 18 },
-      "walkTo": { "x": 168, "y": 188 },
+      "bounds": {
+        "x": 144,
+        "y": 182,
+        "w": 110,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 168,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "kamo_river", "spawnX": 262, "spawnY": 142, "facing": "left" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "kamo_river",
+          "spawnX": 262,
+          "spawnY": 142,
+          "facing": "left"
+        }
       ]
     }
   ]

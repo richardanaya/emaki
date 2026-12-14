@@ -2,10 +2,11 @@
   "id": "sanctum_of_athena",
   "name": "The Hidden Cave of Athena",
   "musicId": "athens",
-  "playerStart": { "x": 160, "y": 182, "facing": "right" },
-  "ambientEffects": [
-    { "type": "petals", "count": 10, "color": "#a8e6ff" }
-  ],
+  "playerStart": {
+    "x": 160,
+    "y": 182,
+    "facing": "right"
+  },
   "assets": {
     "baseBg": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_bg.png",
     "depth": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_depth.png",
@@ -39,9 +40,15 @@
   "onEnter": [
     {
       "type": "if",
-      "condition": { "notFlag": "cave_intro" },
+      "condition": {
+        "notFlag": "cave_intro"
+      },
       "then": [
-        { "type": "setFlag", "key": "cave_intro", "value": true },
+        {
+          "type": "setFlag",
+          "key": "cave_intro",
+          "value": true
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -56,8 +63,16 @@
       "id": "archon_lysander",
       "name": "Archon Lysander",
       "kind": "person",
-      "bounds": { "x": 176, "y": 88, "w": 52, "h": 62 },
-      "walkTo": { "x": 156, "y": 156 },
+      "bounds": {
+        "x": 176,
+        "y": 88,
+        "w": 52,
+        "h": 62
+      },
+      "walkTo": {
+        "x": 156,
+        "y": 156
+      },
       "facing": "right",
       "onLook": [
         {
@@ -67,7 +82,10 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "say",
           "speaker": "Archon Lysander",
@@ -77,7 +95,10 @@
             {
               "label": "1. Your Crimson Trireme Wax Seal & Cracked Drachma lifted from the bronze grooves!",
               "actions": [
-                { "type": "playSound", "sound": "flirt" },
+                {
+                  "type": "playSound",
+                  "sound": "flirt"
+                },
                 {
                   "type": "say",
                   "speaker": "Archon Lysander",
@@ -87,7 +108,10 @@
                     {
                       "label": "1. Captain Nikias signed his harbor manifest - and Exekias traced your murex-stained amphora!",
                       "actions": [
-                        { "type": "playSound", "sound": "flirt" },
+                        {
+                          "type": "playSound",
+                          "sound": "flirt"
+                        },
                         {
                           "type": "say",
                           "speaker": "Archon Lysander",
@@ -97,7 +121,11 @@
                             {
                               "label": "1. 'Smash the bronze if you must - wisdom lives in reason, never in metal!'",
                               "actions": [
-                                { "type": "addScore", "points": 10, "onceFlag": "score_finale" },
+                                {
+                                  "type": "addScore",
+                                  "points": 10,
+                                  "onceFlag": "score_finale"
+                                },
                                 {
                                   "type": "victory",
                                   "title": "GLAUX: WISDOM RESTORED",
@@ -159,7 +187,10 @@
         }
       ],
       "onFlirt": [
-        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
         {
           "type": "say",
           "speaker": "Kallias",
@@ -172,8 +203,16 @@
       "id": "sacred_owl",
       "name": "The Bronze Owl of Athena",
       "kind": "object",
-      "bounds": { "x": 140, "y": 82, "w": 40, "h": 38 },
-      "walkTo": { "x": 156, "y": 154 },
+      "bounds": {
+        "x": 140,
+        "y": 82,
+        "w": 40,
+        "h": 38
+      },
+      "walkTo": {
+        "x": 156,
+        "y": 154
+      },
       "onLook": [
         {
           "type": "say",
@@ -186,8 +225,16 @@
       "id": "grotto_spring",
       "name": "Underground Spring of Athena",
       "kind": "object",
-      "bounds": { "x": 12, "y": 134, "w": 78, "h": 62 },
-      "walkTo": { "x": 118, "y": 168 },
+      "bounds": {
+        "x": 12,
+        "y": 134,
+        "w": 78,
+        "h": 62
+      },
+      "walkTo": {
+        "x": 118,
+        "y": 168
+      },
       "facing": "left",
       "onLook": [
         {
@@ -201,11 +248,28 @@
       "id": "exit_south_treasury",
       "name": "South: Return to Parthenon Treasury",
       "kind": "exit",
-      "bounds": { "x": 100, "y": 182, "w": 120, "h": 18 },
-      "walkTo": { "x": 160, "y": 188 },
+      "bounds": {
+        "x": 100,
+        "y": 182,
+        "w": 120,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 160,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "parthenon_treasury", "spawnX": 236, "spawnY": 154, "facing": "left" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "parthenon_treasury",
+          "spawnX": 236,
+          "spawnY": 154,
+          "facing": "left"
+        }
       ]
     }
   ]

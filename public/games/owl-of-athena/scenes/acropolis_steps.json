@@ -2,10 +2,11 @@
   "id": "acropolis_steps",
   "name": "Steps of the Acropolis",
   "musicId": "athens",
-  "playerStart": { "x": 116, "y": 176, "facing": "right" },
-  "ambientEffects": [
-    { "type": "petals", "count": 8, "color": "#e6d8a8" }
-  ],
+  "playerStart": {
+    "x": 116,
+    "y": 176,
+    "facing": "right"
+  },
   "assets": {
     "baseBg": "/games/owl-of-athena/assets/scenes/acropolis_steps_bg.png",
     "depth": "/games/owl-of-athena/assets/scenes/acropolis_steps_depth.png",
@@ -35,9 +36,15 @@
   "onEnter": [
     {
       "type": "if",
-      "condition": { "notFlag": "acropolis_intro" },
+      "condition": {
+        "notFlag": "acropolis_intro"
+      },
       "then": [
-        { "type": "setFlag", "key": "acropolis_intro", "value": true },
+        {
+          "type": "setFlag",
+          "key": "acropolis_intro",
+          "value": true
+        },
         {
           "type": "say",
           "speaker": "Kallias",
@@ -52,8 +59,16 @@
       "id": "phidias",
       "name": "Phidias the Master Sculptor",
       "kind": "person",
-      "bounds": { "x": 198, "y": 90, "w": 48, "h": 60 },
-      "walkTo": { "x": 184, "y": 152 },
+      "bounds": {
+        "x": 198,
+        "y": 90,
+        "w": 48,
+        "h": 60
+      },
+      "walkTo": {
+        "x": 184,
+        "y": 152
+      },
       "facing": "right",
       "onLook": [
         {
@@ -63,10 +78,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "got_calipers" },
+          "condition": {
+            "flag": "got_calipers"
+          },
           "then": [
             {
               "type": "say",
@@ -98,7 +118,11 @@
                 },
                 {
                   "label": "3. I will find the true thief before dawn.",
-                  "actions": [{ "type": "closeDialogue" }]
+                  "actions": [
+                    {
+                      "type": "closeDialogue"
+                    }
+                  ]
                 }
               ]
             }
@@ -113,10 +137,24 @@
                 {
                   "label": "1. Ask how the Owl was anchored to its pedestal",
                   "actions": [
-                    { "type": "setFlag", "key": "got_calipers", "value": true },
-                    { "type": "giveItem", "itemId": "calipers" },
-                    { "type": "addScore", "points": 8, "onceFlag": "score_phidias" },
-                    { "type": "playSound", "sound": "pickup" },
+                    {
+                      "type": "setFlag",
+                      "key": "got_calipers",
+                      "value": true
+                    },
+                    {
+                      "type": "giveItem",
+                      "itemId": "calipers"
+                    },
+                    {
+                      "type": "addScore",
+                      "points": 8,
+                      "onceFlag": "score_phidias"
+                    },
+                    {
+                      "type": "playSound",
+                      "sound": "pickup"
+                    },
                     {
                       "type": "say",
                       "speaker": "Phidias",
@@ -128,10 +166,24 @@
                 {
                   "label": "2. Why would anyone risk sacrilege for a bronze owl?",
                   "actions": [
-                    { "type": "setFlag", "key": "got_calipers", "value": true },
-                    { "type": "giveItem", "itemId": "calipers" },
-                    { "type": "addScore", "points": 8, "onceFlag": "score_phidias" },
-                    { "type": "playSound", "sound": "pickup" },
+                    {
+                      "type": "setFlag",
+                      "key": "got_calipers",
+                      "value": true
+                    },
+                    {
+                      "type": "giveItem",
+                      "itemId": "calipers"
+                    },
+                    {
+                      "type": "addScore",
+                      "points": 8,
+                      "onceFlag": "score_phidias"
+                    },
+                    {
+                      "type": "playSound",
+                      "sound": "pickup"
+                    },
                     {
                       "type": "say",
                       "speaker": "Phidias",
@@ -146,7 +198,10 @@
         }
       ],
       "onFlirt": [
-        { "type": "playSound", "sound": "flirt" },
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
         {
           "type": "say",
           "speaker": "Kallias",
@@ -159,8 +214,16 @@
       "id": "broken_shard",
       "name": "Red-Figure Pottery Shard",
       "kind": "object",
-      "bounds": { "x": 138, "y": 130, "w": 22, "h": 18 },
-      "walkTo": { "x": 146, "y": 148 },
+      "bounds": {
+        "x": 138,
+        "y": 130,
+        "w": 22,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 146,
+        "y": 148
+      },
       "hiddenIfFlag": "took_shard",
       "onLook": [
         {
@@ -170,10 +233,24 @@
         }
       ],
       "onHand": [
-        { "type": "setFlag", "key": "took_shard", "value": true },
-        { "type": "giveItem", "itemId": "pottery_shard" },
-        { "type": "addScore", "points": 4, "onceFlag": "score_shard" },
-        { "type": "playSound", "sound": "pickup" },
+        {
+          "type": "setFlag",
+          "key": "took_shard",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "pottery_shard"
+        },
+        {
+          "type": "addScore",
+          "points": 4,
+          "onceFlag": "score_shard"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
         {
           "type": "say",
           "speaker": "Narrator",
@@ -185,8 +262,16 @@
       "id": "sacred_olive_tree",
       "name": "Ancient Acropolis Olive Tree",
       "kind": "object",
-      "bounds": { "x": 0, "y": 46, "w": 66, "h": 92 },
-      "walkTo": { "x": 76, "y": 148 },
+      "bounds": {
+        "x": 0,
+        "y": 46,
+        "w": 66,
+        "h": 92
+      },
+      "walkTo": {
+        "x": 76,
+        "y": 148
+      },
       "facing": "left",
       "onLook": [
         {
@@ -200,8 +285,16 @@
       "id": "aegean_vista",
       "name": "Distant Aegean Sea",
       "kind": "object",
-      "bounds": { "x": 250, "y": 86, "w": 70, "h": 56 },
-      "walkTo": { "x": 246, "y": 152 },
+      "bounds": {
+        "x": 250,
+        "y": 86,
+        "w": 70,
+        "h": 56
+      },
+      "walkTo": {
+        "x": 246,
+        "y": 152
+      },
       "facing": "right",
       "onLook": [
         {
@@ -216,22 +309,56 @@
       "id": "exit_north_parthenon",
       "name": "North: Parthenon Inner Treasury",
       "kind": "exit",
-      "bounds": { "x": 80, "y": 54, "w": 84, "h": 54 },
-      "walkTo": { "x": 122, "y": 114 },
+      "bounds": {
+        "x": 80,
+        "y": 54,
+        "w": 84,
+        "h": 54
+      },
+      "walkTo": {
+        "x": 122,
+        "y": 114
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "parthenon_treasury", "spawnX": 148, "spawnY": 182, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "parthenon_treasury",
+          "spawnX": 148,
+          "spawnY": 182,
+          "facing": "right"
+        }
       ]
     },
     {
       "id": "exit_south_agora",
       "name": "South: Descend to Athenian Agora",
       "kind": "exit",
-      "bounds": { "x": 30, "y": 182, "w": 160, "h": 18 },
-      "walkTo": { "x": 116, "y": 190 },
+      "bounds": {
+        "x": 30,
+        "y": 182,
+        "w": 160,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 116,
+        "y": 190
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 168, "spawnY": 116, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "athenian_agora",
+          "spawnX": 168,
+          "spawnY": 116,
+          "facing": "right"
+        }
       ]
     }
   ]

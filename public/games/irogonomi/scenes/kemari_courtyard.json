@@ -2,10 +2,11 @@
   "id": "kemari_courtyard",
   "name": "Kemari Kickball Courtyard",
   "musicId": "garden",
-  "playerStart": { "x": 154, "y": 182, "facing": "right" },
-  "ambientEffects": [
-    { "type": "petals", "count": 12, "color": "#ffc4dc" }
-  ],
+  "playerStart": {
+    "x": 154,
+    "y": 182,
+    "facing": "right"
+  },
   "assets": {
     "baseBg": "/games/irogonomi/assets/scenes/kemari_courtyard_bg.png",
     "depth": "/games/irogonomi/assets/scenes/kemari_courtyard_depth.png",
@@ -27,8 +28,16 @@
       "id": "captain_narimichi",
       "name": "Captain Narimichi (Kemari Master)",
       "kind": "person",
-      "bounds": { "x": 180, "y": 92, "w": 48, "h": 56 },
-      "walkTo": { "x": 158, "y": 150 },
+      "bounds": {
+        "x": 180,
+        "y": 92,
+        "w": 48,
+        "h": 56
+      },
+      "walkTo": {
+        "x": 158,
+        "y": 150
+      },
       "facing": "right",
       "onLook": [
         {
@@ -38,10 +47,15 @@
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "seal_grace" },
+          "condition": {
+            "flag": "seal_grace"
+          },
           "then": [
             {
               "type": "say",
@@ -53,7 +67,9 @@
           "else": [
             {
               "type": "if",
-              "condition": { "flag": "dusted_slippers" },
+              "condition": {
+                "flag": "dusted_slippers"
+              },
               "then": [
                 {
                   "type": "say",
@@ -64,9 +80,20 @@
                     {
                       "label": "1. Call 'Ari!  -  Ya!  -  O!' with poise",
                       "actions": [
-                        { "type": "setFlag", "key": "seal_grace", "value": true },
-                        { "type": "addScore", "points": 12, "onceFlag": "score_seal_grace" },
-                        { "type": "playSound", "sound": "score" },
+                        {
+                          "type": "setFlag",
+                          "key": "seal_grace",
+                          "value": true
+                        },
+                        {
+                          "type": "addScore",
+                          "points": 12,
+                          "onceFlag": "score_seal_grace"
+                        },
+                        {
+                          "type": "playSound",
+                          "sound": "score"
+                        },
                         {
                           "type": "say",
                           "speaker": "Captain Narimichi",
@@ -103,8 +130,15 @@
       ],
       "onUseItem": {
         "mountain_resin": [
-          { "type": "setFlag", "key": "dusted_slippers", "value": true },
-          { "type": "playSound", "sound": "pickup" },
+          {
+            "type": "setFlag",
+            "key": "dusted_slippers",
+            "value": true
+          },
+          {
+            "type": "playSound",
+            "sound": "pickup"
+          },
           {
             "type": "say",
             "speaker": "Lord Hikaru",
@@ -118,22 +152,56 @@
       "id": "exit_north_onsen",
       "name": "North Path: Misty Bamboo Onsen ->",
       "kind": "exit",
-      "bounds": { "x": 116, "y": 54, "w": 66, "h": 42 },
-      "walkTo": { "x": 148, "y": 106 },
+      "bounds": {
+        "x": 116,
+        "y": 54,
+        "w": 66,
+        "h": 42
+      },
+      "walkTo": {
+        "x": 148,
+        "y": 106
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "bamboo_onsen", "spawnX": 118, "spawnY": 182, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "bamboo_onsen",
+          "spawnX": 118,
+          "spawnY": 182,
+          "facing": "right"
+        }
       ]
     },
     {
       "id": "exit_south_suzaku",
       "name": "South: Return to Suzaku Avenue",
       "kind": "exit",
-      "bounds": { "x": 96, "y": 182, "w": 124, "h": 18 },
-      "walkTo": { "x": 154, "y": 188 },
+      "bounds": {
+        "x": 96,
+        "y": 182,
+        "w": 124,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 154,
+        "y": 188
+      },
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 124, "spawnY": 114, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "suzaku_avenue",
+          "spawnX": 124,
+          "spawnY": 114,
+          "facing": "right"
+        }
       ]
     }
   ]
