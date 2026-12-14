@@ -130,6 +130,33 @@ export interface GameFeatures {
   illuminatedInitials?: boolean;
 }
 
+/** Chrome wording a game may rename (defaults are the classic Sierra labels). */
+export type UiLabelKey =
+  | 'newGame'
+  | 'continueGame'
+  | 'loadGame'
+  | 'settings'
+  | 'quit'
+  | 'restart'
+  | 'restore'
+  | 'save'
+  | 'close'
+  | 'optionsTitle'
+  | 'tabSettings'
+  | 'tabSaves'
+  | 'itemSlot'
+  | 'loading'
+  | 'skipIntro'
+  | 'beginJourney'
+  | 'nextSlide'
+  | 'yes'
+  | 'no';
+
+export interface UiVoiceDef {
+  /** Base pitch in Hz for the era-machine voice babble. */
+  pitch: number;
+}
+
 export interface GameManifest {
   id: string;
   storagePrefix: string;
@@ -164,6 +191,10 @@ export interface GameManifest {
       flirt: string;
       useItem: string;
     };
+    /** Per-speaker voice pitch for the OPL2/Covox babble fallback. */
+    voices?: Record<string, UiVoiceDef>;
+    /** Overrides for engine chrome (title menu, options, loading badge...). */
+    labels?: Partial<Record<UiLabelKey, string>>;
     /** Recorded narrator clips for the generic replies above (no more synth babble). */
     defaultVoice?: {
       look?: string;
@@ -247,15 +278,6 @@ export interface SceneEntityDef {
   spriteId: string;
   frames?: string[];
   frameInterval?: number;
-  /**
-   * Legacy soft radial glow. Prefer `glint`: a blurred sphere is not 1992 VGA art.
-   * Kept only so older scenes keep loading.
-   */
-  pulseGlow?: {
-    color: string;
-    radius: number;
-    speed?: number;
-  };
   /**
    * Occasional hard-edged pixel sparkle drawn over the sprite — a signet ring
    * catching the light. Frames flash in order once per cycle, then the item sits

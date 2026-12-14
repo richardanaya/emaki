@@ -548,7 +548,7 @@ export class RetroSynth {
    * 1992 talking-head speech: a two-formant OPL2/Covox style babble syllable.
    * Deliberately vowel-shaped so long lines read as speech rather than beeps.
    */
-  public playVoiceSyllable(speaker = 'Narrator', charCode = 65): void {
+  public playVoiceSyllable(speaker = 'Narrator', charCode = 65, pitchHz?: number): void {
     if (!this.voiceEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.masterVoiceGain) return;
@@ -556,33 +556,9 @@ export class RetroSynth {
     const now = ctx.currentTime;
     const lower = speaker.toLowerCase();
 
-    // Pick speaker base pitch
-    let baseHz = 138;
-    if (lower.includes('narrator')) {
-      baseHz = 112;
-    } else if (
-      lower.includes('lady') ||
-      lower.includes('queen') ||
-      lower.includes('princess') ||
-      lower.includes('aurelia') ||
-      lower.includes('aspasia') ||
-      lower.includes('chrysis') ||
-      lower.includes('cassima') ||
-      lower.includes('fujitsubo')
-    ) {
-      baseHz = 205;
-    } else if (
-      lower.includes('monk') ||
-      lower.includes('guard') ||
-      lower.includes('captain') ||
-      lower.includes('kleon') ||
-      lower.includes('king')
-    ) {
-      baseHz = 102;
-    } else {
-      const h = hashString(lower);
-      baseHz = 126 + (h % 54);
-    }
+    // Pitch is authored per game (`ui.voices`); unknown speakers get a stable
+    // hash of their name so each character still sounds like themselves.
+    const baseHz = pitchHz ?? 126 + (hashString(lower) % 54);
 
     const pitchJitter = ((charCode % 11) - 5) * 4.5;
     const freq = Math.max(72, baseHz + pitchJitter);

@@ -33,10 +33,22 @@
     }
   ],
   "progressBadges": [
-    { "flag": "clue_wax", "label": "WAX SEAL" },
-    { "flag": "clue_cipher", "label": "CIPHER" },
-    { "flag": "clue_key", "label": "KEY" },
-    { "flag": "knows_password", "label": "STAR WORD" }
+    {
+      "flag": "clue_wax",
+      "label": "WAX SEAL"
+    },
+    {
+      "flag": "clue_cipher",
+      "label": "CIPHER"
+    },
+    {
+      "flag": "clue_key",
+      "label": "KEY"
+    },
+    {
+      "flag": "knows_password",
+      "label": "STAR WORD"
+    }
   ],
   "ui": {
     "inventoryTitle": "SCHOLAR'S SATCHEL",
@@ -65,6 +77,23 @@
       "talk": "{name} offers no reply.",
       "flirt": "Even Attic rhetoric cannot persuade {name}.",
       "useItem": "{item} serves no purpose with {name}."
+    },
+    "voices": {
+      "Aspasia": {
+        "pitch": 205
+      },
+      "Captain Nikias": {
+        "pitch": 102
+      },
+      "Kleon": {
+        "pitch": 102
+      },
+      "Narrator": {
+        "pitch": 112
+      },
+      "Priestess Chrysis": {
+        "pitch": 205
+      }
     }
   },
   "player": {
@@ -82,36 +111,119 @@
     "portraitSprite": "player_idle"
   },
   "sprites": {
-    "player_idle": { "url": "assets/sprites/kallias.png" },
-    "player_walk_0": { "url": "assets/sprites/kallias_walk_0.png" },
-    "player_walk_1": { "url": "assets/sprites/kallias_walk_1.png" },
-    "player_walk_2": { "url": "assets/sprites/kallias_walk_2.png" },
-    "player_walk_3": { "url": "assets/sprites/kallias_walk_3.png" },
-    "npc_phidias": { "url": "assets/sprites/npc_phidias.png" },
-    "npc_chrysis": { "url": "assets/sprites/npc_chrysis.png" },
-    "npc_kleon": { "url": "assets/sprites/npc_kleon.png" },
-    "npc_aspasia": { "url": "assets/sprites/npc_aspasia.png" },
-    "npc_exekias": { "url": "assets/sprites/npc_exekias.png" },
-    "npc_socrates": { "url": "assets/sprites/npc_socrates.png" },
-    "npc_nikias": { "url": "assets/sprites/npc_nikias.png" },
-    "npc_meton": { "url": "assets/sprites/npc_meton.png" },
-    "npc_lysander": { "url": "assets/sprites/npc_lysander.png" },
-    "owl_statue": { "url": "assets/sprites/owl_statue.png" },
-    "item_calipers": { "url": "assets/sprites/item_calipers.png", "targetSize": 32 },
-    "item_shard": { "url": "assets/sprites/item_shard.png", "targetSize": 32 },
-    "item_drachma": { "url": "assets/sprites/item_drachma.png", "targetSize": 32 },
-    "item_seal": { "url": "assets/sprites/item_seal.png", "targetSize": 32 },
-    "item_tablet": { "url": "assets/sprites/item_tablet.png", "targetSize": 32 },
-    "item_oil": { "url": "assets/sprites/item_oil.png", "targetSize": 32 },
-    "item_chart": { "url": "assets/sprites/item_chart.png", "targetSize": 32 },
-    "item_key": { "url": "assets/sprites/item_key.png", "targetSize": 32 },
-    "icon_walk": { "url": "assets/sprites/icon_walk.png", "targetSize": 28 },
-    "icon_look": { "url": "assets/sprites/icon_look.png", "targetSize": 28 },
-    "icon_hand": { "url": "assets/sprites/icon_hand.png", "targetSize": 28 },
-    "icon_talk": { "url": "assets/sprites/icon_talk.png", "targetSize": 28 },
-    "icon_flirt": { "url": "assets/sprites/icon_flirt.png", "targetSize": 28 },
-    "icon_bag": { "url": "assets/sprites/icon_bag.png", "targetSize": 28 },
-    "icon_settings": { "url": "assets/sprites/icon_settings.png", "targetSize": 26 }
+    "player_idle": {
+      "url": "assets/sprites/kallias.png"
+    },
+    "player_walk_0": {
+      "url": "assets/sprites/kallias_walk_0.png"
+    },
+    "player_walk_1": {
+      "url": "assets/sprites/kallias_walk_1.png"
+    },
+    "player_walk_2": {
+      "url": "assets/sprites/kallias_walk_2.png"
+    },
+    "player_walk_3": {
+      "url": "assets/sprites/kallias_walk_3.png"
+    },
+    "npc_phidias": {
+      "url": "assets/sprites/npc_phidias.png"
+    },
+    "npc_chrysis": {
+      "url": "assets/sprites/npc_chrysis.png"
+    },
+    "npc_kleon": {
+      "url": "assets/sprites/npc_kleon.png"
+    },
+    "npc_aspasia": {
+      "url": "assets/sprites/npc_aspasia.png"
+    },
+    "npc_exekias": {
+      "url": "assets/sprites/npc_exekias.png"
+    },
+    "npc_socrates": {
+      "url": "assets/sprites/npc_socrates.png"
+    },
+    "npc_nikias": {
+      "url": "assets/sprites/npc_nikias.png"
+    },
+    "npc_meton": {
+      "url": "assets/sprites/npc_meton.png"
+    },
+    "npc_lysander": {
+      "url": "assets/sprites/npc_lysander.png"
+    },
+    "owl_statue": {
+      "url": "assets/sprites/owl_statue.png"
+    },
+    "item_calipers": {
+      "url": "assets/sprites/item_calipers.png",
+      "targetSize": 32
+    },
+    "item_shard": {
+      "url": "assets/sprites/item_shard.png",
+      "targetSize": 32
+    },
+    "item_drachma": {
+      "url": "assets/sprites/item_drachma.png",
+      "targetSize": 32
+    },
+    "item_seal": {
+      "url": "assets/sprites/item_seal.png",
+      "targetSize": 32
+    },
+    "item_tablet": {
+      "url": "assets/sprites/item_tablet.png",
+      "targetSize": 32
+    },
+    "item_oil": {
+      "url": "assets/sprites/item_oil.png",
+      "targetSize": 32
+    },
+    "item_chart": {
+      "url": "assets/sprites/item_chart.png",
+      "targetSize": 32
+    },
+    "item_key": {
+      "url": "assets/sprites/item_key.png",
+      "targetSize": 32
+    },
+    "icon_walk": {
+      "url": "assets/sprites/icon_walk.png",
+      "targetSize": 28
+    },
+    "icon_look": {
+      "url": "assets/sprites/icon_look.png",
+      "targetSize": 28
+    },
+    "icon_hand": {
+      "url": "assets/sprites/icon_hand.png",
+      "targetSize": 28
+    },
+    "icon_talk": {
+      "url": "assets/sprites/icon_talk.png",
+      "targetSize": 28
+    },
+    "icon_flirt": {
+      "url": "assets/sprites/icon_flirt.png",
+      "targetSize": 28
+    },
+    "icon_bag": {
+      "url": "assets/sprites/icon_bag.png",
+      "targetSize": 28
+    },
+    "icon_settings": {
+      "url": "assets/sprites/icon_settings.png",
+      "targetSize": 26
+    },
+    "fx_owl_glint_0": {
+      "url": "assets/sprites/fx_owl_glint_0.png",
+      "noTrim": true
+    },
+    "fx_owl_glint_1": {
+      "url": "assets/sprites/fx_owl_glint_1.png",
+      "noTrim": true
+    }
   },
   "audio": {
     "sfx": {

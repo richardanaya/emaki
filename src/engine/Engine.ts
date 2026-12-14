@@ -22,6 +22,7 @@ import {
   InventoryVerb,
   ItemDef,
   ModalTab,
+  UiLabelKey,
   Point,
   Rect,
   SaveFile,
@@ -256,6 +257,7 @@ export class EmakiEngine {
     this.gameBase = gameBase;
     this.saves = new SaveManager(manifest.storagePrefix);
     this.audio.configure(manifest.audio.sfx, manifest.audio.music);
+    this.audio.setVoicePitches(manifest.ui.voices);
 
     this.settings = this.saves.loadSettings({
       musicEnabled: true,
@@ -1088,6 +1090,11 @@ export class EmakiEngine {
     this.notifyState();
   }
 
+  /** Engine chrome wording, overridable per game via `ui.labels`. */
+  private uiLabel(key: UiLabelKey, fallback: string): string {
+    return this.manifest.ui.labels?.[key] ?? fallback;
+  }
+
   /** Optional game features (data-driven, see GameManifest.features). */
   private get flirtEnabled(): boolean {
     return this.manifest.features?.flirt !== false;
@@ -1260,14 +1267,14 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: x + 44, y: btnY, w: btnW, h: 28 },
-      prompt.yesLabel ?? 'Yes',
+      prompt.yesLabel ?? this.uiLabel('yes', 'Yes'),
       false,
       () => this.confirmQuit()
     );
     this.drawBevelButton(
       ctx,
       { x: x + w - 44 - btnW, y: btnY, w: btnW, h: 28 },
-      prompt.noLabel ?? 'No',
+      prompt.noLabel ?? this.uiLabel('no', 'No'),
       false,
       () => {
         this.audio.playSfx('click');
@@ -2664,7 +2671,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: startX, y: btnY, w: btnW, h: btnH },
-      'NEW GAME',
+      this.uiLabel('newGame', 'NEW GAME'),
       false,
       () => void this.startNewGame()
     );
@@ -2672,7 +2679,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: startX + (btnW + gap), y: btnY, w: btnW, h: btnH },
-      'CONTINUE',
+      this.uiLabel('continueGame', 'CONTINUE'),
       !hasSave,
       () => {
         const latest = this.saves.loadLatest();
@@ -2683,7 +2690,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: startX + (btnW + gap) * 2, y: btnY, w: btnW, h: btnH },
-      'LOAD GAME',
+      this.uiLabel('loadGame', 'LOAD GAME'),
       false,
       () => {
         this.audio.playSfx('click');
@@ -2695,7 +2702,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: startX + (btnW + gap) * 3, y: btnY, w: btnW, h: btnH },
-      'SETTINGS',
+      this.uiLabel('settings', 'SETTINGS'),
       false,
       () => {
         this.audio.playSfx('click');
@@ -2844,14 +2851,16 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: boxX + 16, y: boxY + boxH - 36, w: 120, h: 24 },
-      'SKIP INTRO',
+      this.uiLabel('skipIntro', 'SKIP INTRO'),
       false,
       () => void this.startNewGame(true)
     );
     this.drawBevelButton(
       ctx,
       { x: boxX + boxW - 156, y: boxY + boxH - 36, w: 140, h: 24 },
-      isLast ? 'BEGIN JOURNEY' : 'CONTINUE ->',
+      isLast
+        ? this.uiLabel('beginJourney', 'BEGIN JOURNEY')
+        : this.uiLabel('nextSlide', 'CONTINUE ->'),
       false,
       () => void this.advanceIntro()
     );
@@ -3010,24 +3019,6 @@ export class EmakiEngine {
           const tw = Math.round((s.w / s.h) * th);
           const rx = Math.round(ent.x * 2);
           const ry = Math.round(ent.y * 2);
-          if (ent.pulseGlow) {
-            // Legacy soft glow (older scenes only) — saltwind uses `glint` instead.
-            const pulse =
-              0.72 + 0.28 * Math.sin(this.elapsed * (ent.pulseGlow.speed ?? 2.4));
-            const r = Math.round(ent.pulseGlow.radius * 2 * pulse);
-            const grad = c.createRadialGradient(
-              rx,
-              ry - Math.round(th * 0.5),
-              2,
-              rx,
-              ry - Math.round(th * 0.5),
-              r
-            );
-            grad.addColorStop(0, ent.pulseGlow.color);
-            grad.addColorStop(1, 'rgba(0,0,0,0)');
-            c.fillStyle = grad;
-            c.fillRect(rx - r, ry - Math.round(th * 0.5) - r, r * 2, r * 2);
-          }
           if (ent.shadow) {
             c.fillStyle = 'rgba(0,0,0,0.3)';
             c.fillRect(rx - Math.round(tw * 0.42), ry - 3, Math.round(tw * 0.84), 4);
@@ -3158,7 +3149,7 @@ export class EmakiEngine {
           const item = this.manifest.items[this.selectedItemId];
           if (item) this.sprites.drawCentered(ctx, item.spriteId, bx, by, 42, 34, 26);
         } else {
-          drawPixelText(ctx, 'ITEM', bx + 9, by + 14, 1, '#585858');
+          drawPixelText(ctx, this.uiLabel('itemSlot', 'ITEM'), bx + 9, by + 14, 1, '#585858');
         }
         return;
       }
@@ -3699,7 +3690,7 @@ export class EmakiEngine {
     ctx.strokeStyle = '#e8c454';
     ctx.lineWidth = 2;
     ctx.strokeRect(bx, by, 114, 24);
-    drawPixelText(ctx, 'LOADING...', bx + 12, by + 7, 1, '#fce07a');
+    drawPixelText(ctx, this.uiLabel('loading', 'LOADING...'), bx + 12, by + 7, 1, '#fce07a');
   }
 
   private wrapLines(
@@ -3751,7 +3742,15 @@ export class EmakiEngine {
     // Header bar
     ctx.fillStyle = '#5c1f2c';
     ctx.fillRect(x + 6, y + 6, w - 12, 26);
-    drawPixelText(ctx, 'OPTIONS & SAVE FILES', x + 16, y + 12, 2, '#fce07a', '#2a0e14');
+    drawPixelText(
+      ctx,
+      this.uiLabel('optionsTitle', 'OPTIONS & SAVE FILES'),
+      x + 16,
+      y + 12,
+      2,
+      '#fce07a',
+      '#2a0e14'
+    );
 
     this.drawBevelButton(
       ctx,
@@ -3768,7 +3767,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: x + 16, y: y + 42, w: 128, h: 26 },
-      'SETTINGS',
+      this.uiLabel('settings', 'SETTINGS'),
       false,
       () => {
         this.modalTab = 'settings';
@@ -3780,7 +3779,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: x + 152, y: y + 42, w: 136, h: 26 },
-      'SAVE / LOAD',
+      this.uiLabel('tabSaves', 'SAVE / LOAD'),
       false,
       () => {
         this.modalTab = 'saves';
@@ -3968,7 +3967,7 @@ export class EmakiEngine {
         this.drawBevelButton(
           ctx,
           { x: x + w - 166, y: rowY + 4, w: 64, h: 24 },
-          'SAVE',
+          this.uiLabel('save', 'SAVE'),
           this.mode !== 'playing',
           () => {
             const snap = this.createSaveSnapshot();
@@ -4083,7 +4082,7 @@ export class EmakiEngine {
       this.drawBevelButton(
         ctx,
         { x: x + 16, y: y + h - 38, w: 120, h: 26 },
-        'QUIT',
+        this.uiLabel('quit', 'QUIT'),
         false,
         () => this.askQuit()
       );
@@ -4091,7 +4090,7 @@ export class EmakiEngine {
       this.drawBevelButton(
         ctx,
         { x: x + 146, y: y + h - 38, w: 120, h: 26 },
-        'RESTART',
+        this.uiLabel('restart', 'RESTART'),
         false,
         () => void this.startNewGame()
       );
@@ -4100,7 +4099,7 @@ export class EmakiEngine {
     this.drawBevelButton(
       ctx,
       { x: x + w - 136, y: y + h - 38, w: 120, h: 26 },
-      'CLOSE',
+      this.uiLabel('close', 'CLOSE'),
       false,
       () => {
         this.settingsOpen = false;
@@ -4226,7 +4225,7 @@ export class EmakiEngine {
 
     const buttons: Array<{ label: string; disabled: boolean; delay: number; onClick: () => void }> = [
       {
-        label: 'RESTORE',
+        label: this.uiLabel('restore', 'RESTORE'),
         disabled: !this.saves.hasAnySave(),
         delay: 1.7,
         onClick: () => {
@@ -4236,13 +4235,13 @@ export class EmakiEngine {
         }
       },
       {
-        label: 'RESTART',
+        label: this.uiLabel('restart', 'RESTART'),
         disabled: false,
         delay: 1.84,
         onClick: () => void this.startNewGame(true)
       },
       {
-        label: 'QUIT',
+        label: this.uiLabel('quit', 'QUIT'),
         disabled: false,
         delay: 1.98,
         onClick: () => {

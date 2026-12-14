@@ -81,6 +81,17 @@
       "talk": "assets/voice/d_talk.mp3",
       "flirt": "assets/voice/d_flirt.mp3",
       "useItem": "assets/voice/d_useItem.mp3"
+    },
+    "voices": {
+      "Captain of the Guard": {
+        "pitch": 102
+      },
+      "Narrator": {
+        "pitch": 112
+      },
+      "Princess Aurelia": {
+        "pitch": 205
+      }
     }
   },
   "player": {

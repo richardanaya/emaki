@@ -16,16 +16,23 @@
     {
       "id": "entity_owl",
       "spriteId": "owl_statue",
-      "pulseGlow": {
-        "color": "rgba(130, 220, 255, 0.35)",
-        "radius": 24,
-        "speed": 2.2
-      },
       "x": 160,
       "y": 114,
       "height": 34,
       "sortY": 114,
-      "shadow": true
+      "shadow": true,
+      "glint": {
+        "sprites": [
+          "fx_owl_glint_0",
+          "fx_owl_glint_1"
+        ],
+        "x": 0,
+        "y": 9,
+        "size": 12,
+        "period": 3.0,
+        "frameInterval": 0.16,
+        "delay": 0.6
+      }
     },
     {
       "id": "entity_lysander",

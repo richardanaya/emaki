@@ -211,8 +211,19 @@ export class AudioManager {
     }
   }
 
+  /** Per-speaker pitch table, authored in the manifest (`ui.voices`). */
+  private voicePitches = new Map<string, number>();
+
+  public setVoicePitches(voices?: Record<string, { pitch: number }>): void {
+    this.voicePitches.clear();
+    for (const [name, def] of Object.entries(voices ?? {})) {
+      if (typeof def?.pitch === 'number') this.voicePitches.set(name.toLowerCase(), def.pitch);
+    }
+  }
+
   public playVoiceSyllable(speaker?: string, charCode?: number): void {
-    this.synth.playVoiceSyllable(speaker, charCode);
+    const pitch = speaker ? this.voicePitches.get(speaker.toLowerCase()) : undefined;
+    this.synth.playVoiceSyllable(speaker, charCode, pitch);
   }
 
   // --- Recorded voice-overs (TTS lines) piped through the era-machine chain ---

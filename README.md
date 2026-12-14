@@ -89,6 +89,33 @@ them:
 
 Both default to `true`, so existing games are unchanged.
 
+## Chrome wording and voice pitches
+
+The engine ships the classic Sierra chrome, and a game may rename any of it:
+
+```json
+{
+  "ui": {
+    "labels": { "newGame": "BEGIN PILGRIMAGE", "loadGame": "RESTORE", "loading": "ONE MOMENT..." },
+    "voices": {
+      "Narrator": { "pitch": 112 },
+      "Princess Aurelia": { "pitch": 205 },
+      "Captain of the Guard": { "pitch": 102 }
+    }
+  }
+}
+```
+
+`labels` keys: `newGame`, `continueGame`, `loadGame`, `settings`, `quit`, `restart`,
+`restore`, `save`, `close`, `optionsTitle`, `tabSettings`, `tabSaves`, `itemSlot`,
+`loading`, `skipIntro`, `beginJourney`, `nextSlide`, `yes`, `no`. Unset keys keep
+their defaults.
+
+`voices` gives each speaking character a base pitch for the 1992 OPL2/Covox babble
+used when a line has no recorded clip; unknown speakers get a stable pitch hashed
+from their name. Keys are the `speaker` strings used in scenes, matched
+case-insensitively.
+
 ## Startup screens (copyright → maker → menu intro)
 
 `bootScreens` plays a `KQ6`-style sequence before the main menu: every plate fades
