@@ -155,7 +155,7 @@ export class AudioManager {
     this.bgmEl = el;
     this.currentMusicId = musicId;
 
-    if (this.musicEnabled && this.unlocked) {
+    if (this.musicEnabled) {
       void el.play().catch(() => undefined);
     }
   }

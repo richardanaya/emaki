@@ -319,7 +319,10 @@ export class EmakiEngine {
 
   private playBootMusic(screen: BootScreenDef): void {
     if (!screen.music) return;
-    if (this.audio.currentMusicId === screen.music) return;
+    if (this.audio.currentMusicId === screen.music) {
+      this.audio.setMusicVolume(this.audio.musicVolume);
+      return;
+    }
     this.audio.playMusic(screen.music);
     this.audio.setMusicVolume(0);
     this.audio.fadeMusicTo(this.audio.musicVolume, 1.1);
@@ -337,12 +340,19 @@ export class EmakiEngine {
     this.boot.index++;
     this.boot.t = 0;
     this.boot.skipping = false;
-    if (current?.music && current.music !== next.music) {
+    // One track can ride through several plates; only changes cross-fade.
+    const sameTrack = Boolean(next.music) && next.music === current?.music;
+    if (current?.music && !sameTrack) {
       this.audio.fadeMusicTo(0, skipped ? 0.24 : Math.max(0.2, next.fadeIn ?? 0.8), true);
     }
-    if (next.music && next.music !== current?.music) {
-      // A different track fades in on the next screen.
-      window.setTimeout(() => this.playBootMusic(next), skipped ? 60 : 300);
+    if (next.music) {
+      if (sameTrack) {
+        // Undo any fade-out started by the skip and keep it playing.
+        this.audio.setMusicVolume(this.audio.musicVolume);
+        if (this.audio.currentMusicId !== next.music) this.playBootMusic(next);
+      } else {
+        window.setTimeout(() => this.playBootMusic(next), skipped ? 60 : 300);
+      }
     }
     if (next.sound) this.audio.playSfx(next.sound);
   }
@@ -355,8 +365,9 @@ export class EmakiEngine {
     this.audio.playSfx('click');
     this.boot.skipping = true;
     this.boot.t = 0;
-    // Skipping a plate cuts its music; the final menu plate keeps the theme playing.
-    if (screens[this.boot.index + 1]) this.audio.fadeMusicTo(0, 0.24, true);
+    // Skipping cuts the plate's music, unless the next plate shares the same track.
+    const next = screens[this.boot.index + 1];
+    if (next && next.music !== screen.music) this.audio.fadeMusicTo(0, 0.24, true);
   }
 
   private finishBootScreens(): void {
