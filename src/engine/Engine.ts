@@ -36,6 +36,10 @@ const LW = 320;
 const LH = 200;
 const TOP_BAR_LH = 24;
 const TOP_BAR_RH = 48;
+/** Seconds a stationary pointer keeps the game cursor visible before it fades. */
+const CURSOR_IDLE_DELAY = 2.2;
+/** Seconds the cursor takes to dissolve once the idle delay has elapsed. */
+const CURSOR_FADE_DURATION = 0.85;
 
 interface ActiveDialogue {
   speaker?: string;
@@ -234,6 +238,18 @@ export class EmakiEngine {
   private keysDown = new Set<string>();
   private mouse: Point = { x: 160, y: 120 };
   private isTouchPointer = false;
+  /** Seconds since the last pointer movement/click; drives the idle cursor fade. */
+  private cursorIdle = 0;
+  /** Previous frame's pressed-button bitmap for edge-triggered gamepad input. */
+  private padPrevButtons: boolean[] = [];
+  /** Previous quantized left-stick direction, for RT spot-lighting and UI nav. */
+  private padPrevStickDirX = 0;
+  private padPrevStickDirY = 0;
+  /** Focus the first sensible button once a gamepad-opened modal has rendered. */
+  private padUiFocusPending = false;
+  private padUiRepeatDirX = 0;
+  private padUiRepeatDirY = 0;
+  private padUiRepeatTimer = 0;
   private lastTime = 0;
   private elapsed = 0;
   private onStateChange?: (verb: Verb, bagOpen: boolean, settingsOpen: boolean) => void;
@@ -384,9 +400,9 @@ export class EmakiEngine {
     if (next.sound) this.audio.playSfx(next.sound);
   }
 
-  private skipBootScreen(): void {
+  private skipBootScreen(force = false): void {
     if (!this.boot || this.boot.done) return;
-    if (this.boot.phase !== 'play') {
+    if (this.boot.phase !== 'play' && !force) {
       this.startBootPlayback();
       return;
     }
@@ -401,6 +417,7 @@ export class EmakiEngine {
     if (screen && screen.skippable === false) return;
     // Try the music one more time on this gesture, then move on regardless.
     this.audio.unlock();
+    if (force && this.boot.phase !== 'play') this.boot.phase = 'play';
     this.audio.playSfx('click');
     this.boot.skipping = true;
     this.boot.t = 0;
@@ -432,7 +449,9 @@ export class EmakiEngine {
     if (boot.phase !== 'play') return;
 
     // The browser refused to start this plate's music: wait for one click.
-    if (screen.music && this.audio.musicBlocked) {
+    // A skip that is already under way (e.g. from a gamepad, which does not
+    // count as a user gesture) must never get trapped behind the music gate.
+    if (screen.music && this.audio.musicBlocked && !boot.skipping) {
       boot.phase = 'gate';
       return;
     }
@@ -870,9 +889,44 @@ export class EmakiEngine {
     this.audio.unlock();
     if (this.mode !== 'playing') return;
     this.settingsOpen = false;
-    this.inventoryOpen = !this.inventoryOpen;
+    if (this.inventoryOpen) {
+      this.inventoryOpen = false;
+    } else {
+      this.openInventory();
+    }
     this.audio.playSfx('click');
     this.notifyState();
+  }
+
+  /**
+   * Opening the bag is the universal "stop" gesture: cancel any cancelable
+   * player motion (a click-to-walk route, queued interaction or crouch pickup)
+   * before the inventory dialog appears. Scene transitions and cutscenes are
+   * not cancelable and never reach here.
+   */
+  private openInventory(): void {
+    const pl = this.player;
+    if (
+      pl.walking ||
+      this.pathQueue.length > 0 ||
+      pl.pendingAction ||
+      pl.bendTimer > 0 ||
+      pl.bendAction
+    ) {
+      this.pathQueue = [];
+      pl.walking = false;
+      pl.walkFrame = 0;
+      pl.walkTimer = 0;
+      pl.pendingAction = undefined;
+      pl.targetX = pl.x;
+      pl.targetY = pl.y;
+      pl.bendTimer = 0;
+      pl.bendFrame = 0;
+      pl.bendAction = undefined;
+      pl.bendFired = true;
+    }
+    this.inventoryOpen = true;
+    this.inventoryStatusText = '';
   }
 
   public toggleSettings(): void {
@@ -902,10 +956,12 @@ export class EmakiEngine {
     this.canvas.addEventListener('pointermove', (e) => {
       this.isTouchPointer = e.pointerType === 'touch';
       this.mouse = this.toLogicalCoords(e);
+      this.cursorIdle = 0;
       this.updateHoverText();
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      this.cursorIdle = 0;
       if (e.pointerType === 'touch') {
         e.preventDefault();
         this.isTouchPointer = true;
@@ -1049,9 +1105,10 @@ export class EmakiEngine {
       else if ((e.key === '7' || k === 'f') && this.flirtEnabled) this.setVerb('flirt');
       else if (e.key === '6' || k === 'i') {
         if (this.dialogue) return;
-        this.inventoryOpen = !this.inventoryOpen;
-        this.inventoryStatusText = '';
+        if (this.inventoryOpen) this.inventoryOpen = false;
+        else this.openInventory();
         this.audio.playSfx('click');
+        this.notifyState();
       } else if (k === 'o') {
         this.settingsOpen = true;
         this.modalTab = 'settings';
@@ -1117,13 +1174,494 @@ export class EmakiEngine {
     return slots;
   }
 
-  private cycleVerb(): void {
+  private cycleVerb(step = 1): void {
     const order: Verb[] = ['walk', 'hand', 'look', 'talk'];
     if (this.flirtEnabled) order.push('flirt');
     if (this.selectedItemId) order.push('item');
     const idx = order.indexOf(this.currentVerb);
+    const start = idx < 0 ? 0 : idx;
+    const next = (((start + step) % order.length) + order.length) % order.length;
     // Cycling tools with the right mouse button is silent
-    this.setVerb(order[(idx + 1) % order.length], true);
+    this.setVerb(order[next], true);
+  }
+
+  // --- Experimental gamepad support ---
+  // LB/RB swap the active action; Y opens/closes inventory; RT + left stick
+  // jumps the cursor to the nearest visible hotspot in that direction. D-pad
+  // moves the cursor in the world and focus between dialog buttons / items;
+  // A confirms, B backs out, Start opens/closes Options.
+
+  private pollGamepad(dt: number): void {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      if (this.padPrevButtons.length > 0) this.padPrevButtons = [];
+      return;
+    }
+
+    const pads = navigator.getGamepads();
+    let pad: Gamepad | null = null;
+    for (const candidate of pads) {
+      if (candidate && candidate.connected) {
+        pad = candidate;
+        break;
+      }
+    }
+
+    const pressed: boolean[] = [];
+    if (pad) {
+      const count = Math.min(16, pad.buttons.length);
+      for (let i = 0; i < count; i++) {
+        const button = pad.buttons[i];
+        pressed[i] = Boolean(button && (button.pressed || button.value > 0.5));
+      }
+    }
+
+    const prev = this.padPrevButtons;
+    const isDown = (i: number): boolean => Boolean(pressed[i]);
+    const justPressed = (i: number): boolean => Boolean(pressed[i]) && !prev[i];
+    this.padPrevButtons = pressed;
+
+    if (!pad) {
+      this.padPrevStickDirX = 0;
+      this.padPrevStickDirY = 0;
+      this.padUiRepeatDirX = 0;
+      this.padUiRepeatDirY = 0;
+      this.padUiRepeatTimer = 0;
+      return;
+    }
+
+    const anyNewPress = pressed.some((down, i) => down && !prev[i]);
+    if (anyNewPress) {
+      this.isTouchPointer = false;
+      this.audio.unlock();
+    }
+
+    // Left stick is reserved for RT spot-lighting; D-pad drives the cursor
+    // and menu focus, so the stick can never nudge the cursor by accident.
+    const ax = pad.axes[0] ?? 0;
+    const ay = pad.axes[1] ?? 0;
+    const stickMag = Math.hypot(ax, ay);
+    const stickQx =
+      stickMag > 0.55 && Math.abs(ax) > 0.55 ? Math.sign(ax) : 0;
+    const stickQy =
+      stickMag > 0.55 && Math.abs(ay) > 0.55 ? Math.sign(ay) : 0;
+    const prevStickX = this.padPrevStickDirX;
+    const prevStickY = this.padPrevStickDirY;
+    this.padPrevStickDirX = stickQx;
+    this.padPrevStickDirY = stickQy;
+
+    const dpadDx = (isDown(15) ? 1 : 0) - (isDown(14) ? 1 : 0);
+    const dpadDy = (isDown(13) ? 1 : 0) - (isDown(12) ? 1 : 0);
+    const prevDpadDx = (prev[15] ? 1 : 0) - (prev[14] ? 1 : 0);
+    const prevDpadDy = (prev[13] ? 1 : 0) - (prev[12] ? 1 : 0);
+    const navDx = dpadDx;
+    const navDy = dpadDy;
+    const prevNavDx = prevDpadDx;
+    const prevNavDy = prevDpadDy;
+    const rt = isDown(7);
+
+    // Finish a pending gamepad modal focus now that the buttons exist on screen.
+    if (this.padUiFocusPending) {
+      const rects = this.gamepadNavRects();
+      if (rects.length > 0) {
+        this.focusDefaultGamepadButton(rects);
+        this.padUiFocusPending = false;
+      }
+    }
+
+    // Boot plates: gamepad input must bypass the browser music-autoplay gate.
+    if (this.mode === 'boot') {
+      if (justPressed(0)) {
+        this.cursorIdle = 0;
+        this.skipBootScreen(true);
+        if ((this.mode as ScreenMode) === 'title') this.padUiFocusPending = true;
+      } else if (justPressed(9)) {
+        this.cursorIdle = 0;
+        this.audio.fadeMusicTo(0, 0.24, true);
+        this.finishBootScreens();
+        this.padUiFocusPending = true;
+      } else if (justPressed(1)) {
+        this.cursorIdle = 0;
+        this.handleGamepadBack();
+        if ((this.mode as ScreenMode) === 'title') this.padUiFocusPending = true;
+      }
+      return;
+    }
+
+    // Bumpers: RB advances the action ring, LB steps back.
+    if (justPressed(4) || justPressed(5)) {
+      this.cursorIdle = 0;
+      const canSwap =
+        this.mode === 'playing' &&
+        !this.dialogue &&
+        !this.inventoryOpen &&
+        !this.settingsOpen &&
+        !this.quitConfirm;
+      if (canSwap) this.cycleVerb(justPressed(5) ? 1 : -1);
+    }
+
+    // Start: open / close Options (pause menu).
+    if (justPressed(9)) {
+      this.cursorIdle = 0;
+      const canOpenSettings =
+        !this.quitConfirm &&
+        (this.mode === 'title' ||
+          this.mode === 'playing' ||
+          this.mode === 'cutscene' ||
+          this.mode === 'death');
+      if (canOpenSettings) {
+        const wasOpen = this.settingsOpen;
+        this.toggleSettings();
+        if (!wasOpen && this.settingsOpen) {
+          this.padUiFocusPending = true;
+          this.padUiRepeatDirX = 0;
+          this.padUiRepeatDirY = 0;
+          this.padUiRepeatTimer = 0;
+        }
+      }
+    }
+
+    // Y: open / close the inventory dialog during play.
+    if (justPressed(3)) {
+      this.cursorIdle = 0;
+      if (
+        this.mode === 'playing' &&
+        !this.dialogue &&
+        !this.settingsOpen &&
+        !this.quitConfirm
+      ) {
+        const opening = !this.inventoryOpen;
+        this.toggleBag();
+        if (opening) {
+          this.padUiFocusPending = true;
+          this.padUiRepeatDirX = 0;
+          this.padUiRepeatDirY = 0;
+          this.padUiRepeatTimer = 0;
+        }
+      }
+    }
+
+    // B: back / cancel, following the same paths as Escape.
+    if (justPressed(1)) {
+      this.cursorIdle = 0;
+      this.handleGamepadBack();
+      this.padUiFocusPending = false;
+      this.padUiRepeatDirX = 0;
+      this.padUiRepeatDirY = 0;
+      this.padUiRepeatTimer = 0;
+      return;
+    }
+
+    // A: select / confirm at the focused button or game cursor.
+    if (justPressed(0)) {
+      this.cursorIdle = 0;
+      if (this.gamepadUiContext()) {
+        const rects = this.gamepadNavRects();
+        const rx = this.mouse.x * 2;
+        const ry = this.mouse.y * 2;
+        const focused = rects.some(
+          (r) => rx >= r.x && rx <= r.x + r.w && ry >= r.y && ry <= r.y + r.h
+        );
+        if (!focused && rects.length > 0) {
+          this.focusDefaultGamepadButton(rects);
+          // Dialogue choices need a deliberate second press, so A never
+          // accidentally picks the first option before the player aims.
+          if (!this.dialogue) {
+            this.handleLeftClick({ x: this.mouse.x, y: this.mouse.y });
+            this.notifyState();
+          }
+        } else {
+          this.handleLeftClick({ x: this.mouse.x, y: this.mouse.y });
+          this.notifyState();
+        }
+      } else {
+        this.handleLeftClick({ x: this.mouse.x, y: this.mouse.y });
+        this.notifyState();
+      }
+    }
+
+    if (this.gamepadUiContext()) {
+      // Directional / left-stick navigation between menu buttons.
+      if (navDx !== 0 || navDy !== 0) {
+        this.isTouchPointer = false;
+        this.cursorIdle = 0;
+        const changed = navDx !== prevNavDx || navDy !== prevNavDy;
+        if (changed) {
+          this.snapGamepadUiFocus(navDx, navDy);
+          this.padUiRepeatDirX = navDx;
+          this.padUiRepeatDirY = navDy;
+          this.padUiRepeatTimer = 0.38;
+        } else if (
+          this.padUiRepeatDirX === navDx &&
+          this.padUiRepeatDirY === navDy
+        ) {
+          this.padUiRepeatTimer -= dt;
+          if (this.padUiRepeatTimer <= 0) {
+            this.snapGamepadUiFocus(navDx, navDy);
+            this.padUiRepeatTimer = 0.14;
+          }
+        }
+      } else {
+        this.padUiRepeatDirX = 0;
+        this.padUiRepeatDirY = 0;
+        this.padUiRepeatTimer = 0;
+      }
+      return;
+    }
+
+    this.padUiRepeatDirX = 0;
+    this.padUiRepeatDirY = 0;
+    this.padUiRepeatTimer = 0;
+
+    // RT + left stick: jump the cursor to the nearest hotspot in that direction.
+    if (rt && (stickQx !== 0 || stickQy !== 0)) {
+      const stickDirChanged =
+        stickQx !== prevStickX || stickQy !== prevStickY;
+      if (stickDirChanged || justPressed(7)) {
+        this.cursorIdle = 0;
+        const ux = stickMag > 0 ? ax / stickMag : stickQx;
+        const uy = stickMag > 0 ? ay / stickMag : stickQy;
+        this.snapCursorToNearestHotspot(ux, uy);
+      }
+    }
+
+    // Free cursor movement: D-pad only. The left stick only aims with RT.
+    let moveX = 0;
+    let moveY = 0;
+    if (dpadDx !== 0 || dpadDy !== 0) {
+      const len = Math.hypot(dpadDx, dpadDy) || 1;
+      moveX = (dpadDx / len) * 110;
+      moveY = (dpadDy / len) * 110;
+    }
+    if (moveX !== 0 || moveY !== 0) {
+      this.cursorIdle = 0;
+      this.isTouchPointer = false;
+      this.mouse = {
+        x: Math.max(0, Math.min(LW - 1, this.mouse.x + moveX * dt)),
+        y: Math.max(0, Math.min(LH - 1, this.mouse.y + moveY * dt))
+      };
+      this.updateHoverText();
+    }
+  }
+
+  /** True while the D-pad should move focus between buttons / items. */
+  private gamepadUiContext(): boolean {
+    if (this.quitConfirm || this.settingsOpen || this.inventoryOpen) return true;
+    if (
+      this.dialogue?.choices &&
+      this.dialogue.choices.length > 0 &&
+      this.dialogue.revealedChars >= this.dialogue.text.length
+    ) {
+      return true;
+    }
+    return (
+      this.mode === 'title' ||
+      this.mode === 'intro' ||
+      this.mode === 'death' ||
+      this.mode === 'victory'
+    );
+  }
+
+  /** Enabled button rectangles that can receive gamepad focus right now. */
+  private gamepadNavRects(): Rect[] {
+    if (
+      this.dialogue?.choices &&
+      this.dialogue.choices.length > 0 &&
+      this.dialogue.revealedChars >= this.dialogue.text.length &&
+      this.dialogueChoiceButtons.length > 0
+    ) {
+      return this.dialogueChoiceButtons.map((c) => c.rect);
+    }
+    if (!this.gamepadUiContext()) return [];
+    const rects = this.uiButtons.filter((b) => !b.disabled).map((b) => b.rect);
+    if (this.inventoryOpen) {
+      // The inventory item grid is hit-tested by coordinates, not drawBevelButton,
+      // so add the occupied slots on the current page as focusable targets.
+      const gridX = 96 + 36;
+      const gridY = 66 + 72;
+      const pageOffset = this.inventoryPage * 8;
+      for (let slot = 0; slot < 8; slot++) {
+        if (pageOffset + slot >= this.inventory.length) break;
+        const col = slot % 4;
+        const row = Math.floor(slot / 4);
+        rects.push({
+          x: gridX + col * 98,
+          y: gridY + row * 56,
+          w: 84,
+          h: 48
+        });
+      }
+    }
+    return rects;
+  }
+
+  private moveCursorToUiRect(rect: Rect): void {
+    this.mouse = {
+      x: Math.max(0, Math.min(LW - 1, (rect.x + rect.w / 2) / 2)),
+      y: Math.max(0, Math.min(LH - 1, (rect.y + rect.h / 2) / 2))
+    };
+    this.isTouchPointer = false;
+    this.cursorIdle = 0;
+    this.updateHoverText();
+  }
+
+  private focusDefaultGamepadButton(rects: Rect[]): void {
+    if (rects.length === 0) return;
+    let target = rects[0];
+    if (this.settingsOpen) {
+      // Prefer the first control inside the modal panel over its X / tab chrome.
+      target = rects.find((r) => r.y >= 140 && r.y < 300) ?? rects[0];
+    } else if (this.inventoryOpen) {
+      // Start on the first carried item (48px-tall grid slot) when there is one.
+      target = rects.find((r) => r.h === 48 && r.y >= 138) ?? rects[0];
+    }
+    this.moveCursorToUiRect(target);
+  }
+
+  /** Snap cursor focus to the nearest enabled button ahead in a direction. */
+  private snapGamepadUiFocus(dirX: number, dirY: number): void {
+    const rects = this.gamepadNavRects();
+    if (rects.length === 0) return;
+    const rx = this.mouse.x * 2;
+    const ry = this.mouse.y * 2;
+    const current = rects.find(
+      (r) => rx >= r.x && rx <= r.x + r.w && ry >= r.y && ry <= r.y + r.h
+    );
+    const pool = current ? rects.filter((r) => r !== current) : rects;
+    const len = Math.hypot(dirX, dirY) || 1;
+    const ux = dirX / len;
+    const uy = dirY / len;
+
+    let best: Rect | null = null;
+    let bestScore = Infinity;
+    for (const rect of pool) {
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      const vx = cx - rx;
+      const vy = cy - ry;
+      const along = vx * ux + vy * uy;
+      if (along <= 2) continue;
+      const across = Math.abs(vx * uy - vy * ux);
+      const score = along + across * 1.75;
+      if (score < bestScore) {
+        bestScore = score;
+        best = rect;
+      }
+    }
+
+    if (!best) {
+      if (!current) this.focusDefaultGamepadButton(rects);
+      return;
+    }
+    this.moveCursorToUiRect(best);
+  }
+
+  /** B button: close the topmost overlay, or step back one screen. */
+  private handleGamepadBack(): void {
+    if (this.quitConfirm) {
+      this.audio.playSfx('click');
+      this.closeQuitPrompt();
+      return;
+    }
+
+    if (this.mode === 'boot') {
+      this.audio.fadeMusicTo(0, 0.24, true);
+      this.finishBootScreens();
+      return;
+    }
+
+    if (this.mode === 'intro') {
+      void this.startNewGame(true);
+      return;
+    }
+
+    if (this.mode === 'cutscene') {
+      if (this.settingsOpen) {
+        this.settingsOpen = false;
+      } else if (this.dialogue) {
+        this.stopDialogueVoice();
+        this.dialogue = null;
+      } else if (this.cutscene?.def.skippable !== false) {
+        this.skipCutscene();
+      }
+      this.audio.playSfx('click');
+      this.notifyState();
+      return;
+    }
+
+    if (this.mode === 'death' || this.mode === 'victory') {
+      if (this.settingsOpen) {
+        this.settingsOpen = false;
+        this.audio.playSfx('click');
+        this.notifyState();
+      }
+      return;
+    }
+
+    if (this.mode !== 'playing') {
+      if (this.settingsOpen) {
+        this.settingsOpen = false;
+        this.audio.playSfx('click');
+        this.notifyState();
+      }
+      return;
+    }
+
+    if (this.settingsOpen) {
+      this.settingsOpen = false;
+    } else if (this.dialogue) {
+      this.stopDialogueVoice();
+      this.dialogue = null;
+    } else if (this.inventoryOpen) {
+      this.inventoryOpen = false;
+    } else {
+      return;
+    }
+    this.audio.playSfx('click');
+    this.notifyState();
+  }
+
+  /** Jump the cursor onto the nearest visible hotspot ahead in a D-pad direction. */
+  private snapCursorToNearestHotspot(dirX: number, dirY: number): void {
+    const scene = this.currentScene;
+    if (!scene || this.settingsOpen || this.inventoryOpen || this.dialogue || this.quitConfirm) {
+      return;
+    }
+
+    const len = Math.hypot(dirX, dirY) || 1;
+    const ux = dirX / len;
+    const uy = dirY / len;
+    const cx = this.mouse.x;
+    const cy = this.mouse.y;
+    const current = this.getHotspotAt(this.mouse);
+
+    let best: HotspotDef | null = null;
+    let bestScore = Infinity;
+    for (const hotspot of scene.hotspots) {
+      if (!this.isHotspotVisible(hotspot) || hotspot === current) continue;
+      const b = hotspot.bounds;
+      const tx = b.x + b.w / 2;
+      const ty = b.y + b.h / 2;
+      const vx = tx - cx;
+      const vy = ty - cy;
+      const along = vx * ux + vy * uy;
+      if (along <= 2) continue;
+      const across = Math.abs(vx * uy - vy * ux);
+      // Favor objects straight ahead, then closeness.
+      const score = along + across * 1.75;
+      if (score < bestScore) {
+        bestScore = score;
+        best = hotspot;
+      }
+    }
+
+    if (!best) return;
+    const b = best.bounds;
+    this.mouse = {
+      x: Math.max(0, Math.min(LW - 1, b.x + b.w / 2)),
+      y: Math.max(0, Math.min(LH - 1, b.y + b.h / 2))
+    };
+    this.cursorIdle = 0;
+    this.updateHoverText();
   }
 
   private isHotspotVisible(h: HotspotDef): boolean {
@@ -1471,14 +2009,14 @@ export class EmakiEngine {
         if (this.selectedItemId) {
           this.setVerb('item');
         } else {
-          this.inventoryOpen = true;
-          this.inventoryStatusText = '';
+          this.openInventory();
           this.audio.playSfx('click');
+          this.notifyState();
         }
       } else if (slot === 'bag') {
-        this.inventoryOpen = true;
-        this.inventoryStatusText = '';
+        this.openInventory();
         this.audio.playSfx('click');
+        this.notifyState();
       } else {
         this.setVerb(slot);
       }
@@ -1761,6 +2299,8 @@ export class EmakiEngine {
 
   private update(dt: number): void {
     this.elapsed += dt;
+    this.cursorIdle += dt;
+    this.pollGamepad(dt);
 
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
@@ -2590,8 +3130,10 @@ export class EmakiEngine {
       : this.settingsOpen || this.dialogue
       ? 'arrow'
       : this.inventoryOpen
-      ? this.inventoryVerb === 'point'
-        ? 'walk'
+      ? // The inventory has its own action set (POINT / LOOK / USE / TALK):
+        // the cursor mirrors that selection until the dialog closes.
+        this.inventoryVerb === 'point'
+        ? 'arrow'
         : this.inventoryVerb === 'use'
         ? 'hand'
         : this.inventoryVerb
@@ -4500,15 +5042,38 @@ export class EmakiEngine {
     );
   }
 
+  /** Smooth 1 → 0 fade once the pointer has rested in one spot. */
+  private cursorOpacity(): number {
+    const t = (this.cursorIdle - CURSOR_IDLE_DELAY) / CURSOR_FADE_DURATION;
+    if (t <= 0) return 1;
+    if (t >= 1) return 0;
+    // Smoothstep so the dissolve eases in and out instead of dropping linearly.
+    return 1 - t * t * (3 - 2 * t);
+  }
+
   private renderCursor(
     ctx: CanvasRenderingContext2D,
     verb: Verb | 'exit' | 'busy' | 'arrow'
   ): void {
     // On touchscreens, hide the floating desktop cursor so there's no lingering arrow after tapping
     if (this.isTouchPointer) return;
+    const opacity = this.cursorOpacity();
+    if (opacity <= 0.004) return;
     const cx = Math.round(this.mouse.x * 2);
     const cy = Math.round(this.mouse.y * 2);
 
+    ctx.save();
+    ctx.globalAlpha *= opacity;
+    this.drawCursor(ctx, verb, cx, cy);
+    ctx.restore();
+  }
+
+  private drawCursor(
+    ctx: CanvasRenderingContext2D,
+    verb: Verb | 'exit' | 'busy' | 'arrow',
+    cx: number,
+    cy: number
+  ): void {
     if (verb === 'busy') {
       // Classic Sierra animated hourglass loading cursor
       const phase = Math.floor(this.elapsed * 4) % 4;
