@@ -107,6 +107,14 @@
     "cursor_pointer": {
       "url": "assets/sprites/cursor_pointer.png"
     },
+    "fx_glint_0": {
+      "url": "assets/sprites/fx_glint_0.png",
+      "noTrim": true
+    },
+    "fx_glint_1": {
+      "url": "assets/sprites/fx_glint_1.png",
+      "noTrim": true
+    },
     "icon_bag": {
       "url": "assets/sprites/icon_bag.png",
       "targetSize": 28

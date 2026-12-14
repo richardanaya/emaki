@@ -1344,6 +1344,10 @@ export class EmakiEngine {
     const targetSlide = wantTopBar ? 1 : 0;
     this.topBarSlide += (targetSlide - this.topBarSlide) * Math.min(1, dt * 12);
 
+    // Keep the hover label honest: scene changes, modals and walking all move what
+    // is under a stationary mouse.
+    this.updateHoverText();
+
     // Talking head speech. A recorded line drives the pacing from its real
     // duration; otherwise the synthesized babble paces the reveal cursor.
     if (this.dialogue && this.dialogue.isSpeaking) {
@@ -1821,6 +1825,7 @@ export class EmakiEngine {
           const rx = Math.round(ent.x * 2);
           const ry = Math.round(ent.y * 2);
           if (ent.pulseGlow) {
+            // Legacy soft glow (older scenes only) — saltwind uses `glint` instead.
             const pulse =
               0.72 + 0.28 * Math.sin(this.elapsed * (ent.pulseGlow.speed ?? 2.4));
             const r = Math.round(ent.pulseGlow.radius * 2 * pulse);
@@ -1842,6 +1847,33 @@ export class EmakiEngine {
             c.fillRect(rx - Math.round(tw * 0.42), ry - 3, Math.round(tw * 0.84), 4);
           }
           c.drawImage(s.canvas, Math.round(rx - tw / 2), Math.round(ry - th), tw, th);
+
+          // Occasional hard-edged pixel sparkle: a flash frame or two, then dark again.
+          const glint = ent.glint;
+          if (glint && glint.sprites.length > 0) {
+            const period = Math.max(0.5, glint.period ?? 3.4);
+            const frameInterval = Math.max(0.04, glint.frameInterval ?? 0.12);
+            const delay = Math.max(0, glint.delay ?? 0.5);
+            // Desynchronise items so a scene full of them never blinks in unison.
+            const phase = ((ent.x * 7 + ent.y * 13) % 100) / 100;
+            const cycle = (this.elapsed + phase * period) % period - delay;
+            const window = frameInterval * glint.sprites.length;
+            if (cycle >= 0 && cycle < window) {
+              const frame = Math.min(
+                glint.sprites.length - 1,
+                Math.floor(cycle / frameInterval)
+              );
+              const g = this.sprites.get(glint.sprites[frame]);
+              if (g) {
+                const size = glint.size ?? g.w;
+                const gw = Math.max(1, Math.round((g.w / g.h) * size));
+                const gx = rx + Math.round((glint.x ?? 0) * 2) - Math.round(gw / 2);
+                const gy =
+                  ry - th + Math.round((glint.y ?? 0) * 2) - Math.round(size / 2);
+                c.drawImage(g.canvas, Math.round(gx), Math.round(gy), gw, size);
+              }
+            }
+          }
         }
       });
     }
@@ -3381,8 +3413,11 @@ export class EmakiEngine {
         : undefined;
       const s = item ? this.sprites.get(item.spriteId) : undefined;
       if (s) {
-        const cw = Math.round(s.w * 0.9);
-        const ch = Math.round(s.h * 0.9);
+        // Never let a held item swamp the scene: cap the cursor art at ~30 render px
+        const cap = 30;
+        const ratio = Math.min(cap / s.w, cap / s.h);
+        const cw = Math.max(1, Math.round(s.w * ratio));
+        const ch = Math.max(1, Math.round(s.h * ratio));
         const dx = cx - Math.round(cw / 2);
         const dy = cy - Math.round(ch / 2);
         ctx.drawImage(s.canvas, dx, dy, cw, ch);

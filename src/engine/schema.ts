@@ -184,10 +184,35 @@ export interface SceneEntityDef {
   spriteId: string;
   frames?: string[];
   frameInterval?: number;
+  /**
+   * Legacy soft radial glow. Prefer `glint`: a blurred sphere is not 1992 VGA art.
+   * Kept only so older scenes keep loading.
+   */
   pulseGlow?: {
     color: string;
     radius: number;
     speed?: number;
+  };
+  /**
+   * Occasional hard-edged pixel sparkle drawn over the sprite — a signet ring
+   * catching the light. Frames flash in order once per cycle, then the item sits
+   * dark again. No gradients, no scaling glow.
+   */
+  glint?: {
+    /** Sparkle frames, shown one after another (usually 2: a bright flash, then a fade). */
+    sprites: string[];
+    /** Offset from the entity's x, in logical 320x200 px. */
+    x?: number;
+    /** Offset from the sprite's top edge, in logical 320x200 px. */
+    y?: number;
+    /** Drawn size in 640x400 render px (default: the sprite's own width). */
+    size?: number;
+    /** Seconds per full cycle, including the dark pause (default 3.4). */
+    period?: number;
+    /** Seconds each glint frame stays on screen (default 0.12). */
+    frameInterval?: number;
+    /** Dark pause at the start of every cycle (default 0.5). */
+    delay?: number;
   };
   x: number;
   y: number;

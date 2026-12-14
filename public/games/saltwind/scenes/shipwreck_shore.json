@@ -56,10 +56,14 @@
       "sortY": 154,
       "shadow": true,
       "hiddenIfFlag": "got_ring",
-      "pulseGlow": {
-        "color": "rgba(255, 224, 120, 0.45)",
-        "radius": 10,
-        "speed": 2.5
+      "glint": {
+        "sprites": ["fx_glint_0", "fx_glint_1"],
+        "x": 2,
+        "y": 3,
+        "size": 18,
+        "period": 3.2,
+        "frameInterval": 0.14,
+        "delay": 1.2
       }
     }
   ],
