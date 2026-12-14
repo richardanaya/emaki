@@ -2887,7 +2887,9 @@ export class EmakiEngine {
               c.fillRect(rx - Math.round(tw * 0.32), ry - 3, Math.round(tw * 0.64), 4);
             }
             c.translate(rx, ry);
-            c.scale(actor.facing === 'left' ? -1 : 1, 1);
+            // Mirror only when the pose we need differs from the way the art looks.
+            const flip = (actor.def.artFacing ?? 'right') !== actor.facing;
+            c.scale(flip ? -1 : 1, 1);
             c.drawImage(s.canvas, -pivotX, -th, tw, th);
             c.restore();
           }

@@ -367,7 +367,7 @@
     },
     {
       "id": "studio",
-      "background": "assets/boot/boot_studio_robot.png",
+      "background": "assets/boot/boot_studio_logo.png",
       "music": "studio_theme",
       "fadeIn": 1.4,
       "hold": 3.6,
@@ -375,9 +375,9 @@
       "lines": [
         {
           "text": "Immortal Robot Studios",
-          "y": 16,
+          "y": 364,
           "scale": 2,
-          "color": "#fce07a",
+          "color": "#f0d68a",
           "delay": 0.5
         }
       ]

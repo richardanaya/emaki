@@ -299,6 +299,8 @@ export interface CutsceneActorDef {
   id: string;
   spriteId: string;
   walkSprites?: string[];
+  /** Which way the sprite art itself looks (default 'right'; mirrored for 'left'). */
+  artFacing?: 'left' | 'right';
   portrait?: string;
   /** Ground-contact point in logical 320x200 space. */
   x: number;

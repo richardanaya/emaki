@@ -86,11 +86,12 @@ export class AudioManager {
     _musicId?: string,
     synthConfig?: SynthMusicConfig
   ): void {
+    // The menu theme bows out under the scene music instead of cutting off.
     if (this.bgmEl) {
-      this.bgmEl.pause();
-      this.bgmEl = null;
+      this.fadeMusicTo(0, 1.4, true);
+    } else {
+      this.currentMusicId = null;
     }
-    this.currentMusicId = null;
     this.synth.startSceneMusic(sceneId, synthConfig);
   }
 

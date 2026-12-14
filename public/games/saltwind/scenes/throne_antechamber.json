@@ -115,7 +115,8 @@
                         "npc_princess_walk_2",
                         "npc_princess_walk_3"
                       ],
-                      "walkFps": 7
+                      "walkFps": 7,
+                      "artFacing": "left"
                     },
                     {
                       "id": "rose",
@@ -293,7 +294,8 @@
                         "npc_princess_walk_2",
                         "npc_princess_walk_3"
                       ],
-                      "walkFps": 7
+                      "walkFps": 7,
+                      "artFacing": "left"
                     },
                     {
                       "id": "rose",
