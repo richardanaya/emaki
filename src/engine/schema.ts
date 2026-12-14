@@ -437,6 +437,25 @@ export interface DialogueChoiceDef {
   actions: ActionDef[];
 }
 
+/**
+ * One question the player can put to a person, offered from a conversation hub
+ * that stays open until they are done (the KQ6 "ask about…" menu). Each choice
+ * runs its actions, then the menu comes back with that topic spent, so a long
+ * interrogation is a list of topics instead of a tree of nested `say` actions.
+ */
+export interface DialogueTopicDef {
+  id: string;
+  /** Text shown in the menu, e.g. "Ask about the lighthouse". */
+  label: string;
+  condition?: ConditionDef;
+  /** Spend this topic after it is asked (default true). */
+  once?: boolean;
+  /** A shorter reply if the player asks twice; `once: false` topics use `actions`. */
+  actions: ActionDef[];
+  /** Overrides `label` in the hub once the topic has been asked (optional). */
+  askedLabel?: string;
+}
+
 export type ActionDef =
   | {
       type: 'say';
@@ -491,6 +510,10 @@ export type ActionDef =
       crest?: string;
     }
   | { type: 'closeDialogue' }
+  /** Hold the script for a beat (seconds). Runs while the world keeps animating. */
+  | { type: 'wait'; seconds: number }
+  /** Start these actions alongside the rest of the list instead of before it. */
+  | { type: 'parallel'; actions: ActionDef[] }
   | { type: 'cutscene'; cutscene: CutsceneDef }
   /** Leave the game for the main menu (optionally autosaving first). */
   | { type: 'quitToTitle'; save?: boolean };
@@ -506,10 +529,22 @@ export interface HotspotDef {
   hiddenIfFlag?: string;
   onWalk?: ActionDef[];
   onLook?: ActionDef[];
+  /** Display name and portrait of the person, for their talking head. */
+  speaker?: string;
+  portrait?: string;
   onHand?: ActionDef[];
   onTalk?: ActionDef[];
   onFlirt?: ActionDef[];
   onUseItem?: Record<string, ActionDef[]>;
+  /**
+   * Conversation hub for `kind: 'person'` hotspots. Talk opens the prompt, then the
+   * topic menu, and returns to it after every answer until the player leaves.
+   */
+  topics?: DialogueTopicDef[];
+  /** What the person says when the topic menu opens (default: "What would you like to ask about?"). */
+  topicPrompt?: string;
+  /** The line spoken when the player closes the topic menu. */
+  topicsEnd?: string;
 }
 
 export interface SceneDefinition {
@@ -521,6 +556,11 @@ export interface SceneDefinition {
   fixedScale?: number;
   playerStart: { x: number; y: number; facing?: 'left' | 'right' };
   ambientEffects?: AmbientEffectDef[];
+  /**
+   * A pool of scene-specific shrugs ("The reeds have nothing to say.") used before
+   * the game-wide default reply, so every room can have its own voice.
+   */
+  verbFallbacks?: Partial<Record<'look' | 'hand' | 'talk' | 'flirt' | 'useItem', string[]>>;
   /** Authored passages walked automatically from either end. */
   autoWalk?: AutoWalkPassageDef[];
   assets: SceneAssetsDef;

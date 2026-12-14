@@ -190,7 +190,52 @@
             ]
           }
         ]
-      }
+      },
+      "speaker": "Island Peddler",
+      "portrait": "pf_peddler",
+      "topicPrompt": "Anything else you'd like to ask about, lad?",
+      "topicsEnd": "Fair winds and a full purse to you, lad.",
+      "topics": [
+        {
+          "id": "rose",
+          "label": "Ask about the Crystal Glass Rose",
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Island Peddler",
+              "portrait": "pf_peddler",
+              "text": "That rose is blown from mainland glass, thin as a bubble and just as proud. I do not sell it to just anyone — but a true royal signet would change my mind."
+            }
+          ]
+        },
+        {
+          "id": "island",
+          "label": "Ask about Saltwind Isle",
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Island Peddler",
+              "portrait": "pf_peddler",
+              "text": "Saltwind Isle: a castle up the cliff, a peddler at the gate, and a sea that swallows ships for sport. Mind what you say to the Captain — he has been promised a bride."
+            }
+          ]
+        },
+        {
+          "id": "wreck",
+          "label": "Show him the royal ring",
+          "condition": {
+            "hasItem": "royal_ring"
+          },
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Island Peddler",
+              "portrait": "pf_peddler",
+              "text": "By the stars! The winged crest of a royal house. Then that Crystal Glass Rose has found its owner, Your Highness."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "captain",

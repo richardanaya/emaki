@@ -122,3 +122,37 @@ Never deploy or report a scene change done based only on `npm run build`. Always
 4. **NPC Framing Test**: Zoom-crop every NPC to confirm they sit behind intended pillars/blinds without unintended rear structures slicing them.
 5. **WASD + Click-to-Interact Test**: Actually dispatch `KeyD`/`KeyW` events and hotspot clicks in headless Chrome and verify smooth path crossing, real walk-frame changes, and automatic Talk/Look triggers.
 6. **Lighting Test**: Toggle `Light: Twilight` and confirm seamless normal-mapped lighting across all composed layers.
+
+**Run the two commands first, then look at the picture.**
+
+```bash
+npm run check   # broken references, dead flags, unwinnable content, walkTo off-mask
+npm run qa      # headless Chrome: every room, screenshot + one real LOOK, console errors fail
+```
+
+`npm run qa` writes `qa/index.html` (a contact sheet of every room, plus an
+`.interact.png` per room) and `qa/report.json`. Read the contact sheet with `read`
+before you claim anything works. A warning you decide to live with should be said
+out loud in your report; `npm run check:strict` makes warnings fail when you want
+that to be enforced.
+
+## 7. Authoring by eye, not by guesswork
+
+- **Place rooms in the workbench** (`npm run author` →
+  `/author/?game=<slug>&scene=<id>`): drag/resize hotspot rects, drop `walkTo`
+  points, add `walkmaskTweaks.walkablePatches`, toggle the walkmask and layer
+  overlays, then export the `scene.json`. Never hand-type a rect you have not seen
+  land on the art.
+- **Deep-link instead of clicking through menus**: `?game=`, `?scene=`, `?x=`, `?y=`,
+  `?flags=`, `?items=`, `?debug=walkmask|depth|normals`, `?boot=0`.
+- **Dialogue is a sequence.** `say` waits for the player, `walkTo` waits for the
+  feet, `wait` holds a beat, `parallel` fires alongside. A whole exchange belongs in
+  one action list; do not wire lines together with callbacks or chained flags.
+- **People get topics, not a wall of text.** Give a `person` hotspot `speaker`,
+  `portrait`, `topicPrompt` and a `topics[]` hub so the player can ask, re-ask and
+  leave. Gate topics with `condition`; `once` defaults to true.
+- **Give every room a voice.** `verbFallbacks.look/hand/talk` beat a single
+  game-wide shrug; repeats rotate through the pool.
+- **Cover the verbs the player will try.** `npm run check` prints LOOK/USE coverage
+  per game — a hotspot with no `onLook` is the most common hole, and it is the
+  difference between a world and a diorama.

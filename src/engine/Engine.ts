@@ -4,6 +4,7 @@ import { drawUiIcon, hasUiIcon } from './UiIcons';
 import { SaveManager } from './SaveManager';
 import { loadBackdropCanvas, planPassageRoute, RH, RW, SceneMaps } from './SceneMaps';
 import { SpriteBank } from './SpriteBank';
+import { ScriptContext, Sequencer } from './Sequencer';
 import {
   ActionDef,
   BootScreenDef,
@@ -58,6 +59,10 @@ interface ActiveDialogue {
   mouthHold: number;
   /** Cutscene narration advances itself after this many seconds (no click needed). */
   cutsceneAutoAfter?: number;
+  /** A scripted beat is waiting for this line to end; it stays until it is answered. */
+  awaited?: boolean;
+  /** Resolves the waiting beat with the chosen reply (or null when simply dismissed). */
+  resolve?: (choice: DialogueChoiceDef | null) => void;
 }
 
 interface UiButton {
@@ -234,6 +239,13 @@ export class EmakiEngine {
   /** Running scripted cutscene (death plays, endings), or null. */
   private cutscene: CutsceneState | null = null;
 
+  /** Running action scripts (dialogue beats, walks, waits). */
+  private scripts = new Sequencer();
+  /** Resolves the beat that is waiting for a cutscene to end. */
+  private cutsceneResolve?: () => void;
+  /** Rotating cursor into each scene's verb fallback pools, so repeats vary. */
+  private fallbackTurns: Record<string, number> = {};
+
   private pathQueue: Point[] = [];
   private keysDown = new Set<string>();
   private mouse: Point = { x: 160, y: 120 };
@@ -323,6 +335,11 @@ export class EmakiEngine {
     // Preload start scene in background while user views Main Menu
     void this.ensureSceneLoaded(this.manifest.startSceneId);
     this.assetsReady = true;
+    // Dev/QA deep link (?scene=...) boots straight into play, no menus.
+    if (this.devParams()) {
+      await this.startNewGame(true);
+      return;
+    }
     this.startBootScreens();
   }
 
@@ -332,7 +349,12 @@ export class EmakiEngine {
     if (screens.length === 0) return;
     // Plays on every page load (like the KQ6 startup plates). `?boot=0` skips it
     // for quick iteration; returning to the menu inside a session never replays it.
-    if (typeof location !== 'undefined' && /[?&]boot=0/.test(location.search)) return;
+    if (
+      typeof location !== 'undefined' &&
+      /[?&](boot=0|scene=)/.test(location.search)
+    ) {
+      return;
+    }
     this.boot = {
       index: 0,
       t: 0,
@@ -604,7 +626,7 @@ export class EmakiEngine {
     this.flags = { ...this.manifest.initialFlags };
     this.currentVerb = 'walk';
     this.selectedItemId = null;
-    this.dialogue = null;
+    this.closeDialogue();
     this.victoryData = null;
     this.deathData = null;
     this.cutscene = null;
@@ -617,6 +639,19 @@ export class EmakiEngine {
 
     const firstMusic = Object.keys(this.manifest.audio.music)[0];
     if (firstMusic) this.audio.playMusic(firstMusic);
+
+    const dev = this.devParams();
+    if (dev) {
+      for (const flag of dev.flags) this.flags[flag] = true;
+      if (dev.inventory.length > 0) this.inventory.push(...dev.inventory);
+      if (dev.debugLayer) this.settings.debugLayer = dev.debugLayer;
+      await this.enterScene(dev.scene ?? this.manifest.startSceneId, {
+        x: dev.x,
+        y: dev.y
+      });
+      this.mode = 'playing';
+      return;
+    }
 
     if (!skipIntro && this.manifest.introSlides && this.manifest.introSlides.length > 0) {
       this.introIndex = 0;
@@ -648,7 +683,7 @@ export class EmakiEngine {
     this.flags = { ...save.flags };
     this.currentVerb = 'walk';
     this.selectedItemId = null;
-    this.dialogue = null;
+    this.closeDialogue();
     this.cutscene = null;
     this.deathData = null;
     this.victoryData = null;
@@ -685,7 +720,7 @@ export class EmakiEngine {
 
   private async enterScene(
     sceneId: string,
-    spawn?: { x: number; y: number; facing?: 'left' | 'right' }
+    spawn?: { x?: number; y?: number; facing?: 'left' | 'right' }
   ): Promise<void> {
     const { def, maps } = await this.ensureSceneLoaded(sceneId);
     this.visitedScenes.add(sceneId);
@@ -714,17 +749,6 @@ export class EmakiEngine {
     }
   }
 
-  private transitionToScene(
-    sceneId: string,
-    spawn?: { x: number; y: number; facing?: 'left' | 'right' }
-  ): void {
-    this.fadeDir = 'out';
-    this.onFadeMidpoint = () => {
-      void this.enterScene(sceneId, spawn).then(() => {
-        this.fadeDir = 'in';
-      });
-    };
-  }
 
   // --- Declarative JSON Action & Condition Runner ---
 
@@ -737,55 +761,116 @@ export class EmakiEngine {
     return true;
   }
 
+  /**
+   * Start a list of actions as the engine's current script.
+   *
+   * A script runs one beat at a time (see execAction) and a new script cancels the
+   * one before it, so clicking the world always wins over whatever was being said.
+   */
   private runActions(actions?: ActionDef[]): void {
-    if (!actions) return;
-    for (const act of actions) {
-      if (act.type === 'quitToTitle') {
+    if (!actions || actions.length === 0) return;
+    const ctx = this.scripts.begin();
+    void this.execActions(actions, ctx);
+  }
+
+  /** Continue the current script with more actions, without interrupting it. */
+  private execActions(
+    actions: ActionDef[] | undefined,
+    ctx: ScriptContext
+  ): Promise<void> {
+    if (!actions || actions.length === 0) return Promise.resolve();
+    return this.scripts.each(ctx, actions, (act) => this.execAction(act, ctx));
+  }
+
+  /** One beat of a script. Resolves when the beat is over (or the script dies). */
+  private async execAction(act: ActionDef, ctx: ScriptContext): Promise<void> {
+    if (ctx.cancelled) return;
+    switch (act.type) {
+      case 'say': {
+        const choices = act.choices?.filter((c) => this.evalCondition(c.condition));
+        const choice = await this.displayLine(
+          {
+            speaker: act.speaker,
+            portrait:
+              act.portrait ??
+              (act.speaker &&
+              act.speaker.toLowerCase() === this.manifest.player.name.toLowerCase()
+                ? this.manifest.player.portraitSprite
+                : undefined),
+            text: act.text,
+            choices,
+            audioPath: act.audio,
+            instant: act.instant
+          },
+          ctx
+        );
+        if (choice) await this.execActions(choice.actions, ctx);
+        return;
+      }
+
+      case 'wait': {
+        // A beat of silence: the world keeps animating while the script holds still.
+        await this.scripts.sleep(ctx, Math.max(0, act.seconds));
+        return;
+      }
+
+      case 'parallel': {
+        // Kick off alongside the rest of the list instead of blocking it.
+        void this.execActions(act.actions, ctx);
+        return;
+      }
+
+      case 'if': {
+        const branch = this.evalCondition(act.condition) ? act.then : act.else;
+        await this.execActions(branch, ctx);
+        return;
+      }
+
+      case 'walkTo': {
+        await this.scripts.guard(ctx, this.walkToAsync({ x: act.x, y: act.y }));
+        if (act.facing && !ctx.cancelled) this.player.facing = act.facing;
+        return;
+      }
+
+      case 'cutscene': {
+        await this.scripts.guard(ctx, this.runCutsceneAsync(act.cutscene));
+        // Deaths and endings own the screen from here; the script is over.
+        if (this.mode !== 'playing' && this.mode !== 'cutscene') this.scripts.cancel(ctx);
+        return;
+      }
+
+      case 'changeScene': {
+        await this.transitionToSceneAsync(act.sceneId, {
+          x: act.spawnX ?? 42,
+          y: act.spawnY ?? 176,
+          facing: act.facing
+        });
+        // The arriving scene runs its own onEnter script; this one stops here.
+        this.scripts.cancel(ctx);
+        return;
+      }
+
+      case 'closeDialogue': {
+        this.closeDialogue();
+        return;
+      }
+
+      case 'quitToTitle': {
+        this.scripts.cancel(ctx);
         if (act.save !== false && this.mode === 'playing') {
           this.saves.saveAutosave(this.createSaveSnapshot());
         }
         this.audio.stopMusic();
         this.settingsOpen = false;
-        this.dialogue = null;
+        this.inventoryOpen = false;
+        this.closeDialogue();
         this.mode = 'title';
         return;
       }
-      if (act.type === 'say') {
-        const visibleChoices = act.choices?.filter((c) =>
-          this.evalCondition(c.condition)
-        );
-        const resolvedPortrait =
-          act.portrait ??
-          (act.speaker &&
-          act.speaker.toLowerCase() === this.manifest.player.name.toLowerCase()
-            ? this.manifest.player.portraitSprite
-            : undefined);
-        const useVoice = this.voiceActive();
-        const audioUrl = act.audio ? this.resolveGameUrl(act.audio) : undefined;
-        this.dialogue = {
-          speaker: act.speaker,
-          portrait: resolvedPortrait,
-          text: act.text,
-          choices: visibleChoices,
-          revealedChars: act.instant || !useVoice ? act.text.length : 0,
-          voiceTimer: 0,
-          isSpeaking: useVoice,
-          audioUrl,
-          usingClip: Boolean(audioUrl) && useVoice,
-          voiceDuration: audioUrl ? this.audio.getVoiceDuration(audioUrl) ?? 0 : 0,
-          mouthFrame: 0,
-          mouthHold: 0
-        };
-        if (audioUrl && useVoice) this.startDialogueVoice(this.dialogue);
-      } else if (act.type === 'closeDialogue') {
-        this.stopDialogueVoice();
-        this.dialogue = null;
-      } else if (act.type === 'walkTo') {
-        this.walkTo({ x: act.x, y: act.y }, () => {
-          if (act.facing) this.player.facing = act.facing;
-        });
-      } else if (act.type === 'die') {
-        this.dialogue = null;
+
+      case 'die': {
+        this.scripts.cancel(ctx);
+        this.closeDialogue();
         this.inventoryOpen = false;
         this.settingsOpen = false;
         this.pathQueue = [];
@@ -803,46 +888,12 @@ export class EmakiEngine {
         };
         this.deathAnim = 0;
         this.mode = 'death';
-      } else if (act.type === 'addScore') {
-        if (act.onceFlag) {
-          if (this.flags[act.onceFlag]) continue;
-          this.flags[act.onceFlag] = true;
-        }
-        this.score = Math.min(this.manifest.maxScore, this.score + act.points);
-        this.audio.playSfx('score');
-        this.saves.saveAutosave(this.createSaveSnapshot());
-      } else if (act.type === 'giveItem') {
-        if (!this.inventory.includes(act.itemId)) {
-          this.inventory.push(act.itemId);
-          this.saves.saveAutosave(this.createSaveSnapshot());
-        }
-      } else if (act.type === 'removeItem') {
-        this.inventory = this.inventory.filter((id) => id !== act.itemId);
-        if (this.selectedItemId === act.itemId) {
-          this.selectedItemId = null;
-          this.currentVerb = 'walk';
-        }
-        this.saves.saveAutosave(this.createSaveSnapshot());
-      } else if (act.type === 'setFlag') {
-        this.flags[act.key] = act.value ?? true;
-        this.saves.saveAutosave(this.createSaveSnapshot());
-      } else if (act.type === 'playSound') {
-        this.audio.playSfx(act.sound);
-      } else if (act.type === 'changeScene') {
-        this.dialogue = null;
-        this.transitionToScene(act.sceneId, {
-          x: act.spawnX ?? 42,
-          y: act.spawnY ?? 176,
-          facing: act.facing
-        });
-      } else if (act.type === 'if') {
-        if (this.evalCondition(act.condition)) {
-          this.runActions(act.then);
-        } else if (act.else) {
-          this.runActions(act.else);
-        }
-      } else if (act.type === 'victory') {
-        this.dialogue = null;
+        return;
+      }
+
+      case 'victory': {
+        this.scripts.cancel(ctx);
+        this.closeDialogue();
         this.pathQueue = [];
         this.player.walking = false;
         this.victoryData = {
@@ -856,10 +907,200 @@ export class EmakiEngine {
         this.mode = 'victory';
         this.audio.playSfx('score');
         this.saves.saveAutosave(this.createSaveSnapshot());
-      } else if (act.type === 'cutscene') {
-        void this.startCutscene(act.cutscene);
+        return;
+      }
+
+      case 'addScore': {
+        if (act.onceFlag) {
+          if (this.flags[act.onceFlag]) return;
+          this.flags[act.onceFlag] = true;
+        }
+        this.score = Math.min(this.manifest.maxScore, this.score + act.points);
+        this.audio.playSfx('score');
+        this.saves.saveAutosave(this.createSaveSnapshot());
+        return;
+      }
+
+      case 'giveItem': {
+        if (!this.inventory.includes(act.itemId)) {
+          this.inventory.push(act.itemId);
+          this.saves.saveAutosave(this.createSaveSnapshot());
+        }
+        return;
+      }
+
+      case 'removeItem': {
+        this.inventory = this.inventory.filter((id) => id !== act.itemId);
+        if (this.selectedItemId === act.itemId) {
+          this.selectedItemId = null;
+          this.currentVerb = 'walk';
+        }
+        this.saves.saveAutosave(this.createSaveSnapshot());
+        return;
+      }
+
+      case 'setFlag': {
+        this.flags[act.key] = act.value ?? true;
+        this.saves.saveAutosave(this.createSaveSnapshot());
+        return;
+      }
+
+      case 'playSound': {
+        this.audio.playSfx(act.sound);
+        return;
       }
     }
+  }
+
+  // --- Dialogue beats ---
+
+  /**
+   * Show one line and hand back the player's reply.
+   *
+   * Resolves when the line is dismissed (null) or a choice is taken. A beat that is
+   * waiting on a line never auto-expires: the head stays up with its continue arrow
+   * until the player answers, which is what makes a written exchange readable.
+   */
+  private displayLine(
+    spec: {
+      speaker?: string;
+      portrait?: string;
+      text: string;
+      choices?: DialogueChoiceDef[];
+      audioPath?: string;
+      instant?: boolean;
+      cutsceneAutoAfter?: number;
+    },
+    ctx: ScriptContext
+  ): Promise<DialogueChoiceDef | null> {
+    const useVoice = this.voiceActive();
+    const audioUrl = spec.audioPath ? this.resolveGameUrl(spec.audioPath) : undefined;
+    return new Promise<DialogueChoiceDef | null>((resolve) => {
+      const wake = () => {
+        this.closeDialogue();
+        resolve(null);
+      };
+      this.dialogue = {
+        speaker: spec.speaker,
+        portrait: spec.portrait,
+        text: spec.text,
+        choices: spec.choices,
+        revealedChars: spec.instant || !useVoice ? spec.text.length : 0,
+        voiceTimer: 0,
+        isSpeaking: useVoice,
+        audioUrl,
+        usingClip: Boolean(audioUrl) && useVoice,
+        voiceDuration: audioUrl ? this.audio.getVoiceDuration(audioUrl) ?? 0 : 0,
+        mouthFrame: 0,
+        mouthHold: 0,
+        cutsceneAutoAfter: spec.cutsceneAutoAfter,
+        awaited: true,
+        resolve: (choice) => {
+          ctx.wakers.delete(wake);
+          resolve(choice);
+        }
+      };
+      ctx.wakers.add(wake);
+      if (audioUrl && useVoice) this.startDialogueVoice(this.dialogue);
+    });
+  }
+
+  /** Dismiss the line on screen, resolving whichever beat is waiting for it. */
+  private closeDialogue(choice?: DialogueChoiceDef | null): void {
+    const d = this.dialogue;
+    this.dialogue = null;
+    this.dialogueIdleTimer = 0;
+    if (d) this.stopDialogueVoice();
+    d?.resolve?.(choice ?? null);
+  }
+
+  // --- Conversations (topic hubs) ---
+
+  /**
+   * A person with topics behaves like a KQ6 interlocutor: their onTalk plays once as
+   * an introduction, then a menu of questions stays open until the player leaves,
+   * and asking a question spends it.
+   */
+  private async runConversation(hotspot: HotspotDef, ctx: ScriptContext): Promise<void> {
+    if (hotspot.onTalk) await this.execActions(hotspot.onTalk, ctx);
+    if (ctx.cancelled) return;
+
+    const topics = hotspot.topics ?? [];
+    const askedFlag = (t: { id: string }) => `topic_${hotspot.id}_${t.id}`;
+    const prompt = hotspot.topicPrompt ?? 'What would you like to ask about?';
+
+    for (;;) {
+      if (ctx.cancelled) return;
+      const open = topics.filter(
+        (t) =>
+          this.evalCondition(t.condition) &&
+          !(t.once !== false && this.flags[askedFlag(t)])
+      );
+      if (open.length === 0) {
+        if (topics.length > 0) {
+          await this.displayLine(
+            {
+              speaker: hotspot.speaker ?? hotspot.name,
+              portrait: hotspot.portrait,
+              text: hotspot.topicsEnd ?? 'There is nothing more to ask.'
+            },
+            ctx
+          );
+        }
+        return;
+      }
+      const choices: DialogueChoiceDef[] = open.map((t) => ({
+        label: this.flags[askedFlag(t)] ? (t.askedLabel ?? t.label) : t.label,
+        actions: []
+      }));
+      const choice = await this.displayLine(
+        {
+          speaker: hotspot.speaker ?? hotspot.name,
+          portrait: hotspot.portrait,
+          text: prompt,
+          choices
+        },
+        ctx
+      );
+      if (!choice || ctx.cancelled) return;
+      const picked = open[choices.indexOf(choice)];
+      if (!picked) return;
+      this.flags[askedFlag(picked)] = true;
+      await this.execActions(picked.actions, ctx);
+    }
+  }
+
+  // --- Scene transitions & walking, awaited ---
+
+  /** Walk to a point and resolve when the feet arrive (or the script is cut). */
+  private walkToAsync(dest: Point): Promise<void> {
+    return new Promise<void>((resolve) => {
+      this.walkTo(dest, () => resolve());
+    });
+  }
+
+  /** Resolve the beat that is waiting on a cutscene. */
+  private runCutsceneAsync(def: CutsceneDef): Promise<void> {
+    return new Promise<void>((resolve) => {
+      this.cutsceneResolve = resolve;
+      void this.startCutscene(def);
+    });
+  }
+
+  /** Scene-change beat: fade out, load, fade in, then resolve. */
+  private transitionToSceneAsync(
+    sceneId: string,
+    spawn?: { x?: number; y?: number; facing?: 'left' | 'right' }
+  ): Promise<void> {
+    return new Promise<void>((resolve) => {
+      this.fadeDir = 'out';
+      this.onFadeMidpoint = () => {
+        void this.enterScene(sceneId, spawn).then(() => {
+          this.fadeDir = 'in';
+          resolve();
+        });
+      };
+    });
   }
 
   // --- Input Handling ---
@@ -1037,8 +1278,7 @@ export class EmakiEngine {
           if (this.settingsOpen) {
             this.settingsOpen = false;
           } else if (this.dialogue) {
-            this.stopDialogueVoice();
-            this.dialogue = null;
+            this.closeDialogue();
           } else if (this.cutscene?.def.skippable !== false) {
             this.skipCutscene();
           }
@@ -1047,8 +1287,7 @@ export class EmakiEngine {
         }
         if (e.key === ' ' || e.key === 'Enter') {
           if (this.dialogue) {
-            this.stopDialogueVoice();
-            this.dialogue = null;
+            this.closeDialogue();
           } else if (this.cutscene?.def.skippable !== false) {
             this.skipCutscene();
           }
@@ -1074,17 +1313,14 @@ export class EmakiEngine {
         const choice = this.dialogue.choices[Number(e.key) - 1];
         if (choice) {
           this.audio.playSfx('click');
-          this.stopDialogueVoice();
-          this.dialogue = null;
-          this.runActions(choice.actions);
+          this.closeDialogue(choice);
           return;
         }
       }
 
       if (e.key === 'Escape') {
         if (this.dialogue) {
-          this.stopDialogueVoice();
-          this.dialogue = null;
+          this.closeDialogue();
         } else if (this.inventoryOpen) {
           this.inventoryOpen = false;
         } else {
@@ -1124,7 +1360,7 @@ export class EmakiEngine {
             this.dialogue.isSpeaking = false;
             this.audio.playSfx('click');
           } else if (!this.dialogue.choices) {
-            this.dialogue = null;
+            this.closeDialogue();
             this.audio.playSfx('click');
           }
         }
@@ -1578,8 +1814,7 @@ export class EmakiEngine {
       if (this.settingsOpen) {
         this.settingsOpen = false;
       } else if (this.dialogue) {
-        this.stopDialogueVoice();
-        this.dialogue = null;
+        this.closeDialogue();
       } else if (this.cutscene?.def.skippable !== false) {
         this.skipCutscene();
       }
@@ -1609,8 +1844,7 @@ export class EmakiEngine {
     if (this.settingsOpen) {
       this.settingsOpen = false;
     } else if (this.dialogue) {
-      this.stopDialogueVoice();
-      this.dialogue = null;
+      this.closeDialogue();
     } else if (this.inventoryOpen) {
       this.inventoryOpen = false;
     } else {
@@ -1724,7 +1958,7 @@ export class EmakiEngine {
     }
     this.settingsOpen = false;
     this.quitConfirm = true;
-    this.dialogue = null;
+    this.closeDialogue();
     if (prompt.audio && this.voiceActive()) {
       void this.audio.playVoiceLine(this.resolveGameUrl(prompt.audio));
     }
@@ -1856,8 +2090,7 @@ export class EmakiEngine {
         return;
       }
       if (this.dialogue) {
-        this.stopDialogueVoice();
-        this.dialogue = null;
+        this.closeDialogue();
         this.dialogueIdleTimer = 0;
         return;
       }
@@ -1913,9 +2146,7 @@ export class EmakiEngine {
           const r = item.rect;
           if (rx >= r.x && rx <= r.x + r.w && ry >= r.y && ry <= r.y + r.h) {
             this.audio.playSfx('click');
-            this.stopDialogueVoice();
-            this.dialogue = null;
-            this.runActions(item.choice.actions);
+            this.closeDialogue(item.choice);
             return;
           }
         }
@@ -1928,8 +2159,7 @@ export class EmakiEngine {
         this.audio.playSfx('click');
         return;
       }
-      this.stopDialogueVoice();
-      this.dialogue = null;
+      this.closeDialogue();
       this.audio.playSfx('click');
       return;
     }
@@ -2024,6 +2254,8 @@ export class EmakiEngine {
     }
 
     // 5. Scene interaction
+    // Clicking the world always wins over a running script (classic interrupt).
+    this.scripts.cancelAll();
     const hotspot = this.getHotspotAt(pt);
     if (!hotspot) {
       this.walkTo(pt);
@@ -2177,6 +2409,14 @@ export class EmakiEngine {
   private executeHotspotVerb(hotspot: HotspotDef, verb: Verb): void {
     const msgs = this.manifest.ui.defaultMessages;
     const voice = this.manifest.ui.defaultVoice;
+
+    // A person with topics holds a conversation, not a single flat reply.
+    if (verb === 'talk' && hotspot.topics && hotspot.topics.length > 0) {
+      const ctx = this.scripts.begin();
+      void this.runConversation(hotspot, ctx);
+      return;
+    }
+
     const fmt = (tpl: string, item?: ItemDef) =>
       tpl
         .replace('{name}', hotspot.name)
@@ -2184,25 +2424,40 @@ export class EmakiEngine {
 
     if (verb === 'look') {
       if (hotspot.onLook) this.runActions(hotspot.onLook);
-      else this.showNarratorLine(fmt(msgs.look), voice?.look);
+      else this.showNarratorLine(this.fallbackReply('look', fmt(msgs.look)), voice?.look);
     } else if (verb === 'hand') {
       if (hotspot.onHand) this.runActions(hotspot.onHand);
-      else this.showNarratorLine(fmt(msgs.hand), voice?.hand);
+      else this.showNarratorLine(this.fallbackReply('hand', fmt(msgs.hand)), voice?.hand);
     } else if (verb === 'talk') {
       if (hotspot.onTalk) this.runActions(hotspot.onTalk);
-      else this.showNarratorLine(fmt(msgs.talk), voice?.talk);
+      else this.showNarratorLine(this.fallbackReply('talk', fmt(msgs.talk)), voice?.talk);
     } else if (verb === 'flirt') {
       if (hotspot.onFlirt) this.runActions(hotspot.onFlirt);
-      else this.showNarratorLine(fmt(msgs.flirt), voice?.flirt);
+      else this.showNarratorLine(this.fallbackReply('flirt', fmt(msgs.flirt)), voice?.flirt);
     } else if (verb === 'item' && this.selectedItemId) {
       const actions = hotspot.onUseItem?.[this.selectedItemId];
       if (actions) {
         this.runActions(actions);
       } else {
         const item = this.manifest.items[this.selectedItemId];
-        this.showNarratorLine(fmt(msgs.useItem, item), voice?.useItem);
+        this.showNarratorLine(this.fallbackReply('useItem', fmt(msgs.useItem, item)), voice?.useItem);
       }
     }
+  }
+
+  /**
+   * A room's own shrug before the game-wide default, rotating on repeat so a scene
+   * can have a voice of its own ("The reeds have nothing to say.").
+   */
+  private fallbackReply(
+    kind: 'look' | 'hand' | 'talk' | 'flirt' | 'useItem',
+    fallback: string
+  ): string {
+    const pool = this.currentScene?.verbFallbacks?.[kind] ?? [];
+    if (pool.length === 0) return fallback;
+    const turn = this.fallbackTurns[kind] ?? 0;
+    this.fallbackTurns[kind] = turn + 1;
+    return pool[turn % pool.length];
   }
 
   /** Crouch-to-pick-up animation; the action fires once he reaches the ground. */
@@ -2301,6 +2556,7 @@ export class EmakiEngine {
     this.elapsed += dt;
     this.cursorIdle += dt;
     this.pollGamepad(dt);
+    this.scripts.tick(dt);
 
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
@@ -2343,8 +2599,7 @@ export class EmakiEngine {
           ? !d.isSpeaking
           : d.revealedChars >= d.text.length;
         if (finished && this.dialogueIdleTimer >= (d.cutsceneAutoAfter ?? 0)) {
-          this.stopDialogueVoice();
-          this.dialogue = null;
+          this.closeDialogue();
           this.dialogueIdleTimer = 0;
         }
       }
@@ -2400,7 +2655,12 @@ export class EmakiEngine {
     if (this.dialogue) this.updateMouth(this.dialogue, dt);
 
     // A delivered recorded line closes itself instead of waiting for a click
-    if (this.dialogue && !this.dialogue.isSpeaking && this.dialogue.usingClip) {
+    if (
+      this.dialogue &&
+      !this.dialogue.isSpeaking &&
+      this.dialogue.usingClip &&
+      !this.dialogue.awaited
+    ) {
       const hasChoices = (this.dialogue.choices?.length ?? 0) > 0;
       if (hasChoices) {
         this.dialogueIdleTimer = 0;
@@ -2408,8 +2668,7 @@ export class EmakiEngine {
         this.dialogueIdleTimer += dt;
         const wait = this.dialogueTextVisible ? 2.2 : 0.3;
         if (this.dialogueIdleTimer >= wait) {
-          this.stopDialogueVoice();
-          this.dialogue = null;
+          this.closeDialogue();
           this.dialogueIdleTimer = 0;
         }
       }
@@ -2536,8 +2795,7 @@ export class EmakiEngine {
   }
 
   private async startCutscene(def: CutsceneDef): Promise<void> {
-    this.stopDialogueVoice();
-    this.dialogue = null;
+    this.closeDialogue();
     this.inventoryOpen = false;
     this.settingsOpen = false;
     this.pathQueue = [];
@@ -2834,6 +3092,9 @@ export class EmakiEngine {
     // still has a painted backdrop to zoom into.
     this.composeCutsceneFrame(this.worldCtx, cs);
     this.cutscene = null;
+    const cutsceneDone = this.cutsceneResolve;
+    this.cutsceneResolve = undefined;
+    cutsceneDone?.();
 
     const then = cs.def.then;
     if (then.type === 'die') {
@@ -2893,8 +3154,7 @@ export class EmakiEngine {
     }
     cs.t = Math.max(cs.t, cs.endTime);
     cs.holder = 0;
-    this.stopDialogueVoice();
-    this.dialogue = null;
+    this.closeDialogue();
   }
 
   private renderCutscene(ctx: CanvasRenderingContext2D): void {
@@ -4613,7 +4873,7 @@ export class EmakiEngine {
           () => {
             this.settingsOpen = false;
             this.audio.playSfx('click');
-            this.transitionToScene(sid);
+            void this.transitionToSceneAsync(sid);
           }
         );
       });
@@ -5243,6 +5503,142 @@ export class EmakiEngine {
       curY += lineHeight;
     }
     return curY;
+  }
+
+  // --- Dev & QA surface -------------------------------------------------------
+  // These never appear in a shipped build's UI: they exist so a headless browser
+  // (or the authoring page) can drive the engine deterministically.
+
+  /** URL overrides: ?scene=, ?x=, ?y=, ?flags=a,b, ?items=c, ?debug=walkmask */
+  private devParams(): {
+    scene?: string;
+    x?: number;
+    y?: number;
+    flags: string[];
+    inventory: string[];
+    debugLayer?: DebugLayer;
+  } | null {
+    if (typeof location === 'undefined') return null;
+    const q = new URLSearchParams(location.search);
+    const has = q.has('scene') || q.has('flags') || q.has('x') || q.has('items');
+    if (!has) return null;
+    const num = (key: string): number | undefined => {
+      const raw = q.get(key);
+      if (raw === null) return undefined;
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : undefined;
+    };
+    const list = (key: string): string[] =>
+      (q.get(key) ?? '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+    const layer = q.get('debug') as DebugLayer | null;
+    return {
+      scene: q.get('scene') ?? undefined,
+      x: num('x'),
+      y: num('y'),
+      flags: list('flags'),
+      inventory: list('items'),
+      debugLayer:
+        layer && ['depth', 'normals', 'walkmask'].includes(layer) ? layer : undefined
+    };
+  }
+
+  /** One JSON-safe view of the running game, for tests and the authoring page. */
+  public debugSnapshot(): {
+    mode: ScreenMode;
+    sceneId: string | null;
+    score: number;
+    maxScore: number;
+    inventory: string[];
+    flags: Record<string, boolean>;
+    verb: Verb;
+    player: { x: number; y: number; facing: string; walking: boolean };
+    dialogue: { speaker?: string; text: string; choices: string[]; awaiting: boolean } | null;
+    scriptRunning: boolean;
+    visited: string[];
+  } {
+    const d = this.dialogue;
+    return {
+      mode: this.mode,
+      sceneId: this.currentScene?.id ?? null,
+      score: this.score,
+      maxScore: this.manifest.maxScore,
+      inventory: [...this.inventory],
+      flags: { ...this.flags },
+      verb: this.currentVerb,
+      player: {
+        x: Math.round(this.player.x * 10) / 10,
+        y: Math.round(this.player.y * 10) / 10,
+        facing: this.player.facing,
+        walking: this.player.walking
+      },
+      dialogue: d
+        ? {
+            speaker: d.speaker,
+            text: d.text,
+            choices: (d.choices ?? []).map((c) => c.label),
+            awaiting: Boolean(d.awaited)
+          }
+        : null,
+      scriptRunning: this.scripts.active,
+      visited: Array.from(this.visitedScenes)
+    };
+  }
+
+  /** Jump into a scene at an exact spot (QA / authoring). */
+  public debugScene(sceneId: string, x?: number, y?: number): void {
+    void this.enterScene(sceneId, { x, y }).then(() => {
+      this.mode = 'playing';
+    });
+  }
+
+  /** Seed flags without replaying the story (QA). */
+  public debugFlags(flags: Record<string, boolean>): void {
+    this.flags = { ...this.flags, ...flags };
+  }
+
+  /** Walk to a point exactly as a click would. */
+  public debugWalk(x: number, y: number): void {
+    this.scripts.cancelAll();
+    this.walkTo({ x, y });
+  }
+
+  /** Visible hotspots in the current scene (QA / authoring). */
+  public debugHotspots(): Array<{ id: string; name: string; kind: string }> {
+    return (this.currentScene?.hotspots ?? [])
+      .filter((h) => this.isHotspotVisible(h))
+      .map((h) => ({ id: h.id, name: h.name, kind: h.kind ?? "object" }));
+  }
+
+  /** Trigger a hotspot's verb by id, walking there first (QA). */
+  public debugHotspot(id: string, verb: Verb = 'walk'): boolean {
+    const hotspot = this.currentScene?.hotspots.find((h) => h.id === id);
+    if (!hotspot) return false;
+    this.setVerb(verb, true);
+    this.scripts.cancelAll();
+    const target = hotspot.walkTo ?? {
+      x: hotspot.bounds.x + hotspot.bounds.w / 2,
+      y: hotspot.bounds.y + hotspot.bounds.h
+    };
+    this.walkTo(target, () => {
+      if (hotspot.facing) this.player.facing = hotspot.facing;
+      const v = verb === 'walk' ? (hotspot.kind === 'person' ? 'talk' : 'look') : verb;
+      this.executeHotspotVerb(hotspot, v);
+    });
+    return true;
+  }
+
+  /** Answer the line on screen, or pick choice `index` (QA). */
+  public debugAnswer(index?: number): void {
+    if (!this.dialogue) return;
+    const choices = this.dialogue.choices ?? [];
+    if (index !== undefined && choices[index]) {
+      this.closeDialogue(choices[index]);
+    } else {
+      this.closeDialogue();
+    }
   }
 
   private loop(timestamp: number): void {

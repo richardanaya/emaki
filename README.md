@@ -170,6 +170,126 @@ drawn as the same stone-grey window as Options, with Yes / No buttons.
 
 Without a `quitPrompt`, quitting goes straight to the title screen as before.
 
+## Actions are a sequence, not a fan-out
+
+Every story beat is a list of actions, and a list **plays in order**: a `say` holds
+the script until the player answers it, a `walkTo` holds it until the feet arrive,
+a `wait` holds it for its seconds, and a `changeScene`/`cutscene` holds it until the
+fade or the timeline is done. A new interaction (a click on the world, a new verb on
+a hotspot) cancels the running script, which is what makes interruptions feel right.
+
+```json
+{
+  "type": "if",
+  "condition": { "notFlag": "met_the_keeper" },
+  "then": [
+    { "type": "setFlag", "key": "met_the_keeper", "value": true },
+    { "type": "walkTo", "x": 148, "y": 162, "facing": "left" },
+    { "type": "say", "speaker": "Keeper", "portrait": "pf_keeper",
+      "text": "You are late, my lord.", "audio": "assets/voice/v04_keeper.mp3" },
+    { "type": "wait", "seconds": 0.6 },
+    { "type": "say", "speaker": "Lord Hikaru", "text": "The moon kept me." },
+    // Runs alongside the rest of the list instead of blocking it:
+    { "type": "parallel", "actions": [
+      { "type": "playSound", "sound": "lantern" },
+      { "type": "say", "speaker": "Narrator", "text": "A lantern gutters awake." }
+    ] },
+    { "type": "addScore", "points": 10, "onceFlag": "score_keeper" }
+  ]
+}
+```
+
+A line that a script is waiting on never expires by itself: it stays on screen with
+its continue arrow until it is answered. Choices work the same way — the reply's
+actions run *after* the line, inside the same script, so a whole exchange is one
+readable list.
+
+## Conversations: people with topics
+
+A `kind: 'person'` hotspot can hold a conversation hub instead of one flat reply.
+`onTalk` plays once as an introduction, then a menu of questions opens and stays
+open, spending each question as it is asked (KQ6's "ask about…").
+
+```json
+{
+  "id": "peddler",
+  "name": "Island Peddler",
+  "kind": "person",
+  "speaker": "Island Peddler",
+  "portrait": "pf_peddler",
+  "topicPrompt": "Anything else you'd like to ask about, lad?",
+  "topicsEnd": "Fair winds to you, lad.",
+  "topics": [
+    { "id": "rose", "label": "Ask about the Crystal Glass Rose", "actions": [
+      { "type": "say", "speaker": "Island Peddler", "portrait": "pf_peddler",
+        "text": "Blown mainland glass, thin as a bubble. A true signet would change my mind." }
+    ] },
+    { "id": "ring", "label": "Show him the royal ring",
+      "condition": { "hasItem": "royal_ring" }, "actions": [ /* … */ ] }
+  ]
+}
+```
+
+- `once` defaults to `true`; a topic is asked once and disappears from the menu.
+- `condition` gates a topic on flags or carried items.
+- `askedLabel` renames a topic that stays on the menu (`once: false`).
+- Each asked topic sets `topic_<hotspot>_<topic>` so the rest of the game can react.
+
+## Room-specific shrugs
+
+The generic `ui.defaultMessages` reply is the floor, not the ceiling: a scene can
+give every verb a pool of its own lines, and repeats rotate through it.
+
+```json
+"verbFallbacks": {
+  "look": ["The reeds have nothing to say.", "Water, reeds, and an old heron."],
+  "hand": ["Cold river. Best left alone."]
+}
+```
+
+## Scene workbench
+
+Placing hotspots by typing rects into JSON is guessing. The workbench shows the
+room at 2× and edits the scene in memory:
+
+```bash
+npm run author
+# → http://localhost:5173/author/?game=saltwind&scene=crown_courtyard
+```
+
+- drag / resize a hotspot (corners are handles), or `+ Add` a new one;
+- `Set walk-to` drops the point the player walks to; `+ / − Walk patch` edits
+  `walkmaskTweaks.walkablePatches`;
+- `Walkmask` and `Layers` overlays check the mask and the occlusion;
+- the footer exports the patched `scene.json` (or copies it) — the workbench never
+  writes to disk;
+- `Open in game ↗` jumps to the same room with `?game=&scene=&boot=0`.
+
+Dev deep links work on any page: `?game=`, `?scene=`, `?x=`, `?y=`, `?flags=a,b`,
+`?items=c`, `?debug=walkmask|depth|normals`, and `?boot=0` to skip the startup plates.
+
+## Checking content, and seeing it
+
+Scene JSON has no compiler behind it, so the repo ships one:
+
+```bash
+npm run check          # every game: broken refs, dead flags, unwinnable content
+npm run check:strict   # warnings are failures too
+npm run qa             # headless Chrome: every scene, screenshot + one real LOOK
+npm run verify         # check && qa
+```
+
+`npm run check` validates the whole content graph: sprite/item/scene/sound/asset
+references, `walkTo` points against the actual walkmask pixels, score totals versus
+`maxScore`, flags that are read but never set (a branch that can never fire), items
+that are required but never granted, unreachable scenes, and verb coverage per
+hotspot (`LOOK 63% · USE 5%`).
+
+`npm run qa` boots a real headless Chrome, deep-links into every room of every game,
+walks to the first hotspot, LOOKs at it, and fails the run on any console error, any
+failed asset or any interaction that produces no reply. It writes a contact sheet to
+`qa/index.html` — the fastest way for a person *or a model* to see every room at once.
+
 ## Publishing the games (GitHub Pages serves the repo root)
 
 ```bash

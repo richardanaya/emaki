@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emaki — Scene Workbench</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --ink: #14120f;
+        --panel: #1d1a15;
+        --line: #3a342c;
+        --gold: #c8a86a;
+        --text: #d6cba8;
+        --dim: #8b8270;
+        --hot: #c0522f;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--ink);
+        color: var(--text);
+        font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      #app { display: flex; height: 100%; }
+      aside,
+      .inspector {
+        width: 210px;
+        flex: 0 0 auto;
+        border-right: 1px solid var(--line);
+        padding: 10px;
+        overflow: auto;
+        background: var(--panel);
+      }
+      .inspector { border-right: 0; border-left: 1px solid var(--line); width: 260px; }
+      h1 {
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        margin: 0 0 12px;
+        color: var(--gold);
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        color: var(--dim);
+        margin: 16px 0 6px;
+        font-weight: 600;
+      }
+      button {
+        font: inherit;
+        background: #2a251d;
+        color: var(--text);
+        border: 1px solid var(--line);
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--gold); color: #fff; }
+      button.on { background: var(--gold); color: #1a1712; border-color: var(--gold); }
+      select, input {
+        font: inherit;
+        width: 100%;
+        background: #14120f;
+        color: var(--text);
+        border: 1px solid var(--line);
+        padding: 3px 5px;
+      }
+      input[type="range"] { padding: 0; }
+      label.row {
+        display: grid;
+        grid-template-columns: 62px 1fr;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li {
+        padding: 3px 6px;
+        cursor: pointer;
+        border: 1px solid transparent;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      li:hover { border-color: var(--line); }
+      li.sel { background: #3a3226; border-color: var(--gold); color: #fff; }
+      li small { color: var(--dim); }
+      main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+      .bar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        flex-wrap: wrap;
+      }
+      .stage { flex: 1; display: grid; place-items: center; overflow: auto; padding: 14px; }
+      canvas {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        background: #000;
+        border: 2px solid var(--line);
+        cursor: crosshair;
+        max-width: 100%;
+      }
+      .hint { color: var(--dim); }
+      .coords { color: var(--gold); }
+      .err { color: #d98a8a; white-space: pre-wrap; }
+      .pill {
+        border: 1px solid var(--line);
+        padding: 1px 6px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <aside>
+        <h1>EMAKI WORKBENCH</h1>
+        <label class="row">Game<select id="game"></select></label>
+        <label class="row">Scene<select id="scene"></select></label>
+        <h2>HOTSPOTS</h2>
+        <ul id="hotspots"></ul>
+        <div style="margin-top: 8px; display: flex; gap: 6px">
+          <button id="add">+ Add</button>
+          <button id="dup">Dup</button>
+          <button id="del">Del</button>
+        </div>
+      </aside>
+
+      <main>
+        <div class="bar">
+          <button id="mode-select" class="on" data-mode="select">Select</button>
+          <button id="mode-walkto" data-mode="walkto">Set walk-to</button>
+          <button id="mode-patch" data-mode="patch">+ Walk patch</button>
+          <button id="mode-unpatch" data-mode="unpatch">− Walk patch</button>
+          <span class="pill" id="overlay-pill">OVERLAY: NONE</span>
+          <button id="overlay-walk">Walkmask</button>
+          <button id="overlay-layers">Layers</button>
+          <span style="flex: 1"></span>
+          <span class="coords" id="coords">—</span>
+          <span class="hint" id="probe"></span>
+        </div>
+        <div class="stage">
+          <canvas id="c" width="640" height="400"></canvas>
+        </div>
+        <div class="bar">
+          <button id="save">Download scene JSON</button>
+          <button id="copy">Copy JSON</button>
+          <a id="play" target="_blank" class="pill" href="#">Open in game ↗</a>
+          <span style="flex: 1"></span>
+          <span class="hint" id="status"></span>
+        </div>
+      </main>
+
+      <div class="inspector">
+        <h1>INSPECTOR</h1>
+        <div id="fields" class="hint">Select a hotspot.</div>
+        <h2>SCENE</h2>
+        <div id="scene-info" class="hint"></div>
+        <h2>LOG</h2>
+        <div id="log" class="hint"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/author.ts"></script>
+  </body>
+</html>
