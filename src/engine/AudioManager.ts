@@ -19,12 +19,30 @@ export class AudioManager {
     this.musicUrls = { ...music };
   }
 
+  /** True while the browser is refusing to start music without a gesture. */
+  public musicBlocked = false;
+
+  /** Try to (re)start the current track; sets musicBlocked when refused. */
+  public resumeMusic(): void {
+    const el = this.bgmEl;
+    if (!el || !this.musicEnabled) return;
+    void el
+      .play()
+      .then(() => {
+        this.musicBlocked = false;
+        this.unlocked = true;
+      })
+      .catch(() => {
+        this.musicBlocked = true;
+      });
+  }
+
   public unlock(): void {
     this.synth.unlock();
-    if (this.unlocked) return;
     this.unlocked = true;
+    // Always retry: an early gesture may have landed before any track existed.
     if (this.musicEnabled && this.currentMusicId && this.bgmEl && this.bgmEl.paused) {
-      void this.bgmEl.play().catch(() => undefined);
+      this.resumeMusic();
     }
   }
 
@@ -130,9 +148,7 @@ export class AudioManager {
       return;
     }
     if (this.currentMusicId === musicId && this.bgmEl) {
-      if (this.musicEnabled && this.unlocked && this.bgmEl.paused) {
-        void this.bgmEl.play().catch(() => undefined);
-      }
+      if (this.musicEnabled && this.bgmEl.paused) this.resumeMusic();
       return;
     }
 
@@ -150,13 +166,24 @@ export class AudioManager {
 
     this.musicFade = null;
     const el = new Audio(url);
+    el.addEventListener('error', () => {
+      // A missing or unplayable track is worth shouting about in the console.
+      console.warn(`[emaki] music "${musicId}" failed to load: ${url}`);
+    });
     el.loop = true;
     el.volume = this.musicVolume;
     this.bgmEl = el;
     this.currentMusicId = musicId;
 
     if (this.musicEnabled) {
-      void el.play().catch(() => undefined);
+      void el
+        .play()
+        .then(() => {
+          this.musicBlocked = false;
+        })
+        .catch(() => {
+          this.musicBlocked = true;
+        });
     }
   }
 

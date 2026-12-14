@@ -158,6 +158,9 @@ export class EmakiEngine {
     skipping: boolean;
     black: number;
     done: boolean;
+    /** 'probe' → deciding, 'gate' → waiting for the click that unlocks sound, 'play' → running. */
+    phase: 'probe' | 'gate' | 'play';
+    gateText: string;
   } | null = null;
 
   // World offscreen canvas for twilight normal-mapped lighting
@@ -312,9 +315,38 @@ export class EmakiEngine {
     // Plays on every page load (like the KQ6 startup plates). `?boot=0` skips it
     // for quick iteration; returning to the menu inside a session never replays it.
     if (typeof location !== 'undefined' && /[?&]boot=0/.test(location.search)) return;
-    this.boot = { index: 0, t: 0, skipping: false, black: 1, done: false };
+    this.boot = {
+      index: 0,
+      t: 0,
+      skipping: false,
+      black: 1,
+      done: false,
+      phase: screens.some((s) => s.music) ? 'probe' : 'play',
+      gateText: 'CLICK TO BEGIN'
+    };
     this.mode = 'boot';
+
+    if (this.boot.phase === 'probe') {
+      // Browsers may refuse to start audio without a gesture. Try, then decide.
+      this.playBootMusic(screens[0]);
+      window.setTimeout(() => {
+        if (!this.boot || this.boot.done) return;
+        this.boot.phase = this.audio.musicBlocked ? 'gate' : 'play';
+      }, 320);
+      return;
+    }
     this.playBootMusic(screens[0]);
+  }
+
+  /** The gesture that unlocks audio: start (or resume) the plates with sound. */
+  private startBootPlayback(): void {
+    const screens = this.manifest.bootScreens ?? [];
+    if (!this.boot) return;
+    this.audio.unlock();
+    this.boot.phase = 'play';
+    this.boot.t = 0;
+    this.boot.black = 1;
+    if (this.audio.musicBlocked) this.playBootMusic(screens[this.boot.index]);
   }
 
   private playBootMusic(screen: BootScreenDef): void {
@@ -358,10 +390,22 @@ export class EmakiEngine {
   }
 
   private skipBootScreen(): void {
-    if (!this.boot || this.boot.skipping || this.boot.done) return;
+    if (!this.boot || this.boot.done) return;
+    if (this.boot.phase !== 'play') {
+      this.startBootPlayback();
+      return;
+    }
+    // A second click during the fade jumps straight to the next plate.
+    if (this.boot.skipping) {
+      this.boot.black = 1;
+      this.advanceBootScreens(true);
+      return;
+    }
     const screens = this.manifest.bootScreens ?? [];
     const screen = screens[this.boot.index];
     if (screen && screen.skippable === false) return;
+    // Try the music one more time on this gesture, then move on regardless.
+    this.audio.unlock();
     this.audio.playSfx('click');
     this.boot.skipping = true;
     this.boot.t = 0;
@@ -390,10 +434,12 @@ export class EmakiEngine {
     const fadeOut = screen.fadeOut ?? 0.8;
     const hold = screen.hold ?? Math.max(0.2, (screen.duration ?? 4) - fadeIn - fadeOut);
 
+    if (boot.phase !== 'play') return;
+
     boot.t += dt;
 
     if (boot.skipping) {
-      boot.black = Math.min(1, boot.black + dt / 0.24);
+      boot.black = Math.min(1, boot.black + dt / 0.14);
       if (boot.black >= 1) this.advanceBootScreens(true);
       return;
     }
@@ -2672,6 +2718,16 @@ export class EmakiEngine {
     const screens = this.manifest.bootScreens ?? [];
     const screen = boot ? screens[boot.index] : undefined;
     if (!boot || !screen) return;
+
+    if (boot.phase !== 'play') {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, RW, RH);
+      if (boot.phase === 'gate') {
+        const w = measurePixelText(boot.gateText, 2);
+        drawPixelText(ctx, boot.gateText, Math.round((RW - w) / 2), 190, 2, '#c8be9e', '#0a0810');
+      }
+      return;
+    }
 
     const bg = screen.background ? this.introBgCanvases.get(screen.background) : undefined;
     if (bg) {

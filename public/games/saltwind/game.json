@@ -279,7 +279,7 @@
       "score": "assets/audio/sfx_score.mp3"
     },
     "music": {
-      "saltwind_theme": "audio/saltwind_theme.mp3"
+      "saltwind_theme": "assets/audio/saltwind_theme.mp3"
     }
   },
   "items": {
