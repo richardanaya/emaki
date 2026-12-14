@@ -247,6 +247,18 @@ give every verb a pool of its own lines, and repeats rotate through it.
 }
 ```
 
+## King's Quest VI-Grade Engine Capabilities
+
+All of the classic SCI1.1 systems are declarative JSON — zero custom TypeScript per game:
+
+- **Composed Music, Ambient Soundscapes & Voice Ducking**: Set `musicId` on a scene to crossfade a real composed track from `audio.music` (falling back to procedural `RetroSynth` when omitted), layer a looping `ambientAudio` soundscape (`audio.ambient`), and let the engine automatically duck music while voice clips play. Independent `MUS / VOX / SFX / AMB` volume steppers and `VOICE FLOW: AUTO/CLICK` live in Options.
+- **4-Directional Movement & Depth-Scaled Speed**: Optional `idleUpSprite` / `idleDownSprite` / `walkUpSprites` / `walkDownSprites`, `footstepSound`, named `animations` (`{ "type": "playAnim", "anim": "knock" }`), and perspective-scaled walking velocity (`walkSpeedScaleByDepth`, default `true`).
+- **Inventory Combining & Self-Interaction**: Define `ItemDef.onUseItem` to combine two items inside the inventory bag (`USE` item A → click item B), `ItemDef.onLook` for scripted inspection, and `player.onLook / onHand / onTalk / onUseItem` so players can examine or use items on the protagonist himself.
+- **Close-Up Insets, Books & Fast-Travel Maps**: Define `manifest.insets` (`kind: "closeup" | "book" | "map"`) and open them with `{ "type": "openInset", "insetId": "..." }` (click outside or press `Esc` to dismiss).
+- **Living Entities & Walk-Triggered Zones**: Entities support named animation `states` (`setEntityState`), smooth in-room movement (`moveEntity`), and `ambientEffects` (`koi`, `waterShimmer`, and `particles`: `petals`, `fireflies`, `snow`, `rain`, `embers`, `dust`). Scenes support `triggers` (walk-in rects and screen-edge exits), `onFirstEnter` / `onEnter` / `onRestore` lifecycles, and transitions (`fade`, `cut`, `iris`, `wipeLeft`, `wipeRight`).
+- **Compound Conditions, Counters & Multi-Tier Replies**: `ConditionDef` supports `all`, `any`, `not`, `visited`/`notVisited`, and numeric comparisons (`varEq`, `varGt`, `varLte`, etc.) alongside `setVar`, `incVar`, `cycle`, `random`, and `shake`.
+- **Talking-Head Polish & QoL**: Expression portraits (`expression: "smile"` → `<portrait>_smile`), periodic blinks (`<portrait>_blink`), hold `Tab` to peek hotspots, 12 paginated named save slots, a live **Dialogue Log** (`J` or Journal tab), and bounded LRU scene caching with background adjacent-room prefetching.
+
 ## Scene workbench
 
 Placing hotspots by typing rects into JSON is guessing. The workbench shows the

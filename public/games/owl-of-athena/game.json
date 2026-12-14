@@ -1,59 +1,147 @@
 {
   "id": "owl-of-athena",
-  "storagePrefix": "glaux_athena",
+  "storagePrefix": "glaux_athena_showcase",
   "title": "GLAUX",
   "subtitle": "THE OWL OF ATHENA",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "maxScore": 100,
   "startSceneId": "acropolis_steps",
-  "initialInventory": [],
+  "initialInventory": [
+    "wax_tablet",
+    "star_chart"
+  ],
   "initialFlags": {},
+  "initialVars": {
+    "proofs_found": 0,
+    "lysander_taunts": 0
+  },
   "titleScreen": {
     "backgroundUrl": "assets/title_owl_of_athena.png",
-    "creditText": "ATHENS, 438 BC"
+    "creditText": "ATHENS, 438 BC - EMAKI ENGINE SHOWCASE"
   },
   "faviconUrl": "assets/sprites/owl_statue.png",
+  "bootScreens": [
+    {
+      "id": "published_by",
+      "color": "#000000",
+      "fadeIn": 2,
+      "hold": 4,
+      "fadeOut": 1,
+      "lines": [
+        {
+          "text": "CC-1",
+          "y": 150,
+          "scale": 3,
+          "color": "#fce07a",
+          "delay": 0.7
+        },
+        {
+          "text": "Creative Commons Attribution 1.0",
+          "y": 196,
+          "scale": 1,
+          "color": "#c8be9e",
+          "delay": 1.1
+        },
+        {
+          "text": "Free to play, remix and share - keep the credit.",
+          "y": 214,
+          "scale": 1,
+          "color": "#8e846c",
+          "delay": 1.4
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "background": "assets/boot/boot_studio_logo.png",
+      "music": "studio_theme",
+      "fadeIn": 1.4,
+      "hold": 3.6,
+      "fadeOut": 1,
+      "lines": [
+        {
+          "text": "Immortal Robot Studios",
+          "y": 364,
+          "scale": 2,
+          "color": "#f0d68a",
+          "delay": 0.5
+        }
+      ]
+    },
+    {
+      "id": "menu_intro",
+      "background": "assets/title_owl_of_athena.png",
+      "music": "athens",
+      "fadeIn": 1.2,
+      "hold": 1.4,
+      "fadeOut": 0,
+      "waitForClick": true,
+      "lines": [
+        {
+          "text": "click to begin",
+          "y": 372,
+          "scale": 1,
+          "color": "#f2eee0",
+          "delay": 1,
+          "backdrop": "rgba(6,8,14,0.72)"
+        }
+      ]
+    }
+  ],
   "introSlides": [
     {
       "backgroundUrl": "assets/title_owl_of_athena.png",
       "chapterTitle": "PROLOGUE I: EVE OF THE PANATHENAEA",
-      "text": "Athens, 438 BC. On the eve of the Great Panathenaea, the sacred bronze Owl of Athena - forged with an astronomical cipher guarding the city's silver charter - has vanished from the Parthenon's inner treasury."
+      "text": "Athens, 438 BC. Hours before dawn, the sacred Bronze Owl of Athena has vanished from the Parthenon pedestal—and with it, the astronomical cipher guarding the silver charter of Laurion.",
+      "audio": "assets/voice/v017_narrator.mp3"
     },
     {
       "backgroundUrl": "assets/scenes/acropolis_steps_bg.png",
       "chapterTitle": "PROLOGUE II: KALLIAS OF CHIOS",
-      "portrait": "player_idle",
-      "text": "You are Kallias of Chios - island-born scholar and apprentice archivist. The demagogue Kleon has accused the great sculptor Phidias of the theft. With only your eyes, wits, and philosophy, you must clear his name before dawn."
-    },
-    {
-      "backgroundUrl": "assets/scenes/parthenon_treasury_bg.png",
-      "chapterTitle": "PROLOGUE III: FOLLOW THE EVIDENCE",
-      "portrait": "npc_phidias",
-      "text": "Three proofs will expose the true conspirator and open the hidden sanctum beneath the Acropolis: the Wax Seal, the Socratic Cipher, and the Bronze Sanctum Key. Seek Phidias upon the Acropolis steps."
+      "portrait": "pf_kallias",
+      "text": "Master Phidias stands falsely accused. Armed with your Wax Notebook, Attic Star Chart, and Socratic wit, trace three proofs across the Acropolis, Piraeus Harbor, and the hidden Sanctum beneath the rock.",
+      "audio": "assets/voice/v018_narrator.mp3"
     }
   ],
+  "quitPrompt": {
+    "speaker": "Socrates",
+    "portrait": "pf_phidias",
+    "text": "Taking off your philosopher's cloak before dawn, Kallias? An unexamined mystery is scarcely worth leaving.",
+    "audio": "assets/voice/v13_socrates_quit.mp3",
+    "yesLabel": "LEAVE ATHENS",
+    "noLabel": "KEEP INVESTIGATING",
+    "yesActions": [
+      {
+        "type": "quitToTitle",
+        "save": true
+      }
+    ]
+  },
   "progressBadges": [
     {
       "flag": "clue_wax",
       "label": "WAX SEAL"
     },
     {
-      "flag": "clue_cipher",
-      "label": "CIPHER"
+      "flag": "knows_cipher",
+      "label": "STAR CIPHER"
     },
     {
       "flag": "clue_key",
-      "label": "KEY"
-    },
-    {
-      "flag": "knows_password",
-      "label": "STAR WORD"
+      "label": "SANCTUM KEY"
     }
   ],
   "ui": {
     "inventoryTitle": "SCHOLAR'S SATCHEL",
     "scoreLabel": "SCORE",
     "progressLabel": "PROOFS UNCOVERED:",
+    "labels": {
+      "newGame": "BEGIN INQUIRY",
+      "continueGame": "RESUME INQUIRY",
+      "loadGame": "RESTORE SCROLL",
+      "optionsTitle": "ATHENIAN ARCHIVE & OPTIONS",
+      "loading": "TURNING THE SCROLL..."
+    },
     "verbLabels": {
       "walk": "Walk / Interact",
       "look": "Examine",
@@ -61,7 +149,7 @@
       "talk": "Converse",
       "flirt": "Reason / Persuade",
       "bag": "Scholar's Satchel",
-      "settings": "Options, Saves & Map"
+      "settings": "Options, Saves & Journal"
     },
     "mobileVerbLabels": {
       "walk": "WALK",
@@ -78,37 +166,141 @@
       "flirt": "Even Attic rhetoric cannot persuade {name}.",
       "useItem": "{item} serves no purpose with {name}."
     },
+    "defaultVoice": {
+      "look": "assets/voice/d_look.mp3",
+      "hand": "assets/voice/d_hand.mp3",
+      "talk": "assets/voice/d_talk.mp3",
+      "flirt": "assets/voice/d_flirt.mp3",
+      "useItem": "assets/voice/d_useItem.mp3"
+    },
     "voices": {
-      "Aspasia": {
-        "pitch": 205
+      "Kallias": {
+        "pitch": 146
+      },
+      "Phidias": {
+        "pitch": 106
       },
       "Captain Nikias": {
-        "pitch": 102
+        "pitch": 98
       },
-      "Kleon": {
-        "pitch": 102
+      "Archon Lysander": {
+        "pitch": 116
+      },
+      "Socrates": {
+        "pitch": 110
       },
       "Narrator": {
-        "pitch": 112
-      },
-      "Priestess Chrysis": {
-        "pitch": 205
+        "pitch": 120
       }
     }
   },
   "player": {
     "name": "Kallias of Chios",
     "baseHeight": 106,
-    "speed": 30,
-    "frameInterval": 0.2,
+    "speed": 32,
+    "frameInterval": 0.18,
     "idleSprite": "player_idle",
+    "idleUpSprite": "player_walk_up_0",
+    "idleDownSprite": "player_walk_down_0",
     "walkSprites": [
       "player_walk_0",
       "player_walk_1",
       "player_walk_2",
       "player_walk_3"
     ],
-    "portraitSprite": "player_idle"
+    "walkUpSprites": [
+      "player_walk_up_0",
+      "player_walk_up_1",
+      "player_walk_up_2",
+      "player_walk_up_3"
+    ],
+    "walkDownSprites": [
+      "player_walk_down_0",
+      "player_walk_down_1",
+      "player_walk_down_2",
+      "player_walk_down_3"
+    ],
+    "bendSprites": [
+      "player_bend_0",
+      "player_bend_1",
+      "player_bend_2"
+    ],
+    "animations": {
+      "inspect": {
+        "frames": [
+          "player_bend_0",
+          "player_bend_1",
+          "player_bend_2"
+        ],
+        "fps": 5,
+        "loop": false
+      }
+    },
+    "footstepSound": "click",
+    "portraitSprite": "pf_kallias",
+    "onLook": [
+      {
+        "type": "say",
+        "speaker": "Kallias",
+        "portrait": "pf_kallias",
+        "text": "Chian wool cloak, brass-clasped satchel, and sandals dusted with Pentelic marble. Presentable enough for an Archon—and nimble enough for a harbor dock.",
+        "audio": "assets/voice/v019_kallias.mp3"
+      }
+    ],
+    "onHand": [
+      {
+        "type": "say",
+        "speaker": "Kallias",
+        "portrait": "pf_kallias",
+        "text": "You check your satchel clasps. Tip: press USE on your Wax Notebook to read clues, or your Star Chart to fast-travel across Athens.",
+        "audio": "assets/voice/v020_kallias.mp3"
+      }
+    ],
+    "onTalk": [
+      {
+        "type": "say",
+        "speaker": "Kallias",
+        "portrait": "pf_kallias",
+        "text": "Thinking aloud is respectable in Athens—provided you call it dialectic.",
+        "audio": "assets/voice/v021_kallias.mp3"
+      }
+    ],
+    "onFlirt": [
+      {
+        "type": "playSound",
+        "sound": "flirt"
+      },
+      {
+        "type": "say",
+        "speaker": "Kallias",
+        "portrait": "pf_kallias",
+        "text": "I am already thoroughly persuaded of my own brilliance. Better save my rhetoric for stubborn Archons.",
+        "audio": "assets/voice/v022_kallias.mp3"
+      }
+    ],
+    "onUseItem": {
+      "wax_tablet": [
+        {
+          "type": "openInset",
+          "insetId": "archivist_notebook"
+        }
+      ],
+      "star_chart": [
+        {
+          "type": "openInset",
+          "insetId": "attica_map"
+        }
+      ],
+      "lamp_oil": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Golden Lemnian oil belongs on a wick—or brushed gently onto parchment to make invisible ink translucent—not on my tunic!",
+          "audio": "assets/voice/v023_kallias.mp3"
+        }
+      ]
+    }
   },
   "sprites": {
     "player_idle": {
@@ -126,46 +318,123 @@
     "player_walk_3": {
       "url": "assets/sprites/kallias_walk_3.png"
     },
+    "player_walk_up_0": {
+      "url": "assets/sprites/kallias_walk_up_0.png"
+    },
+    "player_walk_up_1": {
+      "url": "assets/sprites/kallias_walk_up_1.png"
+    },
+    "player_walk_up_2": {
+      "url": "assets/sprites/kallias_walk_up_2.png"
+    },
+    "player_walk_up_3": {
+      "url": "assets/sprites/kallias_walk_up_3.png"
+    },
+    "player_walk_down_0": {
+      "url": "assets/sprites/kallias_walk_down_0.png"
+    },
+    "player_walk_down_1": {
+      "url": "assets/sprites/kallias_walk_down_1.png"
+    },
+    "player_walk_down_2": {
+      "url": "assets/sprites/kallias_walk_down_2.png"
+    },
+    "player_walk_down_3": {
+      "url": "assets/sprites/kallias_walk_down_3.png"
+    },
+    "player_bend_0": {
+      "url": "assets/sprites/kallias_bend_0.png",
+      "noTrim": true
+    },
+    "player_bend_1": {
+      "url": "assets/sprites/kallias_bend_1.png",
+      "noTrim": true
+    },
+    "player_bend_2": {
+      "url": "assets/sprites/kallias_bend_2.png",
+      "noTrim": true
+    },
+    "pf_kallias": {
+      "url": "assets/sprites/pf_kallias.png",
+      "bust": true
+    },
+    "pf_kallias_t1": {
+      "url": "assets/sprites/pf_kallias_t1.png",
+      "bust": true
+    },
+    "pf_kallias_t2": {
+      "url": "assets/sprites/pf_kallias_t2.png",
+      "bust": true
+    },
+    "pf_kallias_blink": {
+      "url": "assets/sprites/pf_kallias_blink.png",
+      "bust": true
+    },
+    "pf_phidias": {
+      "url": "assets/sprites/pf_phidias.png",
+      "bust": true
+    },
+    "pf_phidias_t1": {
+      "url": "assets/sprites/pf_phidias_t1.png",
+      "bust": true
+    },
+    "pf_phidias_t2": {
+      "url": "assets/sprites/pf_phidias_t2.png",
+      "bust": true
+    },
+    "pf_phidias_blink": {
+      "url": "assets/sprites/pf_phidias_blink.png",
+      "bust": true
+    },
+    "pf_nikias": {
+      "url": "assets/sprites/pf_nikias.png",
+      "bust": true
+    },
+    "pf_nikias_t1": {
+      "url": "assets/sprites/pf_nikias_t1.png",
+      "bust": true
+    },
+    "pf_nikias_t2": {
+      "url": "assets/sprites/pf_nikias_t2.png",
+      "bust": true
+    },
+    "pf_nikias_blink": {
+      "url": "assets/sprites/pf_nikias_blink.png",
+      "bust": true
+    },
+    "pf_lysander": {
+      "url": "assets/sprites/pf_lysander.png",
+      "bust": true
+    },
+    "pf_lysander_t1": {
+      "url": "assets/sprites/pf_lysander_t1.png",
+      "bust": true
+    },
+    "pf_lysander_t2": {
+      "url": "assets/sprites/pf_lysander_t2.png",
+      "bust": true
+    },
+    "pf_lysander_blink": {
+      "url": "assets/sprites/pf_lysander_blink.png",
+      "bust": true
+    },
     "npc_phidias": {
       "url": "assets/sprites/npc_phidias.png"
-    },
-    "npc_chrysis": {
-      "url": "assets/sprites/npc_chrysis.png"
-    },
-    "npc_kleon": {
-      "url": "assets/sprites/npc_kleon.png"
-    },
-    "npc_aspasia": {
-      "url": "assets/sprites/npc_aspasia.png"
-    },
-    "npc_exekias": {
-      "url": "assets/sprites/npc_exekias.png"
-    },
-    "npc_socrates": {
-      "url": "assets/sprites/npc_socrates.png"
     },
     "npc_nikias": {
       "url": "assets/sprites/npc_nikias.png"
     },
-    "npc_meton": {
-      "url": "assets/sprites/npc_meton.png"
-    },
     "npc_lysander": {
       "url": "assets/sprites/npc_lysander.png"
+    },
+    "npc_socrates": {
+      "url": "assets/sprites/npc_socrates.png"
     },
     "owl_statue": {
       "url": "assets/sprites/owl_statue.png"
     },
     "item_calipers": {
       "url": "assets/sprites/item_calipers.png",
-      "targetSize": 32
-    },
-    "item_shard": {
-      "url": "assets/sprites/item_shard.png",
-      "targetSize": 32
-    },
-    "item_drachma": {
-      "url": "assets/sprites/item_drachma.png",
       "targetSize": 32
     },
     "item_seal": {
@@ -234,77 +503,511 @@
       "talk": "assets/audio/sfx_talk.mp3"
     },
     "music": {
-      "athens": "assets/audio/bgm_athens.mp3"
+      "athens": "assets/audio/bgm_athens.mp3",
+      "harbor": "assets/audio/bgm_harbor.mp3",
+      "studio_theme": "assets/audio/studio_theme.mp3"
+    },
+    "ambient": {
+      "acropolis_breeze": "assets/audio/ambient/amb_acropolis.mp3",
+      "harbor_waves": "assets/audio/ambient/amb_harbor.mp3",
+      "sanctum_water": "assets/audio/ambient/amb_sanctum.mp3"
     }
   },
   "items": {
-    "calipers": {
-      "id": "calipers",
-      "name": "Phidias's Brass Calipers",
-      "description": "Precision bronze sculptor's calipers - ideal for measuring hidden grooves or lifting delicate wax impressions.",
-      "spriteId": "item_calipers"
-    },
-    "pottery_shard": {
-      "id": "pottery_shard",
-      "name": "Red-Figure Owl Shard",
-      "description": "A broken terracotta amphora fragment painted with an owl wing and smelling faintly of sea-shell dye.",
-      "spriteId": "item_shard"
-    },
-    "cracked_drachma": {
-      "id": "cracked_drachma",
-      "name": "Cracked Silver Drachma",
-      "description": "An Athenian tetradrachm coin nicked cleanly across the owl's wing - a harbor smuggler's token.",
-      "spriteId": "item_drachma"
-    },
-    "wax_seal": {
-      "id": "wax_seal",
-      "name": "Trireme Wax Impression",
-      "description": "A crimson wax seal lifted from the Parthenon pedestal, stamped with a clandestine trireme crest.",
-      "spriteId": "item_seal"
-    },
     "wax_tablet": {
       "id": "wax_tablet",
-      "name": "Aspasia's Wax Tablet",
-      "description": "A hinged wooden diptych with bronze stylus, ready to take sworn harbor testimony.",
-      "spriteId": "item_tablet"
-    },
-    "lamp_oil": {
-      "id": "lamp_oil",
-      "name": "Flask of Lemnian Lamp Oil",
-      "description": "Golden scented olive oil from the Kerameikos quarter - burns bright even in mountain winds.",
-      "spriteId": "item_oil"
+      "name": "Archivist's Wax Notebook",
+      "description": "Your cedar diptych of notes and sketches. USE it to read the pages, or present it to a witness to record sworn testimony.",
+      "spriteId": "item_tablet",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "My hinged cedar diptych—already filled with sketches of the Bronze Owl and blank wax waiting for a witness's oath. Select USE to open and read it.",
+          "audio": "assets/voice/v024_kallias.mp3"
+        }
+      ],
+      "onUse": [
+        {
+          "type": "openInset",
+          "insetId": "archivist_notebook"
+        }
+      ],
+      "onTalk": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Socrates warned that written books never answer back. Still, wax remembers what politicians conveniently forget.",
+          "audio": "assets/voice/v025_kallias.mp3"
+        }
+      ]
     },
     "star_chart": {
       "id": "star_chart",
-      "name": "Socrates's Star Chart",
-      "description": "Papyrus chart mapping the constellation Glaux above the Acropolis.",
-      "spriteId": "item_chart"
+      "name": "Attic Star & Coast Chart",
+      "description": "A papyrus map of Athens and the constellation Glaux. USE it to fast-travel across Attica—or treat it with oil in your satchel to reveal hidden star ink.",
+      "spriteId": "item_chart",
+      "onLook": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "knows_cipher"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "pf_kallias",
+              "text": "The oil-cleared papyrus now glows with a secret star word beneath the Owl constellation: 'NOUS'—Mind above Metal.",
+              "audio": "assets/voice/v026_kallias.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "pf_kallias",
+              "text": "An accurate map of the Acropolis and Piraeus Harbor. Faint dry-gum lettering hides between the stars—a drop of clear Lemnian oil in my satchel would make the papyrus translucent.",
+              "audio": "assets/voice/v027_kallias.mp3"
+            }
+          ]
+        }
+      ],
+      "onUse": [
+        {
+          "type": "openInset",
+          "insetId": "attica_map"
+        }
+      ],
+      "onTalk": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "No need to lecture the stars; just USE the chart to travel between discovered sites.",
+          "audio": "assets/voice/v028_kallias.mp3"
+        }
+      ],
+      "onUseItem": {
+        "lamp_oil": [
+          {
+            "type": "if",
+            "condition": {
+              "flag": "knows_cipher"
+            },
+            "then": [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "text": "The papyrus is already translucent—the hidden charter word 'NOUS' shines plain as day.",
+                "audio": "assets/voice/v029_kallias.mp3"
+              }
+            ],
+            "else": [
+              {
+                "type": "removeItem",
+                "itemId": "lamp_oil"
+              },
+              {
+                "type": "setFlag",
+                "key": "knows_cipher",
+                "value": true
+              },
+              {
+                "type": "incVar",
+                "key": "proofs_found",
+                "by": 1
+              },
+              {
+                "type": "addScore",
+                "points": 15,
+                "onceFlag": "score_cipher"
+              },
+              {
+                "type": "playSound",
+                "sound": "score"
+              },
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "audio": "assets/voice/v05_kallias_cipher.mp3",
+                "text": "Eureka! Brushing warm Lemnian oil across the papyrus turns it translucent, revealing the Parthenon's hidden charter cipher: 'NOUS'—Wisdom lives in Mind, never in Metal!"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "calipers": {
+      "id": "calipers",
+      "name": "Phidias's Brass Calipers",
+      "description": "Precision bronze sculptor's calipers—fine enough to lift a delicate wax impression from hairline marble grooves.",
+      "spriteId": "item_calipers",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Balanced to a hair's breadth by Master Phidias himself. Ideal for lifting fragile wax out of the pedestal grooves.",
+          "audio": "assets/voice/v030_kallias.mp3"
+        }
+      ]
+    },
+    "wax_seal": {
+      "id": "wax_seal",
+      "name": "Crimson Trireme Seal",
+      "description": "A red wax impression lifted from the Acropolis pedestal, stamped with a clandestine trireme prow.",
+      "spriteId": "item_seal",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "A sharp crimson seal bearing a private trireme crest. Captain Nikias down at Piraeus Harbor will recognize whose ship carries this mark.",
+          "audio": "assets/voice/v031_kallias.mp3"
+        }
+      ]
+    },
+    "lamp_oil": {
+      "id": "lamp_oil",
+      "name": "Flask of Lemnian Oil",
+      "description": "Sweet-scented clarified olive oil from the harbor crates. Try combining it with your Star Chart inside the satchel!",
+      "spriteId": "item_oil",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Pure clarified Lemnian oil—archivists brush a single drop onto thick papyrus to read hidden palimpsest ink.",
+          "audio": "assets/voice/v032_kallias.mp3"
+        }
+      ],
+      "onUseItem": {
+        "star_chart": [
+          {
+            "type": "removeItem",
+            "itemId": "lamp_oil"
+          },
+          {
+            "type": "setFlag",
+            "key": "knows_cipher",
+            "value": true
+          },
+          {
+            "type": "incVar",
+            "key": "proofs_found",
+            "by": 1
+          },
+          {
+            "type": "addScore",
+            "points": 15,
+            "onceFlag": "score_cipher"
+          },
+          {
+            "type": "playSound",
+            "sound": "score"
+          },
+          {
+            "type": "say",
+            "speaker": "Kallias",
+            "portrait": "pf_kallias",
+            "audio": "assets/voice/v05_kallias_cipher.mp3",
+            "text": "Eureka! Brushing warm Lemnian oil across the Star Chart makes the papyrus translucent, revealing the secret charter cipher: 'NOUS'—Wisdom lives in Mind, never in Metal!"
+          }
+        ]
+      }
     },
     "bronze_key": {
       "id": "bronze_key",
       "name": "Bronze Sanctum Key",
-      "description": "A heavy olive-branch sanctuary key surrendered by Captain Nikias at Piraeus Harbor.",
-      "spriteId": "item_key"
+      "description": "A heavy olive-branch sanctuary key surrendered by Captain Nikias—fits the sealed Propylaea archway atop the Acropolis.",
+      "spriteId": "item_key",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Heavy Athenian bronze forged with twin owl wings. It belongs to the sealed Sanctum archway at the top of the Acropolis steps.",
+          "audio": "assets/voice/v033_kallias.mp3"
+        }
+      ]
+    }
+  },
+  "insets": {
+    "archivist_notebook": {
+      "kind": "book",
+      "title": "KALLIAS'S ARCHIVIST NOTEBOOK",
+      "pages": [
+        {
+          "title": "I. THE MISSING OWL",
+          "image": "sprite:owl_statue",
+          "text": "The Bronze Owl of Athena vanished before dawn. Three proofs will unmask the true thief and open the cavern below:\n1. Lift the Wax Seal from the Acropolis pedestal.\n2. Reveal the hidden star cipher on your Star Chart with Lemnian oil.\n3. Earn the Bronze Sanctum Key at Piraeus Harbor."
+        },
+        {
+          "title": "II. ARCHIVIST'S TRICK",
+          "image": "sprite:item_chart",
+          "text": "Old papyrus hides palimpsest ink beneath dried gum. In your Scholar's Satchel, select USE and click your Flask of Lemnian Oil onto your Attic Star Chart to make the parchment shine translucent."
+        },
+        {
+          "title": "III. CONTROLS & TIPS",
+          "image": "sprite:item_seal",
+          "text": "Right-click cycles verbs. Hold TAB to glint all hotspots in any room. Press J for your Dialogue Log, and O for Options, Volumes, Twilight Lighting, and 12 Save Slots."
+        }
+      ]
+    },
+    "pedestal_closeup": {
+      "kind": "closeup",
+      "title": "CLOSE-UP: PARTHENON PEDESTAL TRACE",
+      "background": "assets/insets/pedestal_closeup.png",
+      "hotspots": [
+        {
+          "id": "closeup_wax_groove",
+          "name": "Crimson Trireme Wax Seal",
+          "bounds": {
+            "x": 184,
+            "y": 96,
+            "w": 90,
+            "h": 48
+          },
+          "onLook": [
+            {
+              "type": "if",
+              "condition": {
+                "flag": "clue_wax"
+              },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Kallias",
+                  "portrait": "pf_kallias",
+                  "text": "The bronze groove is clean now—you have already lifted the Crimson Trireme Seal safely into your satchel.",
+                  "audio": "assets/voice/v034_kallias.mp3"
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Kallias",
+                  "portrait": "pf_kallias",
+                  "text": "A fresh smear of crimson signet wax wedged deep inside Phidias's bronze groove! Bare fingers would crush it—I need Phidias's Brass Calipers.",
+                  "audio": "assets/voice/v035_kallias.mp3"
+                }
+              ]
+            }
+          ],
+          "onHand": [
+            {
+              "type": "if",
+              "condition": {
+                "flag": "clue_wax"
+              },
+              "then": [
+                {
+                  "type": "say",
+                  "speaker": "Narrator",
+                  "text": "You already lifted the wax seal cleanly.",
+                  "audio": "assets/voice/v036_narrator.mp3"
+                }
+              ],
+              "else": [
+                {
+                  "type": "if",
+                  "condition": {
+                    "hasItem": "calipers"
+                  },
+                  "then": [
+                    {
+                      "type": "setFlag",
+                      "key": "clue_wax",
+                      "value": true
+                    },
+                    {
+                      "type": "incVar",
+                      "key": "proofs_found",
+                      "by": 1
+                    },
+                    {
+                      "type": "giveItem",
+                      "itemId": "wax_seal"
+                    },
+                    {
+                      "type": "addScore",
+                      "points": 15,
+                      "onceFlag": "score_wax_seal"
+                    },
+                    {
+                      "type": "playSound",
+                      "sound": "score"
+                    },
+                    {
+                      "type": "closeInset"
+                    },
+                    {
+                      "type": "setEntityState",
+                      "entityId": "entity_phidias",
+                      "state": "hopeful"
+                    },
+                    {
+                      "type": "say",
+                      "speaker": "Kallias",
+                      "portrait": "pf_kallias",
+                      "audio": "assets/voice/v04_kallias_seal.mp3",
+                      "text": "Steady hands! With Phidias's Brass Calipers you lift the Crimson Trireme Seal intact—its prow crest points straight to Piraeus Harbor!"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "say",
+                      "speaker": "Kallias",
+                      "portrait": "pf_kallias",
+                      "text": "Too fragile for bare fingers! Ask Master Phidias on the steps for his precision Brass Calipers first.",
+                      "audio": "assets/voice/v037_kallias.mp3"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "onUseItem": {
+            "calipers": [
+              {
+                "type": "if",
+                "condition": {
+                  "flag": "clue_wax"
+                },
+                "then": [
+                  {
+                    "type": "say",
+                    "speaker": "Narrator",
+                    "text": "You already lifted the Crimson Trireme Seal.",
+                    "audio": "assets/voice/v038_narrator.mp3"
+                  }
+                ],
+                "else": [
+                  {
+                    "type": "setFlag",
+                    "key": "clue_wax",
+                    "value": true
+                  },
+                  {
+                    "type": "incVar",
+                    "key": "proofs_found",
+                    "by": 1
+                  },
+                  {
+                    "type": "giveItem",
+                    "itemId": "wax_seal"
+                  },
+                  {
+                    "type": "addScore",
+                    "points": 15,
+                    "onceFlag": "score_wax_seal"
+                  },
+                  {
+                    "type": "playSound",
+                    "sound": "score"
+                  },
+                  {
+                    "type": "closeInset"
+                  },
+                  {
+                    "type": "setEntityState",
+                    "entityId": "entity_phidias",
+                    "state": "hopeful"
+                  },
+                  {
+                    "type": "say",
+                    "speaker": "Kallias",
+                    "portrait": "pf_kallias",
+                    "audio": "assets/voice/v04_kallias_seal.mp3",
+                    "text": "Steady hands! With Phidias's Brass Calipers you lift the Crimson Trireme Seal intact—its prow crest points straight to Piraeus Harbor!"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "closeup_torch_sconce",
+          "name": "Soot-Stained Bronze Tripod Brazier",
+          "bounds": {
+            "x": 46,
+            "y": 24,
+            "w": 116,
+            "h": 118
+          },
+          "onLook": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Still faintly fragrant with sweet Lemnian lamp oil—the very same oil burned on Athenian naval docks.",
+              "audio": "assets/voice/v039_narrator.mp3"
+            }
+          ],
+          "onHand": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Still warm! Better not scorch a scholar's fingertips.",
+              "audio": "assets/voice/v040_narrator.mp3"
+            }
+          ]
+        }
+      ]
+    },
+    "attica_map": {
+      "kind": "map",
+      "title": "CHART OF ATTICA - FAST TRAVEL",
+      "background": "assets/insets/attica_map.png",
+      "pins": [
+        {
+          "id": "pin_acropolis",
+          "label": "Acropolis Steps",
+          "x": 196,
+          "y": 58,
+          "sceneId": "acropolis_steps",
+          "spawnX": 134,
+          "spawnY": 162,
+          "facing": "right"
+        },
+        {
+          "id": "pin_harbor",
+          "label": "Piraeus Harbor",
+          "x": 132,
+          "y": 168,
+          "sceneId": "piraeus_harbor",
+          "spawnX": 248,
+          "spawnY": 162,
+          "facing": "left"
+        },
+        {
+          "id": "pin_sanctum",
+          "label": "Cave of Athena",
+          "x": 314,
+          "y": 122,
+          "sceneId": "sanctum_of_athena",
+          "spawnX": 160,
+          "spawnY": 182,
+          "facing": "right",
+          "condition": {
+            "flag": "sanctum_unlocked"
+          }
+        }
+      ]
     }
   },
   "sceneNames": {
     "acropolis_steps": "1. Acropolis Steps",
-    "parthenon_treasury": "2. Parthenon Treasury",
-    "athenian_agora": "3. Athenian Agora",
-    "kerameikos_kiln": "4. Kerameikos Kiln",
-    "painted_stoa": "5. Painted Stoa",
-    "piraeus_harbor": "6. Piraeus Harbor",
-    "olive_grove": "7. Olive Observatory",
-    "sanctum_of_athena": "8. Cave of Athena"
+    "piraeus_harbor": "2. Piraeus Harbor",
+    "sanctum_of_athena": "3. Cave of Athena"
   },
   "scenes": {
     "acropolis_steps": "scenes/acropolis_steps.json",
-    "parthenon_treasury": "scenes/parthenon_treasury.json",
-    "athenian_agora": "scenes/athenian_agora.json",
-    "kerameikos_kiln": "scenes/kerameikos_kiln.json",
-    "painted_stoa": "scenes/painted_stoa.json",
     "piraeus_harbor": "scenes/piraeus_harbor.json",
-    "olive_grove": "scenes/olive_grove.json",
     "sanctum_of_athena": "scenes/sanctum_of_athena.json"
   }
 }

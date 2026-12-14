@@ -1,16 +1,168 @@
 {
   "id": "sanctum_of_athena",
   "name": "The Hidden Cave of Athena",
-  "musicId": "athens",
+  "ambientAudio": "sanctum_water",
+  "ambientVolume": 0.8,
+  "musicSynth": {
+    "preset": "adlib",
+    "scale": "phrygian",
+    "tempo": 72,
+    "rootMidi": 48,
+    "mood": "tense",
+    "progression": [
+      0,
+      1,
+      0,
+      5
+    ],
+    "meter": 3,
+    "rhythm": "waltz",
+    "texture": "block"
+  },
+  "transition": "iris",
+  "walkSpeedScaleByDepth": true,
   "playerStart": {
     "x": 160,
     "y": 182,
     "facing": "right"
   },
+  "sprites": {
+    "sanctum_altar_shard": {
+      "url": "assets/sprites/item_shard.png",
+      "targetSize": 18
+    }
+  },
+  "verbFallbacks": {
+    "look": [
+      "Moonlight and brazier fire dance across owl-carved limestone walls.",
+      "Ancient stalactites drip silently into the luminous underground pool."
+    ],
+    "hand": [
+      "Every echo in this cavern rings twice—tread and touch with care."
+    ],
+    "talk": [
+      "Your whisper rings back from the cavern vault."
+    ],
+    "flirt": [
+      "Only Archon Lysander needs a Socratic lesson tonight."
+    ],
+    "useItem": [
+      "That will not sway the outcome in this cavern."
+    ]
+  },
+  "ambientEffects": [
+    {
+      "type": "waterShimmer",
+      "bounds": {
+        "x": 8,
+        "y": 124,
+        "w": 110,
+        "h": 70
+      },
+      "color": "rgba(154, 244, 255, 0.42)",
+      "speed": 0.75,
+      "sortY": 12
+    },
+    {
+      "type": "waterShimmer",
+      "bounds": {
+        "x": 204,
+        "y": 124,
+        "w": 110,
+        "h": 70
+      },
+      "color": "rgba(154, 244, 255, 0.42)",
+      "speed": 0.85,
+      "sortY": 12
+    },
+    {
+      "type": "koi",
+      "x": 58,
+      "y": 160,
+      "rangeX": 18,
+      "rangeY": 10,
+      "color": "#7ce8ff"
+    },
+    {
+      "type": "particles",
+      "style": "fireflies",
+      "count": 18,
+      "bounds": {
+        "x": 16,
+        "y": 40,
+        "w": 288,
+        "h": 140
+      },
+      "sortY": 195
+    }
+  ],
+  "triggers": [
+    {
+      "id": "sanctum_challenge",
+      "bounds": {
+        "x": 128,
+        "y": 148,
+        "w": 64,
+        "h": 20
+      },
+      "once": true,
+      "condition": {
+        "notFlag": "lysander_defeated"
+      },
+      "onEnter": [
+        {
+          "type": "shake",
+          "intensity": 2.5,
+          "duration": 0.3
+        },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
+        {
+          "type": "say",
+          "speaker": "Archon Lysander",
+          "portrait": "pf_lysander",
+          "audio": "assets/voice/v09_lysander_halt.mp3",
+          "text": "\"Halt right there, Kallias of Chios! One step closer to the altar without proving your case and this bronze owl shatters on the stone!\""
+        }
+      ]
+    }
+  ],
   "assets": {
-    "baseBg": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_bg.png",
-    "depth": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_depth.png",
-    "walkmask": "/games/owl-of-athena/assets/scenes/sanctum_of_athena_walk.png"
+    "baseBg": "assets/scenes/sanctum_of_athena_bg.png",
+    "depth": "assets/scenes/sanctum_of_athena_depth.png",
+    "normals": "assets/scenes/sanctum_of_athena_normals.png",
+    "walkmask": "assets/scenes/sanctum_of_athena_walk.png",
+    "lights": [
+      {
+        "x": 160,
+        "y": 96,
+        "r": 0.78,
+        "g": 0.9,
+        "b": 1,
+        "radius": 110,
+        "power": 1.05
+      },
+      {
+        "x": 106,
+        "y": 126,
+        "r": 1,
+        "g": 0.65,
+        "b": 0.25,
+        "radius": 78,
+        "power": 1.1
+      },
+      {
+        "x": 216,
+        "y": 126,
+        "r": 1,
+        "g": 0.65,
+        "b": 0.25,
+        "radius": 78,
+        "power": 1.1
+      }
+    ]
   },
   "entities": [
     {
@@ -21,6 +173,7 @@
       "height": 34,
       "sortY": 114,
       "shadow": true,
+      "hiddenIfFlag": "owl_claimed",
       "glint": {
         "sprites": [
           "fx_owl_glint_0",
@@ -29,40 +182,53 @@
         "x": 0,
         "y": 9,
         "size": 12,
-        "period": 3.0,
+        "period": 2.8,
         "frameInterval": 0.16,
-        "delay": 0.6
+        "delay": 0.5
       }
     },
     {
       "id": "entity_lysander",
       "spriteId": "npc_lysander",
+      "initialState": "defiant",
+      "states": {
+        "defiant": {
+          "spriteId": "npc_lysander"
+        },
+        "defeated": {
+          "spriteId": "npc_lysander"
+        }
+      },
       "x": 202,
       "y": 146,
       "height": 86,
       "sortY": 146,
       "shadow": true
+    },
+    {
+      "id": "entity_altar_shard",
+      "spriteId": "sanctum_altar_shard",
+      "x": 134,
+      "y": 136,
+      "height": 12,
+      "sortY": 136,
+      "shadow": true
     }
   ],
-  "onEnter": [
+  "onFirstEnter": [
     {
-      "type": "if",
-      "condition": {
-        "notFlag": "cave_intro"
-      },
-      "then": [
-        {
-          "type": "setFlag",
-          "key": "cave_intro",
-          "value": true
-        },
-        {
-          "type": "say",
-          "speaker": "Narrator",
-          "portrait": "player_idle",
-          "text": "A silver shaft of moonlight pierces the cavern beneath the Acropolis! Upon the altar gleams the sacred Bronze Owl of Athena - and beside it stands the hooded conspirator, Archon Lysander!"
-        }
-      ]
+      "type": "say",
+      "speaker": "Narrator",
+      "audio": "assets/voice/v08_narrator_sanctum.mp3",
+      "text": "A silver shaft of moonlight pierces the cavern beneath the Acropolis! Upon the altar gleams the sacred Bronze Owl of Athena—guarded by the hooded conspirator, Archon Lysander!"
+    }
+  ],
+  "onRestore": [
+    {
+      "type": "say",
+      "speaker": "Narrator",
+      "text": "The subterranean waters whisper around Athena's moonlit altar.",
+      "audio": "assets/voice/v085_narrator.mp3"
     }
   ],
   "hotspots": [
@@ -70,6 +236,8 @@
       "id": "archon_lysander",
       "name": "Archon Lysander",
       "kind": "person",
+      "speaker": "Archon Lysander",
+      "portrait": "pf_lysander",
       "bounds": {
         "x": 176,
         "y": 88,
@@ -83,9 +251,35 @@
       "facing": "right",
       "onLook": [
         {
+          "type": "if",
+          "condition": {
+            "flag": "lysander_defeated"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Defeated by logic and hard proof, Archon Lysander stands in bitter silence beside the cavern pillar.",
+              "audio": "assets/voice/v086_narrator.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Archon Lysander—composed, aristocratic, and cornered. Even in the moonlight his cloak carries the scent of Lemnian harbor oil.",
+              "audio": "assets/voice/v087_narrator.mp3"
+            }
+          ]
+        }
+      ],
+      "onHand": [
+        {
           "type": "say",
-          "speaker": "Narrator",
-          "text": "Archon Lysander - composed, aristocratic, and desperate. Even here in the dark his sleeve carries the faint brine of murex purple."
+          "speaker": "Archon Lysander",
+          "portrait": "pf_lysander",
+          "text": "\"Lay a finger on an Archon of Athens and you'll face the Assembly yourself! Beat me with proof and reason—if you can.\"",
+          "audio": "assets/voice/v088_archon_lysander.mp3"
         }
       ],
       "onTalk": [
@@ -94,99 +288,151 @@
           "sound": "talk"
         },
         {
-          "type": "say",
-          "speaker": "Archon Lysander",
-          "portrait": "npc_lysander",
-          "text": "\"An island archivist? How laughable! Even if you found this cave, the Assembly will trust an Archon over an outsider. What shred of proof links me to the Parthenon pedestal?\"",
-          "choices": [
+          "type": "if",
+          "condition": {
+            "flag": "lysander_defeated"
+          },
+          "then": [
             {
-              "label": "1. Your Crimson Trireme Wax Seal & Cracked Drachma lifted from the bronze grooves!",
-              "actions": [
-                {
-                  "type": "playSound",
-                  "sound": "flirt"
-                },
+              "type": "say",
+              "speaker": "Archon Lysander",
+              "portrait": "pf_lysander",
+              "text": "\"Take the Bronze Owl back to your sculptor, Kallias. Dawn belongs to you.\"",
+              "audio": "assets/voice/v089_archon_lysander.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": {
+                "all": [
+                  {
+                    "flag": "clue_wax"
+                  },
+                  {
+                    "flag": "knows_cipher"
+                  },
+                  {
+                    "flag": "clue_key"
+                  },
+                  {
+                    "varGte": {
+                      "key": "proofs_found",
+                      "value": 3
+                    }
+                  }
+                ]
+              },
+              "then": [
                 {
                   "type": "say",
                   "speaker": "Archon Lysander",
-                  "portrait": "npc_lysander",
-                  "text": "Lysander's jaw tightens. \"A dropped seal proves nothing! Anyone could steal a signet ring. No citizen in Athens saw my hand in this night's work!\"",
+                  "portrait": "pf_lysander",
+                  "audio": "assets/voice/v10_lysander_duel.mp3",
+                  "text": "\"You have my seal and Nikias's oath—yet you still cannot unlock the Laurion charter! Speak the Owl's hidden star word, islander, or watch me shatter this bronze!\"",
                   "choices": [
                     {
-                      "label": "1. Captain Nikias signed his harbor manifest - and Exekias traced your murex-stained amphora!",
+                      "label": "1. 'NOUS'—Mind above Metal! Smash the bronze if you dare; wisdom outlives silver!",
                       "actions": [
                         {
-                          "type": "playSound",
-                          "sound": "flirt"
+                          "type": "setFlag",
+                          "key": "lysander_defeated",
+                          "value": true
+                        },
+                        {
+                          "type": "addScore",
+                          "points": 15,
+                          "onceFlag": "score_confront_lysander"
+                        },
+                        {
+                          "type": "parallel",
+                          "actions": [
+                            {
+                              "type": "shake",
+                              "intensity": 3,
+                              "duration": 0.4
+                            },
+                            {
+                              "type": "playSound",
+                              "sound": "score"
+                            },
+                            {
+                              "type": "setEntityState",
+                              "entityId": "entity_lysander",
+                              "state": "defeated"
+                            },
+                            {
+                              "type": "moveEntity",
+                              "entityId": "entity_lysander",
+                              "x": 236,
+                              "y": 152,
+                              "duration": 0.9,
+                              "facing": "left",
+                              "sortY": 152
+                            }
+                          ]
                         },
                         {
                           "type": "say",
                           "speaker": "Archon Lysander",
-                          "portrait": "npc_lysander",
-                          "text": "Cornered, Lysander raises his bronze lantern above the Owl! \"Stay back, Kallias! One blow and I shatter this bronze - without it, Athens loses its wisdom forever!\"",
-                          "choices": [
-                            {
-                              "label": "1. 'Smash the bronze if you must - wisdom lives in reason, never in metal!'",
-                              "actions": [
-                                {
-                                  "type": "addScore",
-                                  "points": 10,
-                                  "onceFlag": "score_finale"
-                                },
-                                {
-                                  "type": "victory",
-                                  "title": "GLAUX: WISDOM RESTORED",
-                                  "subtitle": "DAWN OVER THE ACROPOLIS",
-                                  "lines": [
-                                    "Confronted by unbroken proof - your crimson trireme seal,",
-                                    "Nikias's sworn manifest, Exekias's clay, and Socrates's truth -",
-                                    "Archon Lysander lowers his lantern in defeated silence.",
-                                    "",
-                                    "As dawn crowns the Great Panathenaea, you return",
-                                    "the gleaming Bronze Owl to the Parthenon and clear Phidias.",
-                                    "Even Socrates smiles: 'Not bad for an islander.'"
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "label": "2. 'Please don't! The silver charter is worth too much!'",
-                              "actions": [
-                                {
-                                  "type": "say",
-                                  "speaker": "Archon Lysander",
-                                  "portrait": "npc_lysander",
-                                  "text": "Lysander sneers. \"Then you care only for silver, just like me! Think harder, student of Socrates.\""
-                                }
-                              ]
-                            }
-                          ]
+                          "portrait": "pf_lysander",
+                          "audio": "assets/voice/v11_lysander_defeat.mp3",
+                          "text": "\"The hidden cipher word... 'NOUS.' You even read the palimpsest chart. Claim the Owl, Kallias—I am beaten.\""
                         }
                       ]
                     },
                     {
-                      "label": "2. Kleon confessed everything in tears in the Agora!",
+                      "label": "2. 'CHIOS'—named after my glorious home island!",
                       "actions": [
+                        {
+                          "type": "incVar",
+                          "key": "lysander_taunts",
+                          "by": 1
+                        },
                         {
                           "type": "say",
                           "speaker": "Archon Lysander",
-                          "portrait": "npc_lysander",
-                          "text": "\"A clumsy bluff - Kleon doesn't even know how to weep! Bring real witnesses from Piraeus and the Kerameikos.\""
+                          "portrait": "pf_lysander",
+                          "text": "\"Ha! Guess again, archivist—check your oil-cleared Star Chart!\"",
+                          "audio": "assets/voice/v090_archon_lysander.mp3"
                         }
                       ]
                     }
                   ]
                 }
-              ]
-            },
-            {
-              "label": "2. Your suspiciously villainous cloak!",
-              "actions": [
+              ],
+              "else": [
                 {
-                  "type": "say",
-                  "speaker": "Archon Lysander",
-                  "portrait": "npc_lysander",
-                  "text": "\"Hah! The Assembly does not convict an Archon for wearing dark wool in a damp cave. Present real forensic proof!\""
+                  "type": "incVar",
+                  "key": "lysander_taunts",
+                  "by": 1
+                },
+                {
+                  "type": "if",
+                  "condition": {
+                    "varGte": {
+                      "key": "lysander_taunts",
+                      "value": 2
+                    }
+                  },
+                  "then": [
+                    {
+                      "type": "say",
+                      "speaker": "Kallias",
+                      "portrait": "pf_kallias",
+                      "text": "He's stalling on the secret charter cipher! I need to combine Lemnian Lamp Oil with my Attic Star Chart inside my Scholar's Satchel first.",
+                      "audio": "assets/voice/v091_kallias.mp3"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "say",
+                      "speaker": "Archon Lysander",
+                      "portrait": "pf_lysander",
+                      "text": "\"Bold to descend here, scholar—yet you don't even know the Owl's hidden star cipher! Come back when you can read the parchment in your own bag.\"",
+                      "audio": "assets/voice/v092_archon_lysander.mp3"
+                    }
+                  ]
                 }
               ]
             }
@@ -201,10 +447,39 @@
         {
           "type": "say",
           "speaker": "Kallias",
-          "portrait": "player_idle",
-          "text": "\"Every link in your conspiracy is broken, Lysander. Speak with me and answer the evidence.\""
+          "portrait": "pf_kallias",
+          "text": "\"A true statesman guards Athens by reason, Lysander—not by hiding sacred bronze in the dark.\"",
+          "audio": "assets/voice/v093_kallias.mp3"
         }
-      ]
+      ],
+      "onUseItem": {
+        "star_chart": [
+          {
+            "type": "if",
+            "condition": {
+              "flag": "knows_cipher"
+            },
+            "then": [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "text": "The translucent chart glows with the charter word 'NOUS'! Now speak to Lysander and deliver the final blow!",
+                "audio": "assets/voice/v094_kallias.mp3"
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Archon Lysander",
+                "portrait": "pf_lysander",
+                "text": "\"An opaque scrap of papyrus proves nothing! Combine it with something clearer if you want to read Athena's secret!\"",
+                "audio": "assets/voice/v095_archon_lysander.mp3"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "sacred_owl",
@@ -224,7 +499,238 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "The sacred Glaux of Athens gleams in silver moonlight, its sapphire eyes untouched and its astronomical charter rings intact."
+          "text": "The sacred Glaux of Athens gleams in silver moonlight, its sapphire eyes untouched and its astronomical charter rings intact.",
+          "audio": "assets/voice/v096_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "lysander_defeated"
+          },
+          "then": [
+            {
+              "type": "setFlag",
+              "key": "owl_claimed",
+              "value": true
+            },
+            {
+              "type": "addScore",
+              "points": 10,
+              "onceFlag": "score_finale"
+            },
+            {
+              "type": "playMusic",
+              "musicId": "athens",
+              "fade": 0.6
+            },
+            {
+              "type": "cutscene",
+              "cutscene": {
+                "sceneId": "sanctum_of_athena",
+                "letterbox": true,
+                "skippable": true,
+                "hold": 1,
+                "actors": [
+                  {
+                    "id": "kallias",
+                    "spriteId": "player",
+                    "x": 156,
+                    "y": 154,
+                    "height": 50,
+                    "facing": "right"
+                  },
+                  {
+                    "id": "lysander",
+                    "spriteId": "npc_lysander",
+                    "x": 236,
+                    "y": 152,
+                    "height": 44,
+                    "facing": "left"
+                  },
+                  {
+                    "id": "owl",
+                    "spriteId": "owl_statue",
+                    "x": 160,
+                    "y": 114,
+                    "height": 22,
+                    "facing": "right"
+                  }
+                ],
+                "steps": [
+                  {
+                    "at": 0.2,
+                    "effects": [
+                      {
+                        "type": "camera",
+                        "x": 160,
+                        "y": 122,
+                        "zoom": 1.25,
+                        "duration": 1.4
+                      }
+                    ],
+                    "tween": [
+                      {
+                        "actor": "kallias",
+                        "x": 160,
+                        "y": 134,
+                        "duration": 1.1
+                      }
+                    ],
+                    "say": {
+                      "speaker": "Kallias",
+                      "portrait": "pf_kallias",
+                      "audio": "assets/voice/v12_kallias_victory.mp3",
+                      "text": "Safe at last—the sacred Glaux returns to the Parthenon before the Panathenaic dawn!"
+                    }
+                  },
+                  {
+                    "at": 1.5,
+                    "effects": [
+                      {
+                        "type": "flash",
+                        "color": "rgba(255,244,190,0.75)",
+                        "duration": 0.5
+                      },
+                      {
+                        "type": "sound",
+                        "sound": "score"
+                      }
+                    ],
+                    "tween": [
+                      {
+                        "actor": "owl",
+                        "alpha": 0,
+                        "hideAtEnd": true,
+                        "duration": 0.4
+                      }
+                    ]
+                  },
+                  {
+                    "at": 2.4,
+                    "effects": [
+                      {
+                        "type": "fade",
+                        "direction": "out",
+                        "duration": 0.9
+                      }
+                    ]
+                  }
+                ],
+                "then": {
+                  "type": "victory",
+                  "title": "GLAUX: WISDOM RESTORED",
+                  "subtitle": "DAWN OVER THE ACROPOLIS",
+                  "crest": "owl_statue",
+                  "showRose": false,
+                  "lines": [
+                    "With Phidias's calipers, Lysander's crimson trireme seal,",
+                    "Nikias's sworn harbor key, and the oil-revealed cipher 'NOUS',",
+                    "you out-reasoned Archon Lysander and saved the sacred Owl.",
+                    "",
+                    "As golden dawn breaks over the Parthenon, Phidias's name",
+                    "stands cleared—and even Socrates smiles: 'Well reasoned, islander.'"
+                  ]
+                }
+              }
+            }
+          ],
+          "else": [
+            {
+              "type": "cutscene",
+              "cutscene": {
+                "sceneId": "sanctum_of_athena",
+                "letterbox": true,
+                "skippable": true,
+                "hold": 0.7,
+                "actors": [
+                  {
+                    "id": "kallias",
+                    "spriteId": "player",
+                    "x": 156,
+                    "y": 154,
+                    "height": 50,
+                    "facing": "right"
+                  },
+                  {
+                    "id": "lysander",
+                    "spriteId": "npc_lysander",
+                    "x": 202,
+                    "y": 146,
+                    "height": 44,
+                    "facing": "left"
+                  }
+                ],
+                "steps": [
+                  {
+                    "at": 0.15,
+                    "tween": [
+                      {
+                        "actor": "kallias",
+                        "x": 160,
+                        "y": 134,
+                        "duration": 0.6
+                      },
+                      {
+                        "actor": "lysander",
+                        "x": 178,
+                        "y": 140,
+                        "duration": 0.6
+                      }
+                    ],
+                    "say": {
+                      "speaker": "Archon Lysander",
+                      "portrait": "pf_lysander",
+                      "text": "\"Foolish boy! I warned you not to reach for the altar!\"",
+                      "audio": "assets/voice/v097_archon_lysander.mp3"
+                    }
+                  },
+                  {
+                    "at": 0.9,
+                    "effects": [
+                      {
+                        "type": "shake",
+                        "intensity": 5,
+                        "duration": 0.5
+                      },
+                      {
+                        "type": "flash",
+                        "color": "rgba(255,190,110,0.85)",
+                        "duration": 0.35
+                      }
+                    ],
+                    "tween": [
+                      {
+                        "actor": "kallias",
+                        "x": 142,
+                        "y": 168,
+                        "alpha": 0,
+                        "hideAtEnd": true,
+                        "duration": 0.6
+                      }
+                    ]
+                  },
+                  {
+                    "at": 1.9,
+                    "effects": [
+                      {
+                        "type": "fade",
+                        "direction": "out",
+                        "duration": 0.7
+                      }
+                    ]
+                  }
+                ],
+                "then": {
+                  "type": "die",
+                  "title": "BLINDED IN THE SANCTUM",
+                  "message": "Archon Lysander swings his blazing bronze lantern before you can disarm him with proof! Defeat him in debate before reaching for the sacred Owl.",
+                  "portrait": "pf_kallias"
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -245,15 +751,42 @@
       "facing": "left",
       "onLook": [
         {
+          "type": "cycle",
+          "key": "spring_look",
+          "choices": [
+            [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "Luminous turquoise water ripples silently around ancient owl-carved pillars—older than the Parthenon itself.",
+                "audio": "assets/voice/v098_narrator.mp3"
+              }
+            ],
+            [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "text": "A pale silver spirit-fish darts beneath the shimmer. Truly Athena still keeps watch down here.",
+                "audio": "assets/voice/v099_kallias.mp3"
+              }
+            ]
+          ]
+        }
+      ],
+      "onHand": [
+        {
           "type": "say",
-          "speaker": "Narrator",
-          "text": "Luminous turquoise water ripples silently around ancient owl-carved pillars - older than the Parthenon itself."
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Ice-cold mountain spring water—sharper than morning wine and far better for clearing a philosopher's head.",
+          "audio": "assets/voice/v100_kallias.mp3"
         }
       ]
     },
     {
-      "id": "exit_south_treasury",
-      "name": "South: Return to Parthenon Treasury",
+      "id": "exit_south_acropolis",
+      "name": "South: Climb Back to Acropolis Steps",
       "kind": "exit",
       "bounds": {
         "x": 100,
@@ -265,6 +798,24 @@
         "x": 160,
         "y": 188
       },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Worn stone steps spiral back upward to the sunset-lit Propylaea.",
+          "audio": "assets/voice/v101_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "changeScene",
+          "sceneId": "acropolis_steps",
+          "spawnX": 122,
+          "spawnY": 114,
+          "facing": "right",
+          "transition": "iris"
+        }
+      ],
       "onWalk": [
         {
           "type": "playSound",
@@ -272,10 +823,11 @@
         },
         {
           "type": "changeScene",
-          "sceneId": "parthenon_treasury",
-          "spawnX": 236,
-          "spawnY": 154,
-          "facing": "left"
+          "sceneId": "acropolis_steps",
+          "spawnX": 122,
+          "spawnY": 114,
+          "facing": "right",
+          "transition": "iris"
         }
       ]
     }

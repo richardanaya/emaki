@@ -221,10 +221,11 @@ export class SceneMaps {
     if (assets.normals) {
       const nImg = await loadImage(assets.normals);
       this.normalImg = nImg;
-      const nCanvas = imageToCanvas(nImg, RW, RH);
-      const nData = nCanvas.getContext('2d')!.getImageData(0, 0, RW, RH).data;
-      const buf = new Float32Array(RW * RH * 3);
-      for (let i = 0; i < RW * RH; i++) {
+      // Store normals at logical 320x200 resolution: 4x less RAM and 4x faster lighting!
+      const nCanvas = imageToCanvas(nImg, LW, LH);
+      const nData = nCanvas.getContext('2d')!.getImageData(0, 0, LW, LH).data;
+      const buf = new Float32Array(LW * LH * 3);
+      for (let i = 0; i < LW * LH; i++) {
         const idx = i * 4;
         const nx = (nData[idx] / 255) * 2 - 1;
         const ny = (nData[idx + 1] / 255) * 2 - 1;
@@ -669,39 +670,42 @@ export class SceneMaps {
   public applyTwilightLighting(
     pixels: Uint8ClampedArray,
     lightXLogical: number,
-    lightYLogical: number
+    lightYLogical: number,
+    elapsed = 0
   ): void {
     if (!this.normalBuffer) return;
     const norms = this.normalBuffer;
     const lights = [
       {
-        x: lightXLogical * 2,
-        y: lightYLogical * 2,
+        x: lightXLogical,
+        y: lightYLogical,
         r: 1.0,
         g: 0.82,
         b: 0.5,
-        radius: 195,
+        radius: 98,
         power: 1.15
       },
-      ...this.lights.map((L) => ({
-        x: L.x * 2,
-        y: L.y * 2,
+      ...this.lights.map((L, idx) => ({
+        x: L.x,
+        y: L.y,
         r: L.r,
         g: L.g,
         b: L.b,
-        radius: L.radius * 2,
-        power: L.power
+        radius: L.radius,
+        // Gentle torch/lantern flicker so twilight rooms breathe
+        power: L.power * (0.94 + 0.06 * Math.sin(elapsed * 7.2 + idx * 2.3))
       }))
     ];
 
-    for (let y = 48; y < RH; y++) {
-      for (let x = 0; x < RW; x++) {
-        const i = y * RW + x;
-        const p = i * 4;
-        const nIdx = i * 3;
-        const nx = norms[nIdx];
-        const ny = norms[nIdx + 1];
-        const nz = norms[nIdx + 2];
+    // Evaluate lighting at 320x200 logical pixels and apply to each 2x2 SVGA pixel block (4x faster!)
+    for (let ly = 0; ly < LH; ly++) {
+      const ry0 = ly * 2;
+      const ry1 = ry0 + 1;
+      for (let lx = 0; lx < LW; lx++) {
+        const ni = (ly * LW + lx) * 3;
+        const nx = norms[ni];
+        const ny = norms[ni + 1];
+        const nz = norms[ni + 2];
 
         let lr = 0.42;
         let lg = 0.46;
@@ -709,12 +713,12 @@ export class SceneMaps {
 
         for (let k = 0; k < lights.length; k++) {
           const L = lights[k];
-          const dx = L.x - x;
-          const dy = L.y - y;
+          const dx = L.x - lx;
+          const dy = L.y - ly;
           const dist = Math.hypot(dx, dy);
           if (dist < L.radius) {
             const atten = 1 - dist / L.radius;
-            const lz = 56;
+            const lz = 28;
             const invLen = 1 / Math.hypot(dx, dy, lz);
             const dot = Math.max(0.15, (nx * dx + ny * dy + nz * lz) * invLen);
             const contrib = atten * atten * dot * L.power;
@@ -724,9 +728,24 @@ export class SceneMaps {
           }
         }
 
-        pixels[p] = Math.min(255, pixels[p] * lr);
-        pixels[p + 1] = Math.min(255, pixels[p + 1] * lg);
-        pixels[p + 2] = Math.min(255, pixels[p + 2] * lb);
+        const rx0 = lx * 2;
+        const p00 = (ry0 * RW + rx0) * 4;
+        const p10 = p00 + 4;
+        const p01 = (ry1 * RW + rx0) * 4;
+        const p11 = p01 + 4;
+
+        pixels[p00] = Math.min(255, pixels[p00] * lr);
+        pixels[p00 + 1] = Math.min(255, pixels[p00 + 1] * lg);
+        pixels[p00 + 2] = Math.min(255, pixels[p00 + 2] * lb);
+        pixels[p10] = Math.min(255, pixels[p10] * lr);
+        pixels[p10 + 1] = Math.min(255, pixels[p10 + 1] * lg);
+        pixels[p10 + 2] = Math.min(255, pixels[p10 + 2] * lb);
+        pixels[p01] = Math.min(255, pixels[p01] * lr);
+        pixels[p01 + 1] = Math.min(255, pixels[p01 + 1] * lg);
+        pixels[p01 + 2] = Math.min(255, pixels[p01 + 2] * lb);
+        pixels[p11] = Math.min(255, pixels[p11] * lr);
+        pixels[p11 + 1] = Math.min(255, pixels[p11 + 1] * lg);
+        pixels[p11 + 2] = Math.min(255, pixels[p11 + 2] * lb);
       }
     }
   }

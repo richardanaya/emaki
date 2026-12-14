@@ -1,22 +1,179 @@
 {
   "id": "piraeus_harbor",
   "name": "Harbor of Piraeus at Dusk",
-  "musicId": "athens",
-  "playerStart": { "x": 258, "y": 124, "facing": "left" },
+  "ambientAudio": "harbor_waves",
+  "ambientVolume": 0.75,
+  "musicSynth": {
+    "preset": "mt32",
+    "scale": "dorian",
+    "tempo": 78,
+    "rootMidi": 50,
+    "mood": "mystery",
+    "progression": [
+      0,
+      5,
+      3,
+      4
+    ],
+    "meter": 4,
+    "rhythm": "flow",
+    "texture": "arp"
+  },
+  "transition": "wipeRight",
+  "walkSpeedScaleByDepth": true,
+  "playerStart": {
+    "x": 258,
+    "y": 124,
+    "facing": "left"
+  },
+  "verbFallbacks": {
+    "look": [
+      "Salt spray and cedar pitch hang heavy over the twilight quay.",
+      "Across the harbor, the Piraeus lighthouse winks over moored warships."
+    ],
+    "hand": [
+      "Tar, salt, and splinters—better keep your fingers on the trail.",
+      "The naval watch frowns on civilians rearranging harbor gear."
+    ],
+    "talk": [
+      "Only the creak of moored trireme hulls answers you."
+    ],
+    "flirt": [
+      "Save your attic eloquence for Captain Nikias."
+    ],
+    "useItem": [
+      "Nothing on the quay responds to that."
+    ]
+  },
+  "ambientEffects": [
+    {
+      "type": "waterShimmer",
+      "bounds": {
+        "x": 0,
+        "y": 78,
+        "w": 250,
+        "h": 92
+      },
+      "color": "rgba(182, 224, 248, 0.36)",
+      "speed": 0.9,
+      "sortY": 12
+    },
+    {
+      "type": "particles",
+      "style": "embers",
+      "count": 14,
+      "bounds": {
+        "x": 264,
+        "y": 102,
+        "w": 32,
+        "h": 42
+      },
+      "sortY": 168
+    }
+  ],
+  "triggers": [
+    {
+      "id": "harbor_edge_splash",
+      "bounds": {
+        "x": 100,
+        "y": 164,
+        "w": 26,
+        "h": 18
+      },
+      "once": true,
+      "onEnter": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Whoa—slippery seawall stones! One careless step off this pier and I'd be swimming back to Chios.",
+          "audio": "assets/voice/v061_kallias.mp3"
+        }
+      ]
+    }
+  ],
   "assets": {
-    "baseBg": "/games/owl-of-athena/assets/scenes/piraeus_harbor_bg.png",
-    "depth": "/games/owl-of-athena/assets/scenes/piraeus_harbor_depth.png",
-    "walkmask": "/games/owl-of-athena/assets/scenes/piraeus_harbor_walk.png"
+    "baseBg": "assets/scenes/piraeus_harbor_bg.png",
+    "depth": "assets/scenes/piraeus_harbor_depth.png",
+    "normals": "assets/scenes/piraeus_harbor_normals.png",
+    "walkmask": "assets/scenes/piraeus_harbor_walk.png",
+    "lights": [
+      {
+        "x": 282,
+        "y": 134,
+        "r": 1,
+        "g": 0.62,
+        "b": 0.25,
+        "radius": 105,
+        "power": 1.25
+      },
+      {
+        "x": 64,
+        "y": 64,
+        "r": 1,
+        "g": 0.85,
+        "b": 0.55,
+        "radius": 72,
+        "power": 0.8
+      }
+    ]
   },
   "entities": [
     {
       "id": "entity_nikias",
       "spriteId": "npc_nikias",
+      "initialState": "watchful",
+      "states": {
+        "watchful": {
+          "spriteId": "npc_nikias"
+        },
+        "convinced": {
+          "spriteId": "npc_nikias"
+        }
+      },
       "x": 204,
       "y": 154,
       "height": 88,
       "sortY": 154,
       "shadow": true
+    },
+    {
+      "id": "entity_oil_flask",
+      "spriteId": "item_oil",
+      "x": 258,
+      "y": 176,
+      "height": 16,
+      "sortY": 176,
+      "shadow": true,
+      "hiddenIfFlag": "took_oil",
+      "glint": {
+        "sprites": [
+          "fx_owl_glint_0",
+          "fx_owl_glint_1"
+        ],
+        "x": 0,
+        "y": 4,
+        "size": 12,
+        "period": 3.2,
+        "frameInterval": 0.14,
+        "delay": 0.5
+      }
+    }
+  ],
+  "onFirstEnter": [
+    {
+      "type": "say",
+      "speaker": "Narrator",
+      "audio": "assets/voice/v06_narrator_harbor.mp3",
+      "text": "Violet twilight settles over Piraeus Harbor. Captain Nikias keeps watch beside the moored warships while a glowing dock brazier crackles near stacked amphorae."
+    }
+  ],
+  "onRestore": [
+    {
+      "type": "say",
+      "speaker": "Narrator",
+      "text": "The harbor tide laps quietly against the stone quay.",
+      "audio": "assets/voice/v062_narrator.mp3"
     }
   ],
   "hotspots": [
@@ -24,110 +181,183 @@
       "id": "captain_nikias",
       "name": "Captain Nikias of the Trireme Watch",
       "kind": "person",
-      "bounds": { "x": 180, "y": 96, "w": 48, "h": 62 },
-      "walkTo": { "x": 164, "y": 164 },
+      "speaker": "Captain Nikias",
+      "portrait": "pf_nikias",
+      "bounds": {
+        "x": 180,
+        "y": 96,
+        "w": 48,
+        "h": 62
+      },
+      "walkTo": {
+        "x": 164,
+        "y": 164
+      },
       "facing": "right",
       "onLook": [
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Captain Nikias, veteran of the Aegean fleet. His bronze cuirass is salt-pitted, and his gaze misses no smuggler's skiff."
+          "text": "Captain Nikias, veteran of the Aegean fleet. His bronze cuirass is salt-pitted, and his gaze misses no smuggler's skiff.",
+          "audio": "assets/voice/v065_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Captain Nikias",
+          "portrait": "pf_nikias",
+          "text": "\"Hands off my cuirass, scholar. If you've got evidence, show it!\"",
+          "audio": "assets/voice/v066_captain_nikias.mp3"
         }
       ],
       "onTalk": [
-        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "playSound",
+          "sound": "talk"
+        },
         {
           "type": "if",
-          "condition": { "flag": "clue_key" },
+          "condition": {
+            "notFlag": "met_nikias"
+          },
           "then": [
+            {
+              "type": "setFlag",
+              "key": "met_nikias",
+              "value": true
+            },
             {
               "type": "say",
               "speaker": "Captain Nikias",
-              "portrait": "npc_nikias",
-              "text": "\"My sworn testimony is etched on your wax tablet and that Bronze Sanctum Key is yours. Stop Archon Lysander beneath the Parthenon before his galley slips the harbor!\""
-            }
-          ],
-          "else": [
-            {
-              "type": "if",
-              "condition": { "flag": "nikias_convinced" },
-              "then": [
-                {
-                  "type": "say",
-                  "speaker": "Captain Nikias",
-                  "portrait": "npc_nikias",
-                  "text": "\"I'll hand over the confiscated Bronze Sanctum Key the instant I have an official Wax Tablet to sign my harbor testimony!\""
-                }
-              ],
-              "else": [
-                {
-                  "type": "say",
-                  "speaker": "Captain Nikias",
-                  "portrait": "npc_nikias",
-                  "text": "\"Hold, scholar. A hundred ships dock at Piraeus daily, and every politician blames his rival. Bring me hard physical proof from the Parthenon treasury and I'll open my harbor logs.\""
-                }
-              ]
+              "portrait": "pf_nikias",
+              "audio": "assets/voice/v14_nikias_greet.mp3",
+              "text": "\"Hold, archivist. My patrol caught a hooded runner sneaking off a private trireme at dusk—carrying a heavy Bronze Sanctum Key. I don't surrender confiscated evidence without physical proof from the Acropolis.\""
             }
           ]
         }
       ],
+      "topicPrompt": "What do you ask Captain Nikias?",
+      "topicsEnd": "\"Keep your footing on the wet stone, scholar.\"",
+      "topics": [
+        {
+          "id": "runner",
+          "label": "Ask about the hooded runner's ship",
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Captain Nikias",
+              "portrait": "pf_nikias",
+              "text": "\"Fast private galley flying no city pennant—and its crates reeked of sweet Lemnian oil. Bring me a wax seal or crest from the Parthenon and I'll match it against my harbor registry.\"",
+              "audio": "assets/voice/v067_captain_nikias.mp3"
+            }
+          ]
+        },
+        {
+          "id": "oil_hint",
+          "label": "Ask about the supply crates beside the brazier",
+          "once": false,
+          "askedLabel": "Ask again about the Lemnian oil crates",
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Captain Nikias",
+              "portrait": "pf_nikias",
+              "text": "\"Clarified Lemnian oil—burns clean, and scholars swear a drop on thick papyrus makes invisible palimpsest ink shine right through. Help yourself to the spare flask by the crates.\"",
+              "audio": "assets/voice/v068_captain_nikias.mp3"
+            }
+          ]
+        },
+        {
+          "id": "key_status",
+          "label": "Ask where Archon Lysander went",
+          "condition": {
+            "flag": "clue_key"
+          },
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Captain Nikias",
+              "portrait": "pf_nikias",
+              "text": "\"Straight back up the Long Walls toward the sealed Sanctum archway on the Acropolis! Use your Star Chart to beat him there.\"",
+              "audio": "assets/voice/v069_captain_nikias.mp3"
+            }
+          ]
+        }
+      ],
+      "onFlirt": [
+        {
+          "type": "playSound",
+          "sound": "flirt"
+        },
+        {
+          "type": "say",
+          "speaker": "Captain Nikias",
+          "portrait": "pf_nikias",
+          "text": "\"Smooth Attic rhetoric won't open an admiral's lockbox, Kallias—physical proof will!\"",
+          "audio": "assets/voice/v070_captain_nikias.mp3"
+        }
+      ],
       "onUseItem": {
         "wax_seal": [
-          { "type": "setFlag", "key": "nikias_convinced", "value": true },
-          { "type": "addScore", "points": 8, "onceFlag": "score_nikias_proof" },
-          { "type": "playSound", "sound": "flirt" },
           {
             "type": "if",
-            "condition": { "hasItem": "wax_tablet" },
+            "condition": {
+              "flag": "clue_key"
+            },
             "then": [
-              { "type": "removeItem", "itemId": "wax_tablet" },
-              { "type": "setFlag", "key": "clue_key", "value": true },
-              { "type": "giveItem", "itemId": "bronze_key" },
-              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
-              { "type": "playSound", "sound": "score" },
               {
                 "type": "say",
                 "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "\"That's Archon Lysander's private trireme seal!\" Nikias etches his sworn harbor manifest onto Aspasia's Wax Tablet and presses a heavy Bronze Sanctum Key into your palm: \"Confiscated from his runner at sunset - take it to the Parthenon!\""
+                "portrait": "pf_nikias",
+                "text": "\"Already logged and sworn! Take that Bronze Sanctum Key back up to the Acropolis archway!\"",
+                "audio": "assets/voice/v071_captain_nikias.mp3"
               }
             ],
             "else": [
               {
-                "type": "say",
-                "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "\"By Poseidon - that crimson seal belongs to Archon Lysander's private ship! My men seized a Bronze Sanctum Key from his runner, yet I need a blank Wax Tablet to record my sworn testimony before releasing it.\""
-              }
-            ]
-          }
-        ],
-        "cracked_drachma": [
-          { "type": "setFlag", "key": "nikias_convinced", "value": true },
-          { "type": "addScore", "points": 8, "onceFlag": "score_nikias_proof" },
-          { "type": "playSound", "sound": "flirt" },
-          {
-            "type": "if",
-            "condition": { "hasItem": "wax_tablet" },
-            "then": [
-              { "type": "removeItem", "itemId": "wax_tablet" },
-              { "type": "setFlag", "key": "clue_key", "value": true },
-              { "type": "giveItem", "itemId": "bronze_key" },
-              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
-              { "type": "playSound", "sound": "score" },
+                "type": "setFlag",
+                "key": "clue_key",
+                "value": true
+              },
+              {
+                "type": "incVar",
+                "key": "proofs_found",
+                "by": 1
+              },
+              {
+                "type": "giveItem",
+                "itemId": "bronze_key"
+              },
+              {
+                "type": "addScore",
+                "points": 15,
+                "onceFlag": "score_nikias"
+              },
+              {
+                "type": "setEntityState",
+                "entityId": "entity_nikias",
+                "state": "convinced"
+              },
+              {
+                "type": "moveEntity",
+                "entityId": "entity_nikias",
+                "x": 190,
+                "y": 158,
+                "duration": 0.65,
+                "facing": "left",
+                "sortY": 158
+              },
+              {
+                "type": "playSound",
+                "sound": "score"
+              },
               {
                 "type": "say",
                 "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "\"A cracked drachma from Archon Lysander's smuggler ring!\" Nikias signs Aspasia's Wax Tablet and hands over the confiscated Bronze Sanctum Key!"
-              }
-            ],
-            "else": [
-              {
-                "type": "say",
-                "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "\"That cracked coin marks Archon Lysander's smugglers! Bring me a Wax Tablet from the Agora so I can sign my sworn manifest and release the Bronze Sanctum Key.\""
+                "portrait": "pf_nikias",
+                "audio": "assets/voice/v15_nikias_key.mp3",
+                "text": "\"By Poseidon—that crimson trireme crest belongs to Archon Lysander's private galley! Take this confiscated Bronze Sanctum Key and stop him beneath the Acropolis!\""
               }
             ]
           }
@@ -135,28 +365,170 @@
         "wax_tablet": [
           {
             "type": "if",
-            "condition": { "flag": "nikias_convinced" },
+            "condition": {
+              "flag": "clue_key"
+            },
             "then": [
-              { "type": "removeItem", "itemId": "wax_tablet" },
-              { "type": "setFlag", "key": "clue_key", "value": true },
-              { "type": "giveItem", "itemId": "bronze_key" },
-              { "type": "addScore", "points": 6, "onceFlag": "score_bronze_key" },
-              { "type": "playSound", "sound": "score" },
               {
                 "type": "say",
                 "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "Nikias inscribes his sworn testimony onto the wax tablet and hands you the heavy Bronze Sanctum Key. \"Now expose Lysander beneath the Parthenon!\""
+                "portrait": "pf_nikias",
+                "text": "\"My sworn harbor oath is already pressed into your notebook, Kallias. Go stop Lysander!\"",
+                "audio": "assets/voice/v072_captain_nikias.mp3"
               }
             ],
             "else": [
               {
                 "type": "say",
                 "speaker": "Captain Nikias",
-                "portrait": "npc_nikias",
-                "text": "\"A clean wax tablet, indeed - yet show me physical proof from the Parthenon first so I know whom I'm testifying against!\""
+                "portrait": "pf_nikias",
+                "text": "\"A fine clean Wax Notebook—show me the Crimson Wax Seal from the Acropolis first so I know whose name to swear under oath!\"",
+                "audio": "assets/voice/v073_captain_nikias.mp3"
               }
             ]
+          }
+        ],
+        "star_chart": [
+          {
+            "type": "say",
+            "speaker": "Captain Nikias",
+            "portrait": "pf_nikias",
+            "text": "\"Handsome coast chart! Open it inside your satchel to travel swiftly back to the Acropolis.\"",
+            "audio": "assets/voice/v074_captain_nikias.mp3"
+          }
+        ]
+      },
+      "topicPromptAudio": "assets/voice/v063_captain_nikias.mp3",
+      "topicsEndAudio": "assets/voice/v064_captain_nikias.mp3"
+    },
+    {
+      "id": "supply_crates",
+      "name": "Dockside Oil Flask & Crates",
+      "kind": "object",
+      "bounds": {
+        "x": 244,
+        "y": 156,
+        "w": 34,
+        "h": 30
+      },
+      "walkTo": {
+        "x": 248,
+        "y": 162
+      },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "took_oil"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Stacked cedar amphorae smelling faintly of Lemnian olive oil.",
+              "audio": "assets/voice/v075_narrator.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Beside the crates glints a stoppered Flask of Lemnian Oil—clear enough to turn thick papyrus translucent.",
+              "audio": "assets/voice/v076_narrator.mp3"
+            }
+          ]
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "took_oil"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "You already took the spare flask of Lemnian oil.",
+              "audio": "assets/voice/v077_narrator.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "setFlag",
+              "key": "took_oil",
+              "value": true
+            },
+            {
+              "type": "giveItem",
+              "itemId": "lamp_oil"
+            },
+            {
+              "type": "addScore",
+              "points": 10,
+              "onceFlag": "score_lamp_oil"
+            },
+            {
+              "type": "playSound",
+              "sound": "pickup"
+            },
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "pf_kallias",
+              "text": "Got the Flask of Lemnian Oil! Now let me open my Scholar's Satchel, select USE, and combine the oil with my Attic Star Chart!",
+              "audio": "assets/voice/v078_kallias.mp3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harbor_brazier",
+      "name": "Crackling Harbor Brazier",
+      "kind": "object",
+      "bounds": {
+        "x": 266,
+        "y": 124,
+        "w": 30,
+        "h": 34
+      },
+      "walkTo": {
+        "x": 248,
+        "y": 162
+      },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Hot bronze coals crackle in the sea breeze, sending golden embers upward into the dusk.",
+          "audio": "assets/voice/v079_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "shake",
+          "intensity": 2,
+          "duration": 0.25
+        },
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "Ouch! Confirming experimentally that fire is hot was beneath a student of philosophy.",
+          "audio": "assets/voice/v080_kallias.mp3"
+        }
+      ],
+      "onUseItem": {
+        "lamp_oil": [
+          {
+            "type": "say",
+            "speaker": "Kallias",
+            "portrait": "pf_kallias",
+            "text": "Pouring precious clarified oil onto harbor coals would earn a flare—and cost me the secret ink on my Star Chart!",
+            "audio": "assets/voice/v081_kallias.mp3"
           }
         ]
       }
@@ -165,27 +537,170 @@
       "id": "moored_triremes",
       "name": "Moored Athenian Triremes",
       "kind": "object",
-      "bounds": { "x": 0, "y": 100, "w": 134, "h": 68 },
-      "walkTo": { "x": 116, "y": 168 },
+      "bounds": {
+        "x": 0,
+        "y": 100,
+        "w": 134,
+        "h": 68
+      },
+      "walkTo": {
+        "x": 116,
+        "y": 168
+      },
       "facing": "left",
       "onLook": [
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Sleek cedar warships rocking gently at their moorings - the wooden walls that built Athens's empire and its perilous thirst for Laurion silver."
+          "text": "Sleek cedar warships rocking gently at their moorings—their wet gangplanks look dangerously slick in the dusk.",
+          "audio": "assets/voice/v082_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "cutscene",
+          "cutscene": {
+            "sceneId": "piraeus_harbor",
+            "letterbox": true,
+            "skippable": true,
+            "hold": 0.6,
+            "actors": [
+              {
+                "id": "kallias",
+                "spriteId": "player",
+                "x": 116,
+                "y": 168,
+                "height": 52,
+                "facing": "left"
+              },
+              {
+                "id": "nikias",
+                "spriteId": "npc_nikias",
+                "x": 204,
+                "y": 154,
+                "height": 44,
+                "facing": "left"
+              }
+            ],
+            "steps": [
+              {
+                "at": 0.15,
+                "say": {
+                  "speaker": "Kallias",
+                  "portrait": "pf_kallias",
+                  "text": "I'll just hop straight aboard that trireme to search the hold myself!",
+                  "audio": "assets/voice/v083_kallias.mp3"
+                },
+                "tween": [
+                  {
+                    "actor": "kallias",
+                    "x": 88,
+                    "y": 158,
+                    "duration": 0.9,
+                    "ease": "in"
+                  }
+                ]
+              },
+              {
+                "at": 1.1,
+                "effects": [
+                  {
+                    "type": "shake",
+                    "intensity": 4,
+                    "duration": 0.5
+                  },
+                  {
+                    "type": "flash",
+                    "color": "rgba(160,220,255,0.65)",
+                    "duration": 0.3
+                  }
+                ],
+                "tween": [
+                  {
+                    "actor": "kallias",
+                    "x": 72,
+                    "y": 176,
+                    "alpha": 0,
+                    "hideAtEnd": true,
+                    "duration": 0.7,
+                    "ease": "in"
+                  }
+                ],
+                "say": {
+                  "speaker": "Captain Nikias",
+                  "portrait": "pf_nikias",
+                  "audio": "assets/voice/v16_nikias_overboard.mp3",
+                  "text": "\"Scholar overboard! Somebody throw him a treatise on buoyancy!\""
+                }
+              },
+              {
+                "at": 2.3,
+                "effects": [
+                  {
+                    "type": "fade",
+                    "direction": "out",
+                    "duration": 0.7
+                  }
+                ]
+              }
+            ],
+            "then": {
+              "type": "die",
+              "title": "OVERBOARD AT PIRAEUS",
+              "message": "Your bold leap onto the wet trireme gunwale ends in a splash worthy of Poseidon. Philosophers are far better at navigating arguments than slick cedar planks.",
+              "portrait": "pf_kallias"
+            }
+          }
         }
       ]
     },
     {
-      "id": "exit_north_agora",
-      "name": "North Road: Return to Athenian Agora",
+      "id": "exit_north_acropolis",
+      "name": "North Road: Return to Acropolis Steps",
       "kind": "exit",
-      "bounds": { "x": 236, "y": 88, "w": 68, "h": 48 },
-      "walkTo": { "x": 262, "y": 124 },
+      "bounds": {
+        "x": 236,
+        "y": 88,
+        "w": 68,
+        "h": 48
+      },
+      "walkTo": {
+        "x": 262,
+        "y": 124
+      },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The stone road climbs back toward the silhouetted columns of the Acropolis.",
+          "audio": "assets/voice/v084_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "changeScene",
+          "sceneId": "acropolis_steps",
+          "spawnX": 116,
+          "spawnY": 176,
+          "facing": "right",
+          "transition": "wipeLeft"
+        }
+      ],
       "onWalk": [
-        { "type": "playSound", "sound": "click" },
-        { "type": "changeScene", "sceneId": "athenian_agora", "spawnX": 160, "spawnY": 180, "facing": "right" }
+        {
+          "type": "playSound",
+          "sound": "click"
+        },
+        {
+          "type": "changeScene",
+          "sceneId": "acropolis_steps",
+          "spawnX": 116,
+          "spawnY": 176,
+          "facing": "right",
+          "transition": "wipeLeft"
+        }
       ]
     }
-  ]
+  ],
+  "musicId": "harbor"
 }

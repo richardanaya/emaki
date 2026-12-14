@@ -160,6 +160,47 @@ function render(): void {
     ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
 
+  // autoWalk passages (cyan dashed lanes + mouth dots)
+  for (const p of state.scene?.autoWalk ?? []) {
+    const pts = [p.a, ...(p.lane ?? []), p.b];
+    if (pts.length < 2) continue;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(90, 225, 255, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#5ae1ff';
+    ctx.fillRect(p.a.x - 2, p.a.y - 2, 4, 4);
+    ctx.fillRect(p.b.x - 2, p.b.y - 2, 4, 4);
+  }
+
+  // walk-triggered regions (magenta dashed boxes)
+  for (const tr of state.scene?.triggers ?? []) {
+    const b = tr.bounds;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(240, 110, 220, 0.85)';
+    ctx.fillStyle = 'rgba(240, 110, 220, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 2]);
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    ctx.restore();
+    ctx.font = '6px monospace';
+    ctx.fillStyle = '#f8a8f0';
+    ctx.fillText(`⚡${tr.id}`, b.x + 2, Math.max(7, b.y + 7));
+  }
+
+  // entity baseline sortY ticks (amber crosshairs)
+  for (const ent of state.scene?.entities ?? []) {
+    ctx.fillStyle = '#ffb84d';
+    ctx.fillRect(ent.x - 3, ent.sortY, 7, 1);
+    ctx.fillRect(ent.x, ent.y - 2, 1, 5);
+  }
+
   (state.scene?.hotspots ?? []).forEach((h, i) => drawHotspot(ctx, h, i === state.selected));
   ctx.restore();
 }

@@ -19,10 +19,20 @@ export class SpriteBank {
 
   public async loadAll(defs: Record<string, SpriteDef>): Promise<void> {
     this.busts.clear();
+    await this.loadAdditional(defs);
+  }
+
+  /** Load extra sprites (e.g. per-scene sprites) without clearing already-cached ones. */
+  public async loadAdditional(defs: Record<string, SpriteDef>): Promise<void> {
     await Promise.all(
       Object.entries(defs).map(async ([id, def]) => {
+        if (this.cache.has(id)) return;
         try {
-          const sprite = await this.loadAndCrop(def.url, def.targetSize, Boolean(def.bust || def.noTrim));
+          const sprite = await this.loadAndCrop(
+            def.url,
+            def.targetSize,
+            Boolean(def.bust || def.noTrim)
+          );
           this.cache.set(id, sprite);
           if (def.bust) this.busts.add(id);
         } catch {

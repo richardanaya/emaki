@@ -1,6 +1,8 @@
 export type Verb = 'walk' | 'look' | 'hand' | 'talk' | 'flirt' | 'item';
 export type InventoryVerb = 'point' | 'look' | 'use' | 'talk';
 export type DebugLayer = 'none' | 'depth' | 'normals' | 'walkmask';
+export type Facing = 'left' | 'right' | 'up' | 'down';
+export type TransitionKind = 'fade' | 'cut' | 'iris' | 'wipeLeft' | 'wipeRight';
 export type ScreenMode =
   | 'boot'
   | 'title'
@@ -55,8 +57,18 @@ export interface ItemDef {
   name: string;
   description: string;
   spriteId: string;
+  /** Custom scripted response when inspecting this item in inventory (LOOK). */
+  onLook?: ActionDef[];
   onUse?: ActionDef[];
   onTalk?: ActionDef[];
+  /** Item-on-item combining inside inventory (KQ6-style: click item A onto item B). */
+  onUseItem?: Record<string, ActionDef[]>;
+}
+
+export interface NamedAnimationDef {
+  frames: string[];
+  fps?: number;
+  loop?: boolean;
 }
 
 export interface PlayerDef {
@@ -67,9 +79,24 @@ export interface PlayerDef {
   walkFps?: number;
   idleSprite: string;
   walkSprites: string[];
+  /** Optional 4-directional sprites for walking away from (up) or toward (down) the camera. */
+  idleUpSprite?: string;
+  idleDownSprite?: string;
+  walkUpSprites?: string[];
+  walkDownSprites?: string[];
   /** Optional crouch-to-pick-up frames, played when using a hand on an object. */
   bendSprites?: string[];
+  /** Named one-shot/looping character animations triggered via `playAnim` (reach, knock, drink...). */
+  animations?: Record<string, NamedAnimationDef>;
+  /** Optional SFX key played softly on walk stride steps. */
+  footstepSound?: string;
   portraitSprite: string;
+  /** Optional KQ6 self-interaction hooks when the player clicks on the protagonist. */
+  onLook?: ActionDef[];
+  onHand?: ActionDef[];
+  onTalk?: ActionDef[];
+  onFlirt?: ActionDef[];
+  onUseItem?: Record<string, ActionDef[]>;
 }
 
 export interface IntroSlideDef {
@@ -77,6 +104,8 @@ export interface IntroSlideDef {
   chapterTitle: string;
   portrait?: string;
   text: string;
+  /** Optional recorded narration clip for this prologue slide. */
+  audio?: string;
 }
 
 /**
@@ -144,6 +173,7 @@ export type UiLabelKey =
   | 'optionsTitle'
   | 'tabSettings'
   | 'tabSaves'
+  | 'tabJournal'
   | 'itemSlot'
   | 'loading'
   | 'skipIntro'
@@ -167,6 +197,8 @@ export interface GameManifest {
   startSceneId: string;
   initialInventory: string[];
   initialFlags: Record<string, boolean>;
+  /** Optional initial numeric counters/variables for multi-step puzzles. */
+  initialVars?: Record<string, number>;
   titleScreen: {
     backgroundUrl: string;
     creditText?: string;
@@ -209,12 +241,75 @@ export interface GameManifest {
   audio: {
     sfx: Record<string, string>;
     music: Record<string, string>;
+    /** Optional looping environmental soundscapes (surf, wind, hearth, crowd). */
+    ambient?: Record<string, string>;
   };
   items: Record<string, ItemDef>;
+  /** Optional KQ6-style modal close-ups, readable books, and Magic Map overlays. */
+  insets?: Record<string, InsetDef>;
   scenes: Record<string, string>;
   sceneNames?: Record<string, string>;
   progressBadges?: Array<{ flag: string; label: string }>;
 }
+
+export interface InsetHotspotDef {
+  id: string;
+  name: string;
+  /** Bounds in inset local coordinates (0..448 × 0..248 render space). */
+  bounds: Rect;
+  condition?: ConditionDef;
+  onLook?: ActionDef[];
+  onHand?: ActionDef[];
+  onTalk?: ActionDef[];
+  onUseItem?: Record<string, ActionDef[]>;
+}
+
+export interface InsetBookPageDef {
+  title?: string;
+  /** Optional sprite id or game-relative image URL shown beside/above the text. */
+  image?: string;
+  text: string;
+  audio?: string;
+}
+
+export interface InsetMapPinDef {
+  id: string;
+  label: string;
+  /** Coordinates inside the map image (0..448 × 0..248 render space). */
+  x: number;
+  y: number;
+  sceneId: string;
+  spawnX?: number;
+  spawnY?: number;
+  facing?: Facing;
+  condition?: ConditionDef;
+  /** Optional custom actions instead of direct scene jump. */
+  actions?: ActionDef[];
+}
+
+export type InsetDef =
+  | {
+      kind: 'closeup';
+      title?: string;
+      /** Game-relative image URL or sprite id drawn inside the inset frame. */
+      background: string;
+      hotspots?: InsetHotspotDef[];
+      onClose?: ActionDef[];
+    }
+  | {
+      kind: 'book';
+      title: string;
+      pages: InsetBookPageDef[];
+      onClose?: ActionDef[];
+    }
+  | {
+      kind: 'map';
+      title: string;
+      /** Game-relative image URL drawn as the world/island map backdrop. */
+      background: string;
+      pins: InsetMapPinDef[];
+      onClose?: ActionDef[];
+    };
 
 export interface PointLightDef {
   x: number;
@@ -273,11 +368,23 @@ export interface AutoWalkPassageDef {
   onLane?: number;
 }
 
+export interface EntityStateDef {
+  spriteId?: string;
+  frames?: string[];
+  frameInterval?: number;
+  /** When false, holds on the last frame once played (default true). */
+  loop?: boolean;
+}
+
 export interface SceneEntityDef {
   id: string;
   spriteId: string;
   frames?: string[];
   frameInterval?: number;
+  /** Named animation states switchable at runtime via `setEntityState`. */
+  states?: Record<string, EntityStateDef>;
+  initialState?: string;
+  facing?: 'left' | 'right';
   /**
    * Occasional hard-edged pixel sparkle drawn over the sprite — a signet ring
    * catching the light. Frames flash in order once per cycle, then the item sits
@@ -306,10 +413,38 @@ export interface SceneEntityDef {
   shadow?: boolean;
   visibleIfFlag?: string;
   hiddenIfFlag?: string;
+  condition?: ConditionDef;
 }
 
 export type AmbientEffectDef =
-  | { type: 'koi'; x: number; y: number; rangeX: number; rangeY: number; color: string };
+  | { type: 'koi'; x: number; y: number; rangeX: number; rangeY: number; color: string }
+  | {
+      type: 'particles';
+      style: 'petals' | 'fireflies' | 'snow' | 'rain' | 'embers' | 'dust';
+      count?: number;
+      color?: string;
+      bounds?: Rect;
+      sortY?: number;
+    }
+  | {
+      type: 'waterShimmer';
+      bounds: Rect;
+      color?: string;
+      speed?: number;
+      sortY?: number;
+    };
+
+export interface TriggerZoneDef {
+  id: string;
+  /** Logical 320x200 rect; fires when the player's feet step inside it. */
+  bounds: Rect;
+  /** Optional screen-edge shorthand ('left'|'right'|'top'|'bottom'). */
+  edge?: 'left' | 'right' | 'top' | 'bottom';
+  /** If true, fires only once per playthrough (tracked via flag `trigger_<scene>_<id>`). */
+  once?: boolean;
+  condition?: ConditionDef;
+  onEnter: ActionDef[];
+}
 
 export type CutsceneEase = 'linear' | 'in' | 'out' | 'inOut';
 
@@ -359,8 +494,9 @@ export interface CutsceneTweenDef {
 export type CutsceneEffectDef =
   | { type: 'fade'; direction: 'in' | 'out'; duration?: number }
   | { type: 'flash'; color?: string; duration?: number }
+  | { type: 'shake'; intensity?: number; duration?: number }
   | { type: 'camera'; x?: number; y?: number; zoom?: number; duration?: number }
-  | { type: 'music'; sceneId?: string; stop?: boolean }
+  | { type: 'music'; sceneId?: string; musicId?: string; stop?: boolean }
   | { type: 'sound'; sound: string };
 
 export interface CutsceneStepDef {
@@ -405,11 +541,30 @@ export interface CutsceneDef {
     | { type: 'resume' };
 }
 
+export interface VarCompareDef {
+  key: string;
+  value: number;
+}
+
 export interface ConditionDef {
   flag?: string;
   notFlag?: string;
   hasItem?: string;
   notHasItem?: string;
+  /** True when the scene has been visited at least once. */
+  visited?: string;
+  notVisited?: string;
+  /** Numeric counter comparisons. */
+  varEq?: VarCompareDef;
+  varNeq?: VarCompareDef;
+  varGt?: VarCompareDef;
+  varGte?: VarCompareDef;
+  varLt?: VarCompareDef;
+  varLte?: VarCompareDef;
+  /** Compound boolean combinators. */
+  all?: ConditionDef[];
+  any?: ConditionDef[];
+  not?: ConditionDef;
 }
 
 /**
@@ -461,24 +616,49 @@ export type ActionDef =
       type: 'say';
       speaker?: string;
       portrait?: string;
+      /** Optional portrait expression suffix (tries `<portrait>_<expression>` first). */
+      expression?: string;
       text: string;
       /** Recorded voice-over for this line, relative to the game folder. */
       audio?: string;
       /** Show the whole line at once instead of revealing it with the voice. */
       instant?: boolean;
+      /** Override auto-advance behavior for this voiced line. */
+      autoAdvance?: boolean;
       choices?: DialogueChoiceDef[];
     }
   | { type: 'addScore'; points: number; onceFlag?: string }
   | { type: 'giveItem'; itemId: string }
   | { type: 'removeItem'; itemId: string }
   | { type: 'setFlag'; key: string; value?: boolean }
+  | { type: 'setVar'; key: string; value: number }
+  | { type: 'incVar'; key: string; by?: number }
   | { type: 'playSound'; sound: string }
+  | { type: 'playMusic'; musicId?: string; fade?: number }
+  | { type: 'playAmbient'; ambientId?: string; volume?: number }
+  | { type: 'shake'; intensity?: number; duration?: number }
+  | { type: 'playAnim'; anim: string; facing?: Facing }
+  | { type: 'setEntityState'; entityId: string; state: string }
+  | {
+      type: 'moveEntity';
+      entityId: string;
+      x: number;
+      y: number;
+      duration?: number;
+      facing?: 'left' | 'right';
+      sortY?: number;
+    }
+  | { type: 'openInset'; insetId: string }
+  | { type: 'closeInset' }
+  | { type: 'cycle'; key: string; choices: ActionDef[][] }
+  | { type: 'random'; choices: ActionDef[][] }
   | {
       type: 'changeScene';
       sceneId: string;
       spawnX?: number;
       spawnY?: number;
-      facing?: 'left' | 'right';
+      facing?: Facing;
+      transition?: TransitionKind;
     }
   | {
       type: 'if';
@@ -490,7 +670,7 @@ export type ActionDef =
       type: 'walkTo';
       x: number;
       y: number;
-      facing?: 'left' | 'right';
+      facing?: Facing;
     }
   | {
       type: 'die';
@@ -524,9 +704,10 @@ export interface HotspotDef {
   kind?: 'person' | 'object' | 'exit';
   bounds: Rect;
   walkTo?: Point;
-  facing?: 'left' | 'right';
+  facing?: Facing;
   visibleIfFlag?: string;
   hiddenIfFlag?: string;
+  condition?: ConditionDef;
   onWalk?: ActionDef[];
   onLook?: ActionDef[];
   /** Display name and portrait of the person, for their talking head. */
@@ -543,8 +724,10 @@ export interface HotspotDef {
   topics?: DialogueTopicDef[];
   /** What the person says when the topic menu opens (default: "What would you like to ask about?"). */
   topicPrompt?: string;
+  topicPromptAudio?: string;
   /** The line spoken when the player closes the topic menu. */
   topicsEnd?: string;
+  topicsEndAudio?: string;
 }
 
 export interface SceneDefinition {
@@ -552,10 +735,21 @@ export interface SceneDefinition {
   name: string;
   musicId?: string;
   musicSynth?: SynthMusicConfig;
+  /** Looping ambient soundscape key (`audio.ambient` or `audio.sfx`). */
+  ambientAudio?: string;
+  ambientVolume?: number;
+  /** Default scene-entry transition style (default 'fade'). */
+  transition?: TransitionKind;
   scaleMode?: 'perspective' | 'fixed';
   fixedScale?: number;
-  playerStart: { x: number; y: number; facing?: 'left' | 'right' };
+  /** Scale player walk velocity by perspective depth so distant movement feels natural (default true). */
+  walkSpeedScaleByDepth?: boolean;
+  playerStart: { x: number; y: number; facing?: Facing };
+  /** Optional scene-local sprites loaded on demand when entering this scene. */
+  sprites?: Record<string, SpriteDef>;
   ambientEffects?: AmbientEffectDef[];
+  /** Walk-triggered regions and screen-edge exits. */
+  triggers?: TriggerZoneDef[];
   /**
    * A pool of scene-specific shrugs ("The reeds have nothing to say.") used before
    * the game-wide default reply, so every room can have its own voice.
@@ -565,8 +759,19 @@ export interface SceneDefinition {
   autoWalk?: AutoWalkPassageDef[];
   assets: SceneAssetsDef;
   entities?: SceneEntityDef[];
+  /** Runs ONLY the very first time the player enters this scene. */
+  onFirstEnter?: ActionDef[];
+  /** Runs on every normal entry to this scene (not on save restore). */
   onEnter?: ActionDef[];
+  /** Optional actions run when restoring a save inside this scene. */
+  onRestore?: ActionDef[];
   hotspots: HotspotDef[];
+}
+
+export interface DialogueLogEntry {
+  speaker: string;
+  text: string;
+  sceneName: string;
 }
 
 export interface EngineSettings {
@@ -581,21 +786,36 @@ export interface EngineSettings {
   showDialogueText: boolean;
   synthEra: SynthEra;
   autoHideTopBar: boolean;
+  /** Smoothly auto-advance voiced lines when speech ends (KQ6 CD pacing). */
+  autoAdvanceVoice?: boolean;
+  /** Independent channel volumes (0..1). */
+  musicVolume?: number;
+  voiceVolume?: number;
+  sfxVolume?: number;
+  ambientVolume?: number;
 }
 
 export interface SaveFile {
   gameId: string;
   version: string;
   savedAt: string;
+  /** Optional user-friendly slot title (e.g. "Shipwrecked Shore — 45 pts"). */
+  label?: string;
   sceneId: string;
   sceneName: string;
   score: number;
   maxScore: number;
   inventory: string[];
   flags: Record<string, boolean>;
+  vars?: Record<string, number>;
+  visitedScenes?: string[];
+  fallbackTurns?: Record<string, number>;
+  cycleTurns?: Record<string, number>;
+  entityStates?: Record<string, Record<string, string>>;
+  journal?: DialogueLogEntry[];
   player: {
     x: number;
     y: number;
-    facing: 'left' | 'right';
+    facing: Facing;
   };
 }

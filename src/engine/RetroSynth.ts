@@ -37,8 +37,11 @@ export class RetroSynth {
   private sfxEnabled = true;
   private voiceEnabled = true;
   private musicVolume = 0.13; // Quiet, atmospheric 1992 background music
+  private musicDuck = 1.0; // Multiplier when voice-over is speaking
   private voiceVolume = 0.62; // Talking-head speech must be clearly audible
   private sfxVolume = 0.5;
+  private sfxBuffers = new Map<string, AudioBuffer>();
+  private sfxLoading = new Set<string>();
 
   // --- Voice-over playback (real TTS, processed through a 1992-era DAC chain) ---
   private voiceBuffers = new Map<string, AudioBuffer>();
@@ -268,11 +271,36 @@ export class RetroSynth {
 
   public setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
+    this.syncMusicGain();
+  }
+
+  public setMusicVolume(volume: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, volume)) * 0.22;
+    this.syncMusicGain();
+  }
+
+  public setMusicDuck(factor: number): void {
+    this.musicDuck = Math.max(0.15, Math.min(1, factor));
+    this.syncMusicGain();
+  }
+
+  private syncMusicGain(): void {
     if (this.masterMusicGain && this.ctx) {
       this.masterMusicGain.gain.setTargetAtTime(
-        enabled ? this.musicVolume : 0,
+        this.musicEnabled ? this.musicVolume * this.musicDuck : 0,
         this.ctx.currentTime,
-        0.04
+        0.06
+      );
+    }
+  }
+
+  public setVoiceVolume(volume: number): void {
+    this.voiceVolume = Math.max(0, Math.min(1, volume)) * 0.85;
+    if (this.masterVoiceGain && this.ctx) {
+      this.masterVoiceGain.gain.setTargetAtTime(
+        this.voiceEnabled ? this.voiceVolume : 0,
+        this.ctx.currentTime,
+        0.03
       );
     }
   }
@@ -286,6 +314,59 @@ export class RetroSynth {
         0.02
       );
     }
+  }
+
+  public setSfxVolume(volume: number): void {
+    this.sfxVolume = Math.max(0, Math.min(1, volume)) * 0.8;
+    if (this.masterSfxGain && this.ctx) {
+      this.masterSfxGain.gain.setTargetAtTime(
+        this.sfxEnabled ? this.sfxVolume : 0,
+        this.ctx.currentTime,
+        0.02
+      );
+    }
+  }
+
+  public async preloadSfx(url: string): Promise<void> {
+    if (this.sfxBuffers.has(url) || this.sfxLoading.has(url)) return;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.sfxLoading.add(url);
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.arrayBuffer();
+      const buffer = await ctx.decodeAudioData(data);
+      this.sfxBuffers.set(url, buffer);
+    } catch {
+      // Fallback HTMLAudio playback handles undecodable or uncached clips
+    } finally {
+      this.sfxLoading.delete(url);
+    }
+  }
+
+  /** Play a decoded SFX buffer with zero latency through the WebAudio SFX bus. */
+  public playSfxBuffer(url: string, gainScale = 1.0): boolean {
+    if (!this.sfxEnabled) return true;
+    const ctx = this.ctx;
+    const buffer = this.sfxBuffers.get(url);
+    if (!ctx || ctx.state !== 'running' || !this.masterSfxGain) return false;
+    if (!buffer) {
+      void this.preloadSfx(url);
+      return false;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    if (gainScale !== 1.0) {
+      const g = ctx.createGain();
+      g.gain.value = Math.max(0, Math.min(2, gainScale));
+      src.connect(g);
+      g.connect(this.masterSfxGain);
+    } else {
+      src.connect(this.masterSfxGain);
+    }
+    src.start();
+    return true;
   }
 
   public startSceneMusic(sceneId: string, config?: SynthMusicConfig): void {

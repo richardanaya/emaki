@@ -2,20 +2,112 @@
   "id": "acropolis_steps",
   "name": "Steps of the Acropolis",
   "musicId": "athens",
+  "ambientAudio": "acropolis_breeze",
+  "ambientVolume": 0.65,
+  "transition": "fade",
+  "walkSpeedScaleByDepth": true,
   "playerStart": {
     "x": 116,
     "y": 176,
     "facing": "right"
   },
+  "verbFallbacks": {
+    "look": [
+      "Golden Pentelic marble warms beneath the setting Aegean sun.",
+      "Every fluted column on this hill has watched statesmen rise and fall."
+    ],
+    "hand": [
+      "Touching sacred temple marble without cause invites a priestess's scowl.",
+      "Keep your hands for clues, Kallias."
+    ],
+    "talk": [
+      "Only the warm Attic wind answers across the marble steps.",
+      "Marble makes a patient audience, if a quiet one."
+    ],
+    "flirt": [
+      "Save your Socratic persuasion for minds that can change."
+    ],
+    "useItem": [
+      "Even an archivist sees no link between those two."
+    ]
+  },
+  "autoWalk": [
+    {
+      "id": "propylaea_steps",
+      "a": {
+        "x": 146,
+        "y": 154
+      },
+      "b": {
+        "x": 122,
+        "y": 114
+      },
+      "radius": 20,
+      "lane": [
+        {
+          "x": 146,
+          "y": 138
+        },
+        {
+          "x": 138,
+          "y": 122
+        }
+      ]
+    }
+  ],
+  "ambientEffects": [
+    {
+      "type": "particles",
+      "style": "dust",
+      "count": 20,
+      "bounds": {
+        "x": 20,
+        "y": 30,
+        "w": 280,
+        "h": 145
+      },
+      "sortY": 195
+    }
+  ],
   "assets": {
-    "baseBg": "/games/owl-of-athena/assets/scenes/acropolis_steps_bg.png",
-    "depth": "/games/owl-of-athena/assets/scenes/acropolis_steps_depth.png",
-    "walkmask": "/games/owl-of-athena/assets/scenes/acropolis_steps_walk.png"
+    "baseBg": "assets/scenes/acropolis_steps_bg.png",
+    "depth": "assets/scenes/acropolis_steps_depth.png",
+    "normals": "assets/scenes/acropolis_steps_normals.png",
+    "walkmask": "assets/scenes/acropolis_steps_walk.png",
+    "lights": [
+      {
+        "x": 270,
+        "y": 90,
+        "r": 1,
+        "g": 0.72,
+        "b": 0.42,
+        "radius": 130,
+        "power": 0.95
+      },
+      {
+        "x": 122,
+        "y": 82,
+        "r": 0.95,
+        "g": 0.84,
+        "b": 0.56,
+        "radius": 88,
+        "power": 0.75
+      }
+    ]
   },
   "entities": [
     {
       "id": "entity_phidias",
       "spriteId": "npc_phidias",
+      "initialState": "idle",
+      "states": {
+        "idle": {
+          "spriteId": "npc_phidias"
+        },
+        "hopeful": {
+          "spriteId": "npc_phidias"
+        }
+      },
       "x": 222,
       "y": 146,
       "height": 88,
@@ -23,35 +115,53 @@
       "shadow": true
     },
     {
-      "id": "entity_shard",
-      "spriteId": "item_shard",
+      "id": "entity_wax_trace",
+      "spriteId": "item_seal",
       "x": 148,
       "y": 142,
-      "height": 15,
+      "height": 14,
       "sortY": 142,
       "shadow": true,
-      "hiddenIfFlag": "took_shard"
+      "hiddenIfFlag": "clue_wax",
+      "glint": {
+        "sprites": [
+          "fx_owl_glint_0",
+          "fx_owl_glint_1"
+        ],
+        "x": 0,
+        "y": 4,
+        "size": 12,
+        "period": 2.8,
+        "frameInterval": 0.14,
+        "delay": 0.4
+      }
     }
   ],
-  "onEnter": [
+  "onFirstEnter": [
     {
-      "type": "if",
-      "condition": {
-        "notFlag": "acropolis_intro"
-      },
-      "then": [
-        {
-          "type": "setFlag",
-          "key": "acropolis_intro",
-          "value": true
-        },
-        {
-          "type": "say",
-          "speaker": "Kallias",
-          "portrait": "player_idle",
-          "text": "Amber sunset warms the marble steps of the Propylaea. Master Phidias stands in quiet dignity beside the columns while rumor spreads below. Let me hear his story first."
-        }
-      ]
+      "type": "walkTo",
+      "x": 134,
+      "y": 162,
+      "facing": "right"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "say",
+      "speaker": "Kallias",
+      "portrait": "pf_kallias",
+      "audio": "assets/voice/v01_kallias_intro.mp3",
+      "text": "Amber sunset warms the Propylaea steps. Master Phidias waits beside the marble columns—let me speak with him, and check the glinting trace on the steps."
+    }
+  ],
+  "onRestore": [
+    {
+      "type": "say",
+      "speaker": "Narrator",
+      "text": "The evening breeze of the Acropolis greets you once more.",
+      "audio": "assets/voice/v041_narrator.mp3"
     }
   ],
   "hotspots": [
@@ -59,6 +169,8 @@
       "id": "phidias",
       "name": "Phidias the Master Sculptor",
       "kind": "person",
+      "speaker": "Phidias",
+      "portrait": "pf_phidias",
       "bounds": {
         "x": 198,
         "y": 90,
@@ -74,7 +186,17 @@
         {
           "type": "say",
           "speaker": "Narrator",
-          "text": "Phidias, whose hands gave Athens its gold-and-ivory Athena Parthenos. Even under accusation, he carries himself like a statue of Pentelic stone."
+          "text": "Phidias, sculptor of the Athena Parthenos. Even falsely accused by demagogues, he stands like carved Pentelic stone.",
+          "audio": "assets/voice/v044_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Phidias",
+          "portrait": "pf_phidias",
+          "text": "\"Steady, Kallias—my hands are already marble-dusted enough! Speak with me instead.\"",
+          "audio": "assets/voice/v045_phidias.mp3"
         }
       ],
       "onTalk": [
@@ -85,114 +207,85 @@
         {
           "type": "if",
           "condition": {
-            "flag": "got_calipers"
+            "notFlag": "met_phidias"
           },
           "then": [
             {
-              "type": "say",
-              "speaker": "Phidias",
-              "portrait": "npc_phidias",
-              "text": "\"What else would you know, young scholar?\"",
-              "choices": [
-                {
-                  "label": "1. Why not slip away to Olympia until Kleon's anger cools?",
-                  "actions": [
-                    {
-                      "type": "say",
-                      "speaker": "Phidias",
-                      "portrait": "npc_phidias",
-                      "text": "\"A guilty man runs, Kallias. If I flee, every whisper in the Agora becomes stone-carved fact. I trust the measure of truth - and your eyes.\""
-                    }
-                  ]
-                },
-                {
-                  "label": "2. Tell me again what you smelled inside the treasury.",
-                  "actions": [
-                    {
-                      "type": "say",
-                      "speaker": "Phidias",
-                      "portrait": "npc_phidias",
-                      "text": "\"Sweet herbal Lemnian lamp oil and the sharp brine of fresh murex-purple sea dye. Use my brass calipers on the Owl's empty pedestal above!\""
-                    }
-                  ]
-                },
-                {
-                  "label": "3. I will find the true thief before dawn.",
-                  "actions": [
-                    {
-                      "type": "closeDialogue"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "else": [
+              "type": "setFlag",
+              "key": "met_phidias",
+              "value": true
+            },
             {
               "type": "say",
               "speaker": "Phidias",
-              "portrait": "npc_phidias",
-              "text": "\"Kallias of Chios! Kleon shouts in the Agora that I melted down the Bronze Owl myself - as if a father would melt his own child! Yet when I entered the treasury at dusk, the air reeked of Lemnian lamp oil and fresh murex-purple dye.\"",
-              "choices": [
-                {
-                  "label": "1. Ask how the Owl was anchored to its pedestal",
-                  "actions": [
-                    {
-                      "type": "setFlag",
-                      "key": "got_calipers",
-                      "value": true
-                    },
-                    {
-                      "type": "giveItem",
-                      "itemId": "calipers"
-                    },
-                    {
-                      "type": "addScore",
-                      "points": 8,
-                      "onceFlag": "score_phidias"
-                    },
-                    {
-                      "type": "playSound",
-                      "sound": "pickup"
-                    },
-                    {
-                      "type": "say",
-                      "speaker": "Phidias",
-                      "portrait": "npc_phidias",
-                      "text": "\"It locked into hairline bronze grooves I cut to a hair's breadth! Take my Brass Calipers - inspect the pedestal inside the Parthenon Treasury north of here.\""
-                    }
-                  ]
-                },
-                {
-                  "label": "2. Why would anyone risk sacrilege for a bronze owl?",
-                  "actions": [
-                    {
-                      "type": "setFlag",
-                      "key": "got_calipers",
-                      "value": true
-                    },
-                    {
-                      "type": "giveItem",
-                      "itemId": "calipers"
-                    },
-                    {
-                      "type": "addScore",
-                      "points": 8,
-                      "onceFlag": "score_phidias"
-                    },
-                    {
-                      "type": "playSound",
-                      "sound": "pickup"
-                    },
-                    {
-                      "type": "say",
-                      "speaker": "Phidias",
-                      "portrait": "npc_phidias",
-                      "text": "\"Not for bronze - inside its base lies the astronomical cipher to the silver-mine charter of Laurion! Take my Brass Calipers and inspect the treasury pedestal above.\""
-                    }
-                  ]
-                }
-              ]
+              "portrait": "pf_phidias",
+              "audio": "assets/voice/v02_phidias_greet.mp3",
+              "text": "\"Kallias of Chios! Kleon shouts that I melted down my own Bronze Owl! Yet when I reached the steps at dusk, I smelled Lemnian dock oil and spotted red signet wax caught in the pedestal groove.\""
+            }
+          ]
+        }
+      ],
+      "topicPrompt": "What would you ask Master Phidias?",
+      "topicsEnd": "\"May Athena sharpen your eyes, Kallias.\"",
+      "topics": [
+        {
+          "id": "pedestal",
+          "label": "Ask for tools to lift the wax trace",
+          "actions": [
+            {
+              "type": "giveItem",
+              "itemId": "calipers"
+            },
+            {
+              "type": "addScore",
+              "points": 10,
+              "onceFlag": "score_phidias"
+            },
+            {
+              "type": "playSound",
+              "sound": "pickup"
+            },
+            {
+              "type": "say",
+              "speaker": "Phidias",
+              "portrait": "pf_phidias",
+              "audio": "assets/voice/v03_phidias_calipers.mp3",
+              "text": "\"Take my Brass Calipers! Inspect the glinting pedestal trace beside the steps—bare fingers would crush the seal.\""
+            }
+          ]
+        },
+        {
+          "id": "sanctum",
+          "label": "Ask about the sealed archway at the top of the stairs",
+          "once": false,
+          "askedLabel": "Ask again about the sealed archway",
+          "actions": [
+            {
+              "type": "say",
+              "speaker": "Phidias",
+              "portrait": "pf_phidias",
+              "text": "\"That north arch descends to Athena's ancient hidden cave beneath the rock. Only a heavy Bronze Sanctum Key opens its bolt—if smugglers stole the Owl, Piraeus Harbor is where a key changes hands.\"",
+              "audio": "assets/voice/v046_phidias.mp3"
+            }
+          ]
+        },
+        {
+          "id": "wax_clue",
+          "label": "Show him you lifted the Crimson Trireme Seal",
+          "condition": {
+            "flag": "clue_wax"
+          },
+          "actions": [
+            {
+              "type": "playSound",
+              "sound": "flirt"
+            },
+            {
+              "type": "say",
+              "speaker": "Phidias",
+              "portrait": "pf_phidias",
+              "text": "\"A private trireme crest in crimson wax! Carry that straight down to Captain Nikias at Piraeus Harbor—and open your Star Chart anytime to travel swiftly!\"",
+              "audio": "assets/voice/v047_phidias.mp3"
             }
           ]
         }
@@ -205,137 +298,295 @@
         {
           "type": "say",
           "speaker": "Kallias",
-          "portrait": "player_idle",
-          "text": "\"No craftsman who carved the Parthenon frieze steals his own bronze, Phidias. Unbroken evidence will silence Kleon before the Panathenaic dawn.\""
+          "portrait": "pf_kallias",
+          "text": "\"No master who sculpted the Parthenon frieze steals his own bronze, Phidias. Unbroken proof will silence every demagogue before dawn.\"",
+          "audio": "assets/voice/v048_kallias.mp3"
         }
-      ]
+      ],
+      "onUseItem": {
+        "wax_seal": [
+          {
+            "type": "say",
+            "speaker": "Phidias",
+            "portrait": "pf_phidias",
+            "text": "\"Captain Nikias down at Piraeus Harbor knows every private trireme crest in Attica—show him that Crimson Seal!\"",
+            "audio": "assets/voice/v049_phidias.mp3"
+          }
+        ]
+      },
+      "topicPromptAudio": "assets/voice/v042_phidias.mp3",
+      "topicsEndAudio": "assets/voice/v043_phidias.mp3"
     },
     {
-      "id": "broken_shard",
-      "name": "Red-Figure Pottery Shard",
+      "id": "pedestal_trace",
+      "name": "Glinting Pedestal Wax Trace",
       "kind": "object",
       "bounds": {
-        "x": 138,
-        "y": 130,
-        "w": 22,
-        "h": 18
+        "x": 136,
+        "y": 128,
+        "w": 26,
+        "h": 22
       },
       "walkTo": {
         "x": 146,
         "y": 148
       },
-      "hiddenIfFlag": "took_shard",
       "onLook": [
         {
-          "type": "say",
-          "speaker": "Narrator",
-          "text": "A fresh terracotta fragment painted with a red-figure owl wing, dropped in haste along the sunlit marble steps."
+          "type": "playAnim",
+          "anim": "inspect"
+        },
+        {
+          "type": "openInset",
+          "insetId": "pedestal_closeup"
         }
       ],
       "onHand": [
         {
-          "type": "setFlag",
-          "key": "took_shard",
-          "value": true
+          "type": "playAnim",
+          "anim": "inspect"
         },
         {
-          "type": "giveItem",
-          "itemId": "pottery_shard"
-        },
-        {
-          "type": "addScore",
-          "points": 4,
-          "onceFlag": "score_shard"
-        },
-        {
-          "type": "playSound",
-          "sound": "pickup"
-        },
-        {
-          "type": "say",
-          "speaker": "Narrator",
-          "text": "You tuck the painted pottery shard into your satchel. Master Exekias down in the Kerameikos quarter would recognize his own brushwork instantly."
+          "type": "openInset",
+          "insetId": "pedestal_closeup"
         }
-      ]
+      ],
+      "onUseItem": {
+        "calipers": [
+          {
+            "type": "playAnim",
+            "anim": "inspect"
+          },
+          {
+            "type": "openInset",
+            "insetId": "pedestal_closeup"
+          }
+        ]
+      }
     },
     {
       "id": "sacred_olive_tree",
       "name": "Ancient Acropolis Olive Tree",
       "kind": "object",
       "bounds": {
-        "x": 0,
+        "x": 4,
         "y": 46,
         "w": 66,
         "h": 92
       },
       "walkTo": {
-        "x": 76,
-        "y": 148
+        "x": 86,
+        "y": 154
       },
       "facing": "left",
       "onLook": [
         {
-          "type": "say",
-          "speaker": "Narrator",
-          "text": "Myth says Athena struck bare rock with her spear and this silver-leafed tree sprang forth, winning the city over Poseidon's salt spring."
+          "type": "cycle",
+          "key": "olive_tree_look",
+          "choices": [
+            [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "Myth says Athena struck bare rock with her spear and this silver-leafed olive sprang forth, winning the city over Poseidon's salt spring.",
+                "audio": "assets/voice/v050_narrator.mp3"
+              }
+            ],
+            [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "text": "Even when Persian fire blackened the Acropolis, this tree sent up a fresh green shoot overnight. Athens endures through mind, not mere stone.",
+                "audio": "assets/voice/v051_kallias.mp3"
+              }
+            ],
+            [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "The silver leaves rustle softly—as though approving of an archivist who looks three times before judging.",
+                "audio": "assets/voice/v052_narrator.mp3"
+              }
+            ]
+          ]
         }
-      ]
-    },
-    {
-      "id": "aegean_vista",
-      "name": "Distant Aegean Sea",
-      "kind": "object",
-      "bounds": {
-        "x": 250,
-        "y": 86,
-        "w": 70,
-        "h": 56
-      },
-      "walkTo": {
-        "x": 246,
-        "y": 152
-      },
-      "facing": "right",
-      "onLook": [
+      ],
+      "onHand": [
         {
-          "type": "say",
-          "speaker": "Kallias",
-          "portrait": "player_idle",
-          "text": "Far to the south, the waters of Piraeus Harbor glint like hammered bronze. Somewhere across that horizon lies my home island of Chios."
+          "type": "random",
+          "choices": [
+            [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "You gently brush the gnarled silver bark. Plucking a sacred branch carries a stiff fine from the Assembly.",
+                "audio": "assets/voice/v053_narrator.mp3"
+              }
+            ],
+            [
+              {
+                "type": "say",
+                "speaker": "Kallias",
+                "portrait": "pf_kallias",
+                "text": "Better leave Athena's tree unpruned—I need the goddess on my side tonight.",
+                "audio": "assets/voice/v054_kallias.mp3"
+              }
+            ]
+          ]
         }
       ]
     },
     {
-      "id": "exit_north_parthenon",
-      "name": "North: Parthenon Inner Treasury",
+      "id": "exit_north_sanctum",
+      "name": "North Arch: Sealed Cave of Athena",
       "kind": "exit",
       "bounds": {
-        "x": 80,
+        "x": 84,
         "y": 54,
-        "w": 84,
-        "h": 54
+        "w": 80,
+        "h": 56
       },
       "walkTo": {
         "x": 122,
         "y": 114
       },
+      "onLook": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "sanctum_unlocked"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "The bronze lock stands wide open, revealing moonlit stone steps winding down into Athena's ancient grotto.",
+              "audio": "assets/voice/v055_narrator.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Heavy owl-crested bronze gates bar the hidden stair beneath the Acropolis. Only a Bronze Sanctum Key will turn its bolt.",
+              "audio": "assets/voice/v056_narrator.mp3"
+            }
+          ]
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "sanctum_unlocked"
+          },
+          "then": [
+            {
+              "type": "changeScene",
+              "sceneId": "sanctum_of_athena",
+              "spawnX": 160,
+              "spawnY": 182,
+              "facing": "right",
+              "transition": "iris"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "pf_kallias",
+              "text": "Bolted fast from within. I need the Bronze Sanctum Key to unlock this archway.",
+              "audio": "assets/voice/v057_kallias.mp3"
+            }
+          ]
+        }
+      ],
       "onWalk": [
         {
-          "type": "playSound",
-          "sound": "click"
-        },
-        {
-          "type": "changeScene",
-          "sceneId": "parthenon_treasury",
-          "spawnX": 148,
-          "spawnY": 182,
-          "facing": "right"
+          "type": "if",
+          "condition": {
+            "flag": "sanctum_unlocked"
+          },
+          "then": [
+            {
+              "type": "playSound",
+              "sound": "click"
+            },
+            {
+              "type": "changeScene",
+              "sceneId": "sanctum_of_athena",
+              "spawnX": 160,
+              "spawnY": 182,
+              "facing": "right",
+              "transition": "iris"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Kallias",
+              "portrait": "pf_kallias",
+              "text": "The ancient Sanctum gate is bolted shut. Captain Nikias down at Piraeus Harbor may hold the confiscated Bronze Key.",
+              "audio": "assets/voice/v058_kallias.mp3"
+            }
+          ]
         }
-      ]
+      ],
+      "onUseItem": {
+        "bronze_key": [
+          {
+            "type": "if",
+            "condition": {
+              "flag": "sanctum_unlocked"
+            },
+            "then": [
+              {
+                "type": "say",
+                "speaker": "Narrator",
+                "text": "The Sanctum archway is already unlocked—walk through to descend!",
+                "audio": "assets/voice/v059_narrator.mp3"
+              }
+            ],
+            "else": [
+              {
+                "type": "setFlag",
+                "key": "sanctum_unlocked",
+                "value": true
+              },
+              {
+                "type": "addScore",
+                "points": 10,
+                "onceFlag": "score_unlock_sanctum"
+              },
+              {
+                "type": "parallel",
+                "actions": [
+                  {
+                    "type": "shake",
+                    "intensity": 3,
+                    "duration": 0.45
+                  },
+                  {
+                    "type": "playSound",
+                    "sound": "score"
+                  },
+                  {
+                    "type": "say",
+                    "speaker": "Narrator",
+                    "audio": "assets/voice/v07_narrator_unlock.mp3",
+                    "text": "With a deep bronze clang, the ancient owl-bolt slides back! The hidden stair to the Cave of Athena stands open—and is now marked on your Star Chart!"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
-      "id": "exit_south_agora",
-      "name": "South: Descend to Athenian Agora",
+      "id": "exit_south_harbor",
+      "name": "South Road: Descend to Piraeus Harbor",
       "kind": "exit",
       "bounds": {
         "x": 30,
@@ -347,6 +598,25 @@
         "x": 116,
         "y": 190
       },
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Kallias",
+          "portrait": "pf_kallias",
+          "text": "The Long Walls road leads straight down from the Acropolis to the dusk-lit piers of Piraeus Harbor.",
+          "audio": "assets/voice/v060_kallias.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "changeScene",
+          "sceneId": "piraeus_harbor",
+          "spawnX": 258,
+          "spawnY": 124,
+          "facing": "left",
+          "transition": "wipeRight"
+        }
+      ],
       "onWalk": [
         {
           "type": "playSound",
@@ -354,10 +624,11 @@
         },
         {
           "type": "changeScene",
-          "sceneId": "athenian_agora",
-          "spawnX": 168,
-          "spawnY": 116,
-          "facing": "right"
+          "sceneId": "piraeus_harbor",
+          "spawnX": 258,
+          "spawnY": 124,
+          "facing": "left",
+          "transition": "wipeRight"
         }
       ]
     }

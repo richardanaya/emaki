@@ -1,10 +1,13 @@
 import { AudioManager } from './AudioManager';
+import { GameState } from './GameState';
+import { InsetCallbacks, InsetOverlay } from './InsetOverlay';
 import { drawPixelText, measurePixelText } from './PixelFont';
 import { drawUiIcon, hasUiIcon } from './UiIcons';
 import { SaveManager } from './SaveManager';
 import { loadBackdropCanvas, planPassageRoute, RH, RW, SceneMaps } from './SceneMaps';
 import { SpriteBank } from './SpriteBank';
 import { ScriptContext, Sequencer } from './Sequencer';
+import { drawAmbientEffect, renderTransitionOverlay } from './WorldEffects';
 import {
   ActionDef,
   BootScreenDef,
@@ -18,6 +21,7 @@ import {
   DebugLayer,
   DialogueChoiceDef,
   EngineSettings,
+  Facing,
   GameManifest,
   HotspotDef,
   InventoryVerb,
@@ -30,6 +34,7 @@ import {
   SceneDefinition,
   ScreenMode,
   SynthEra,
+  TransitionKind,
   Verb
 } from './schema';
 
@@ -61,8 +66,31 @@ interface ActiveDialogue {
   cutsceneAutoAfter?: number;
   /** A scripted beat is waiting for this line to end; it stays until it is answered. */
   awaited?: boolean;
+  /** Override whether a recorded line auto-advances when speech ends. */
+  autoAdvance?: boolean;
   /** Resolves the waiting beat with the chosen reply (or null when simply dismissed). */
   resolve?: (choice: DialogueChoiceDef | null) => void;
+}
+
+interface RuntimeEntity {
+  id: string;
+  x: number;
+  y: number;
+  sortY: number;
+  facing: 'left' | 'right';
+  state?: string;
+  stateTime: number;
+  tween?: {
+    fromX: number;
+    fromY: number;
+    fromSortY: number;
+    toX: number;
+    toY: number;
+    toSortY: number;
+    t: number;
+    dur: number;
+    done?: () => void;
+  };
 }
 
 interface UiButton {
@@ -150,11 +178,15 @@ export class EmakiEngine {
   private audio = new AudioManager();
   private saves: SaveManager;
 
-  // Multi-scene cache
+  // Multi-scene cache (bounded LRU so KQ6-scale 60-room games stay light in RAM)
+  private static readonly MAX_CACHED_MAPS = 12;
   private sceneDefs = new Map<string, SceneDefinition>();
   private sceneMaps = new Map<string, SceneMaps>();
+  private sceneMapsLru: string[] = [];
   private currentScene: SceneDefinition | null = null;
   private currentMaps: SceneMaps | null = null;
+  private runtimeEntities = new Map<string, RuntimeEntity>();
+  private activeTriggerIds = new Set<string>();
 
   // Title & intro slide images (quantized to 320x200 for authentic VGA feel)
   private titleBgCanvas: HTMLCanvasElement | null = null;
@@ -185,22 +217,55 @@ export class EmakiEngine {
   private inventoryVerb: InventoryVerb = 'point';
   private inventoryPage = 0;
   private inventoryStatusText = '';
+  /** Item picked up inside the bag while combining two items (KQ6-style). */
+  private inventoryCombineId: string | null = null;
+  private savePage = 0;
+  private journalSubTab: 'map' | 'log' = 'map';
+  private journalScroll = 0;
+  private inset = new InsetOverlay();
   private topBarSlide = 0;
   private isSceneLoading = false;
   private toastText = '';
   private toastTimer = 0;
   private fadeAlpha = 0;
   private fadeDir: 'in' | 'out' | 'none' = 'none';
+  private transitionKind: TransitionKind = 'fade';
   private onFadeMidpoint?: () => void;
+  private shakeTimer = 0;
+  private shakeDuration = 0;
+  private shakeIntensity = 0;
+  private hotspotPeek = false;
 
   // Interactive UI buttons built during render (title menu + modals + dialogue choices)
   private uiButtons: UiButton[] = [];
   private dialogueChoiceButtons: Array<{ rect: Rect; choice: DialogueChoiceDef }> = [];
 
-  // Runtime game state
-  private score = 0;
-  private inventory: string[] = [];
-  private flags: Record<string, boolean> = {};
+  // Runtime game state (delegated to GameState for clean persistence & compound conditions)
+  private state = new GameState();
+  private get score(): number {
+    return this.state.score;
+  }
+  private set score(v: number) {
+    this.state.score = v;
+  }
+  private get inventory(): string[] {
+    return this.state.inventory;
+  }
+  private set inventory(v: string[]) {
+    this.state.inventory = v;
+  }
+  private get flags(): Record<string, boolean> {
+    return this.state.flags;
+  }
+  private set flags(v: Record<string, boolean>) {
+    this.state.flags = v;
+  }
+  private get visitedScenes(): Set<string> {
+    return this.state.visitedScenes;
+  }
+  private get fallbackTurns(): Record<string, number> {
+    return this.state.fallbackTurns;
+  }
   private currentVerb: Verb = 'walk';
   private selectedItemId: string | null = null;
   private dialogue: ActiveDialogue | null = null;
@@ -216,7 +281,6 @@ export class EmakiEngine {
   private deathAnim = 0;
   private victoryAnim = 0;
   private dialogueIdleTimer = 0;
-  private visitedScenes = new Set<string>();
   private hoverText = '';
 
   private player = {
@@ -224,7 +288,7 @@ export class EmakiEngine {
     y: 176,
     targetX: 42,
     targetY: 176,
-    facing: 'right' as 'left' | 'right',
+    facing: 'right' as Facing,
     walking: false,
     walkFrame: 0,
     walkTimer: 0,
@@ -233,7 +297,16 @@ export class EmakiEngine {
     bendTimer: 0,
     bendFrame: 0,
     bendAction: undefined as (() => void) | undefined,
-    bendFired: true
+    bendFired: true,
+    anim: null as {
+      name: string;
+      frames: string[];
+      fps: number;
+      loop: boolean;
+      frame: number;
+      timer: number;
+      done?: () => void;
+    } | null
   };
 
   /** Running scripted cutscene (death plays, endings), or null. */
@@ -243,8 +316,6 @@ export class EmakiEngine {
   private scripts = new Sequencer();
   /** Resolves the beat that is waiting for a cutscene to end. */
   private cutsceneResolve?: () => void;
-  /** Rotating cursor into each scene's verb fallback pools, so repeats vary. */
-  private fallbackTurns: Record<string, number> = {};
 
   private pathQueue: Point[] = [];
   private keysDown = new Set<string>();
@@ -284,7 +355,11 @@ export class EmakiEngine {
     this.manifest = manifest;
     this.gameBase = gameBase;
     this.saves = new SaveManager(manifest.storagePrefix);
-    this.audio.configure(manifest.audio.sfx, manifest.audio.music);
+    this.audio.configure(
+      manifest.audio.sfx,
+      manifest.audio.music,
+      manifest.audio.ambient
+    );
     this.audio.setVoicePitches(manifest.ui.voices);
 
     this.settings = this.saves.loadSettings({
@@ -296,7 +371,12 @@ export class EmakiEngine {
       talkingHeads: true,
       showDialogueText: false,
       synthEra: 'adlib',
-      autoHideTopBar: true
+      autoHideTopBar: true,
+      autoAdvanceVoice: true,
+      musicVolume: 0.6,
+      voiceVolume: 0.85,
+      sfxVolume: 0.7,
+      ambientVolume: 0.6
     });
     this.applySettings();
 
@@ -559,6 +639,12 @@ export class EmakiEngine {
     this.audio.setSfxEnabled(this.settings.sfxEnabled);
     this.audio.setVoiceEnabled(this.settings.talkingHeads);
     this.audio.setSynthEra(this.settings.synthEra);
+    this.audio.setVolumes({
+      music: this.settings.musicVolume ?? 0.6,
+      voice: this.settings.voiceVolume ?? 0.85,
+      sfx: this.settings.sfxVolume ?? 0.7,
+      ambient: this.settings.ambientVolume ?? 0.6
+    });
     if (this.crtOverlay) {
       this.crtOverlay.classList.toggle('hidden', !this.settings.crtEnabled);
     }
@@ -605,11 +691,28 @@ export class EmakiEngine {
 
       let maps = this.sceneMaps.get(sceneId);
       if (!maps) {
+        if (def.sprites) {
+          const resolved: Record<string, { url: string; targetSize?: number; bust?: boolean; noTrim?: boolean }> = {};
+          for (const [k, s] of Object.entries(def.sprites)) {
+            resolved[k] = { ...s, url: this.resolveGameUrl(s.url) };
+          }
+          await this.sprites.loadAdditional(resolved);
+        }
         maps = new SceneMaps();
         await maps.load(def.assets, def.scaleMode ?? 'perspective', def.fixedScale ?? 1.0);
         this.sceneMaps.set(sceneId, maps);
         // Warm the recorded dialogue so lines start the moment they are triggered
         for (const url of this.collectVoiceUrls(def)) this.audio.preloadVoice(url);
+      }
+
+      // Maintain LRU order and evict oldest off-screen scene maps to bound RAM
+      this.sceneMapsLru = this.sceneMapsLru.filter((id) => id !== sceneId);
+      this.sceneMapsLru.push(sceneId);
+      while (this.sceneMapsLru.length > EmakiEngine.MAX_CACHED_MAPS) {
+        const oldest = this.sceneMapsLru[0];
+        if (!oldest || oldest === this.currentScene?.id || oldest === sceneId) break;
+        this.sceneMapsLru.shift();
+        this.sceneMaps.delete(oldest);
       }
 
       return { def, maps };
@@ -618,19 +721,46 @@ export class EmakiEngine {
     }
   }
 
+  /** Warm adjacent rooms referenced by exit hotspots/triggers in the background. */
+  private prefetchAdjacentScenes(def: SceneDefinition): void {
+    const targets = new Set<string>();
+    const scan = (actions?: ActionDef[]) => {
+      for (const a of actions ?? []) {
+        if (a.type === 'changeScene') targets.add(a.sceneId);
+        if (a.type === 'if') {
+          scan(a.then);
+          scan(a.else);
+        }
+      }
+    };
+    for (const h of def.hotspots) {
+      if (h.kind === 'exit') scan(h.onWalk);
+    }
+    for (const t of def.triggers ?? []) scan(t.onEnter);
+    let count = 0;
+    for (const sid of targets) {
+      if (sid === def.id || this.sceneMaps.has(sid) || !this.manifest.scenes[sid]) continue;
+      if (++count > 2) break;
+      void this.ensureSceneLoaded(sid).catch(() => undefined);
+    }
+  }
+
   private async startNewGame(skipIntro = false): Promise<void> {
     this.audio.unlock();
     this.audio.playSfx('click');
-    this.score = 0;
-    this.inventory = [...this.manifest.initialInventory];
-    this.flags = { ...this.manifest.initialFlags };
+    this.state.reset(
+      this.manifest.initialInventory,
+      this.manifest.initialFlags,
+      this.manifest.initialVars
+    );
     this.currentVerb = 'walk';
     this.selectedItemId = null;
+    this.inventoryCombineId = null;
+    this.inset.close();
     this.closeDialogue();
     this.victoryData = null;
     this.deathData = null;
     this.cutscene = null;
-    this.visitedScenes.clear();
     this.inventoryOpen = false;
     this.inventoryPage = 0;
     this.inventoryVerb = 'point';
@@ -656,6 +786,10 @@ export class EmakiEngine {
     if (!skipIntro && this.manifest.introSlides && this.manifest.introSlides.length > 0) {
       this.introIndex = 0;
       this.mode = 'intro';
+      const slideAudio = this.manifest.introSlides[0]?.audio;
+      if (slideAudio && this.settings.talkingHeads) {
+        void this.audio.playVoiceLine(slideAudio);
+      }
       void this.ensureSceneLoaded(this.manifest.startSceneId);
       return;
     }
@@ -666,9 +800,14 @@ export class EmakiEngine {
 
   private async advanceIntro(): Promise<void> {
     const slides = this.manifest.introSlides ?? [];
+    this.audio.stopVoiceLine();
     this.audio.playSfx('click');
     if (this.introIndex + 1 < slides.length) {
       this.introIndex++;
+      const slideAudio = slides[this.introIndex]?.audio;
+      if (slideAudio && this.settings.talkingHeads) {
+        void this.audio.playVoiceLine(slideAudio);
+      }
     } else {
       await this.enterScene(this.manifest.startSceneId);
       this.mode = 'playing';
@@ -678,11 +817,22 @@ export class EmakiEngine {
   private async applySaveFile(save: SaveFile): Promise<void> {
     this.audio.unlock();
     this.audio.playSfx('click');
-    this.score = save.score;
-    this.inventory = [...save.inventory];
-    this.flags = { ...save.flags };
+    this.state.reset(save.inventory, save.flags, save.vars);
+    this.state.score = save.score;
+    for (const sid of save.visitedScenes ?? []) this.state.visitedScenes.add(sid);
+    for (const k of Object.keys(save.flags)) {
+      if (k.startsWith('visited_') && save.flags[k]) {
+        this.state.visitedScenes.add(k.slice('visited_'.length));
+      }
+    }
+    this.state.fallbackTurns = { ...(save.fallbackTurns ?? {}) };
+    this.state.cycleTurns = { ...(save.cycleTurns ?? {}) };
+    this.state.entityStates = structuredClone(save.entityStates ?? {});
+    this.state.journal = [...(save.journal ?? [])];
     this.currentVerb = 'walk';
     this.selectedItemId = null;
+    this.inventoryCombineId = null;
+    this.inset.close();
     this.closeDialogue();
     this.cutscene = null;
     this.deathData = null;
@@ -690,26 +840,38 @@ export class EmakiEngine {
     this.inventoryOpen = false;
     this.settingsOpen = false;
 
-    await this.enterScene(save.sceneId, {
-      x: save.player.x,
-      y: save.player.y,
-      facing: save.player.facing
-    });
+    await this.enterScene(
+      save.sceneId,
+      {
+        x: save.player.x,
+        y: save.player.y,
+        facing: save.player.facing
+      },
+      true
+    );
     this.mode = 'playing';
-    this.showToast(`Loaded: ${save.sceneName}`);
+    this.showToast(`Loaded: ${save.label ?? save.sceneName}`);
   }
 
-  private createSaveSnapshot(): SaveFile {
+  private createSaveSnapshot(label?: string): SaveFile {
+    const sceneName = this.currentScene?.name ?? 'Unknown';
     return {
       gameId: this.manifest.id,
       version: this.manifest.version,
       savedAt: new Date().toISOString(),
+      label: label ?? `${sceneName} (${this.score}/${this.manifest.maxScore})`,
       sceneId: this.currentScene?.id ?? this.manifest.startSceneId,
-      sceneName: this.currentScene?.name ?? 'Unknown',
+      sceneName,
       score: this.score,
       maxScore: this.manifest.maxScore,
       inventory: [...this.inventory],
       flags: { ...this.flags },
+      vars: { ...this.state.vars },
+      visitedScenes: Array.from(this.visitedScenes),
+      fallbackTurns: { ...this.state.fallbackTurns },
+      cycleTurns: { ...this.state.cycleTurns },
+      entityStates: structuredClone(this.state.entityStates),
+      journal: [...this.state.journal],
       player: {
         x: Math.round(this.player.x),
         y: Math.round(this.player.y),
@@ -718,19 +880,41 @@ export class EmakiEngine {
     };
   }
 
+  private initRuntimeEntities(def: SceneDefinition): void {
+    this.runtimeEntities.clear();
+    for (const ent of def.entities ?? []) {
+      const savedState = this.state.getEntityState(def.id, ent.id);
+      this.runtimeEntities.set(ent.id, {
+        id: ent.id,
+        x: ent.x,
+        y: ent.y,
+        sortY: ent.sortY,
+        facing: ent.facing ?? 'right',
+        state: savedState ?? ent.initialState,
+        stateTime: 0
+      });
+    }
+  }
+
   private async enterScene(
     sceneId: string,
-    spawn?: { x?: number; y?: number; facing?: 'left' | 'right' }
+    spawn?: { x?: number; y?: number; facing?: Facing },
+    isRestore = false
   ): Promise<void> {
     const { def, maps } = await this.ensureSceneLoaded(sceneId);
-    this.visitedScenes.add(sceneId);
-    this.flags[`visited_${sceneId}`] = true;
+    const wasVisited =
+      this.visitedScenes.has(sceneId) || Boolean(this.flags[`visited_${sceneId}`]);
+
     this.currentScene = def;
     this.currentMaps = maps;
+    this.initRuntimeEntities(def);
+    this.activeTriggerIds.clear();
+    this.inset.close();
     this.pathQueue = [];
     this.player.pendingAction = undefined;
     this.player.walking = false;
     this.player.walkFrame = 0;
+    this.player.anim = null;
 
     const sx = spawn?.x ?? def.playerStart.x;
     const sy = spawn?.y ?? def.playerStart.y;
@@ -741,24 +925,37 @@ export class EmakiEngine {
     this.player.facing = spawn?.facing ?? def.playerStart.facing ?? 'right';
     this.player.scale = maps.getScaleAt(sx, sy);
 
-    // Every scene has its own quiet era-machine background music synth
-    this.audio.playSceneMusic(sceneId, def.musicId, def.musicSynth);
-
-    if (def.onEnter) {
-      this.runActions(def.onEnter);
+    // Mark any trigger zone the player spawns directly inside so we don't bounce right back out
+    for (const tr of def.triggers ?? []) {
+      if (this.pointInTrigger(sx, sy, tr)) this.activeTriggerIds.add(tr.id);
     }
+
+    // Play composed scene track if configured (`musicId`), else era-machine synth
+    this.audio.playSceneMusic(sceneId, def.musicId, def.musicSynth);
+    this.audio.playAmbient(def.ambientAudio, def.ambientVolume ?? 1.0);
+
+    // Mark visited AFTER inspecting `wasVisited`, so `onFirstEnter` works reliably
+    this.visitedScenes.add(sceneId);
+    this.flags[`visited_${sceneId}`] = true;
+
+    if (isRestore) {
+      if (def.onRestore) this.runActions(def.onRestore);
+    } else {
+      const entryActions: ActionDef[] = [];
+      if (!wasVisited && def.onFirstEnter) entryActions.push(...def.onFirstEnter);
+      if (def.onEnter) entryActions.push(...def.onEnter);
+      if (entryActions.length > 0) this.runActions(entryActions);
+    }
+
+    // Prefetch adjacent rooms quietly in the background
+    this.prefetchAdjacentScenes(def);
   }
 
 
   // --- Declarative JSON Action & Condition Runner ---
 
   private evalCondition(cond?: ConditionDef): boolean {
-    if (!cond) return true;
-    if (cond.flag && !this.flags[cond.flag]) return false;
-    if (cond.notFlag && this.flags[cond.notFlag]) return false;
-    if (cond.hasItem && !this.inventory.includes(cond.hasItem)) return false;
-    if (cond.notHasItem && this.inventory.includes(cond.notHasItem)) return false;
-    return true;
+    return this.state.evalCondition(cond);
   }
 
   /**
@@ -788,19 +985,25 @@ export class EmakiEngine {
     switch (act.type) {
       case 'say': {
         const choices = act.choices?.filter((c) => this.evalCondition(c.condition));
+        const basePortrait =
+          act.portrait ??
+          (act.speaker &&
+          act.speaker.toLowerCase() === this.manifest.player.name.toLowerCase()
+            ? this.manifest.player.portraitSprite
+            : undefined);
+        const exprPortrait =
+          basePortrait && act.expression && this.sprites.has(`${basePortrait}_${act.expression}`)
+            ? `${basePortrait}_${act.expression}`
+            : basePortrait;
         const choice = await this.displayLine(
           {
             speaker: act.speaker,
-            portrait:
-              act.portrait ??
-              (act.speaker &&
-              act.speaker.toLowerCase() === this.manifest.player.name.toLowerCase()
-                ? this.manifest.player.portraitSprite
-                : undefined),
+            portrait: exprPortrait,
             text: act.text,
             choices,
             audioPath: act.audio,
-            instant: act.instant
+            instant: act.instant,
+            autoAdvance: act.autoAdvance
           },
           ctx
         );
@@ -840,11 +1043,15 @@ export class EmakiEngine {
       }
 
       case 'changeScene': {
-        await this.transitionToSceneAsync(act.sceneId, {
-          x: act.spawnX ?? 42,
-          y: act.spawnY ?? 176,
-          facing: act.facing
-        });
+        await this.transitionToSceneAsync(
+          act.sceneId,
+          {
+            x: act.spawnX ?? 42,
+            y: act.spawnY ?? 176,
+            facing: act.facing
+          },
+          act.transition
+        );
         // The arriving scene runs its own onEnter script; this one stops here.
         this.scripts.cancel(ctx);
         return;
@@ -945,11 +1152,186 @@ export class EmakiEngine {
         return;
       }
 
+      case 'setVar': {
+        this.state.setVar(act.key, act.value);
+        this.saves.saveAutosave(this.createSaveSnapshot());
+        return;
+      }
+
+      case 'incVar': {
+        this.state.incVar(act.key, act.by ?? 1);
+        this.saves.saveAutosave(this.createSaveSnapshot());
+        return;
+      }
+
       case 'playSound': {
         this.audio.playSfx(act.sound);
         return;
       }
+
+      case 'playMusic': {
+        if (!act.musicId) {
+          if (act.fade && act.fade > 0) this.audio.fadeMusicTo(0, act.fade, true);
+          else this.audio.stopMusic();
+        } else {
+          this.audio.playMusic(act.musicId, act.fade ?? 0.6);
+        }
+        return;
+      }
+
+      case 'playAmbient': {
+        this.audio.playAmbient(act.ambientId, act.volume ?? 1.0);
+        return;
+      }
+
+      case 'shake': {
+        this.triggerShake(act.intensity ?? 4, act.duration ?? 0.45);
+        return;
+      }
+
+      case 'playAnim': {
+        if (act.facing) this.player.facing = act.facing;
+        await this.scripts.guard(ctx, this.playPlayerAnimAsync(act.anim));
+        return;
+      }
+
+      case 'setEntityState': {
+        if (this.currentScene) {
+          this.state.setEntityState(this.currentScene.id, act.entityId, act.state);
+          const rt = this.runtimeEntities.get(act.entityId);
+          if (rt) {
+            rt.state = act.state;
+            rt.stateTime = 0;
+          }
+          this.saves.saveAutosave(this.createSaveSnapshot());
+        }
+        return;
+      }
+
+      case 'moveEntity': {
+        await this.scripts.guard(
+          ctx,
+          this.moveEntityAsync(
+            act.entityId,
+            act.x,
+            act.y,
+            act.duration ?? 0.8,
+            act.facing,
+            act.sortY
+          )
+        );
+        return;
+      }
+
+      case 'openInset': {
+        const def = this.manifest.insets?.[act.insetId];
+        if (def) {
+          this.inventoryOpen = false;
+          this.inset.open(act.insetId, def, (p) => this.resolveGameUrl(p));
+        }
+        return;
+      }
+
+      case 'closeInset': {
+        this.inset.close();
+        return;
+      }
+
+      case 'cycle': {
+        if (act.choices.length > 0) {
+          const idx = this.state.nextCycleIndex(act.key, act.choices.length);
+          await this.execActions(act.choices[idx], ctx);
+        }
+        return;
+      }
+
+      case 'random': {
+        if (act.choices.length > 0) {
+          const idx = Math.floor(Math.random() * act.choices.length);
+          await this.execActions(act.choices[idx], ctx);
+        }
+        return;
+      }
     }
+  }
+
+  private triggerShake(intensity: number, duration: number): void {
+    this.shakeIntensity = Math.max(0.5, intensity);
+    this.shakeDuration = Math.max(0.05, duration);
+    this.shakeTimer = this.shakeDuration;
+  }
+
+  private playPlayerAnimAsync(animName: string): Promise<void> {
+    const def = this.manifest.player.animations?.[animName];
+    if (!def || def.frames.length === 0) {
+      if (animName === 'bend' && this.manifest.player.bendSprites?.length) {
+        return new Promise((resolve) => this.startBend(resolve));
+      }
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.pathQueue = [];
+      this.player.walking = false;
+      this.player.anim = {
+        name: animName,
+        frames: def.frames,
+        fps: Math.max(1, def.fps ?? 6),
+        loop: Boolean(def.loop),
+        frame: 0,
+        timer: 0,
+        done: def.loop ? undefined : resolve
+      };
+      if (def.loop) resolve();
+    });
+  }
+
+  private moveEntityAsync(
+    entityId: string,
+    x: number,
+    y: number,
+    duration: number,
+    facing?: 'left' | 'right',
+    sortY?: number
+  ): Promise<void> {
+    const rt = this.runtimeEntities.get(entityId);
+    if (!rt) return Promise.resolve();
+    if (facing) rt.facing = facing;
+    else if (Math.abs(x - rt.x) > 0.5) rt.facing = x >= rt.x ? 'right' : 'left';
+    const targetSortY = sortY ?? y;
+    if (duration <= 0.01) {
+      rt.x = x;
+      rt.y = y;
+      rt.sortY = targetSortY;
+      rt.tween = undefined;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      rt.tween = {
+        fromX: rt.x,
+        fromY: rt.y,
+        fromSortY: rt.sortY,
+        toX: x,
+        toY: y,
+        toSortY: targetSortY,
+        t: 0,
+        dur: duration,
+        done: resolve
+      };
+    });
+  }
+
+  private getInsetCallbacks(): InsetCallbacks {
+    return {
+      resolveUrl: (p) => this.resolveGameUrl(p),
+      evalCondition: (c) => this.evalCondition(c),
+      runActions: (actions) => this.runActions(actions),
+      showNarrator: (text, audio) => this.showNarratorLine(text, audio),
+      changeScene: (sceneId, spawn) => void this.transitionToSceneAsync(sceneId, spawn),
+      playSfx: (id) => this.audio.playSfx(id),
+      onCloseComplete: (onClose) => {
+        if (onClose && onClose.length > 0) this.runActions(onClose);
+      }
+    };
   }
 
   // --- Dialogue beats ---
@@ -969,12 +1351,14 @@ export class EmakiEngine {
       choices?: DialogueChoiceDef[];
       audioPath?: string;
       instant?: boolean;
+      autoAdvance?: boolean;
       cutsceneAutoAfter?: number;
     },
     ctx: ScriptContext
   ): Promise<DialogueChoiceDef | null> {
     const useVoice = this.voiceActive();
     const audioUrl = spec.audioPath ? this.resolveGameUrl(spec.audioPath) : undefined;
+    this.state.recordDialogue(spec.speaker, spec.text, this.currentScene?.name ?? 'Story');
     return new Promise<DialogueChoiceDef | null>((resolve) => {
       const wake = () => {
         this.closeDialogue();
@@ -995,6 +1379,7 @@ export class EmakiEngine {
         mouthHold: 0,
         cutsceneAutoAfter: spec.cutsceneAutoAfter,
         awaited: true,
+        autoAdvance: spec.autoAdvance,
         resolve: (choice) => {
           ctx.wakers.delete(wake);
           resolve(choice);
@@ -1042,7 +1427,8 @@ export class EmakiEngine {
             {
               speaker: hotspot.speaker ?? hotspot.name,
               portrait: hotspot.portrait,
-              text: hotspot.topicsEnd ?? 'There is nothing more to ask.'
+              text: hotspot.topicsEnd ?? 'There is nothing more to ask.',
+              audioPath: hotspot.topicsEndAudio
             },
             ctx
           );
@@ -1058,6 +1444,7 @@ export class EmakiEngine {
           speaker: hotspot.speaker ?? hotspot.name,
           portrait: hotspot.portrait,
           text: prompt,
+          audioPath: hotspot.topicPromptAudio,
           choices
         },
         ctx
@@ -1087,11 +1474,18 @@ export class EmakiEngine {
     });
   }
 
-  /** Scene-change beat: fade out, load, fade in, then resolve. */
+  /** Scene-change beat: transition out, load, transition in, then resolve. */
   private transitionToSceneAsync(
     sceneId: string,
-    spawn?: { x?: number; y?: number; facing?: 'left' | 'right' }
+    spawn?: { x?: number; y?: number; facing?: Facing },
+    transition?: TransitionKind
   ): Promise<void> {
+    const kind: TransitionKind =
+      transition ?? this.sceneDefs.get(sceneId)?.transition ?? 'fade';
+    this.transitionKind = kind;
+    if (kind === 'cut') {
+      return this.enterScene(sceneId, spawn);
+    }
     return new Promise<void>((resolve) => {
       this.fadeDir = 'out';
       this.onFadeMidpoint = () => {
@@ -1228,8 +1622,12 @@ export class EmakiEngine {
     window.addEventListener('keydown', (e) => {
       this.audio.unlock();
       const k = e.key.toLowerCase();
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) {
         e.preventDefault();
+      }
+      if (k === 'tab' && this.mode === 'playing') {
+        this.hotspotPeek = true;
+        return;
       }
 
       if (this.mode === 'title') {
@@ -1309,7 +1707,7 @@ export class EmakiEngine {
         return;
       }
 
-      if (this.dialogue?.choices && ['1', '2', '3'].includes(e.key)) {
+      if (this.dialogue?.choices && /^[1-9]$/.test(e.key)) {
         const choice = this.dialogue.choices[Number(e.key) - 1];
         if (choice) {
           this.audio.playSfx('click');
@@ -1318,11 +1716,18 @@ export class EmakiEngine {
         }
       }
 
+      if (this.inset.isOpen && !this.dialogue && !this.settingsOpen) {
+        if (this.inset.handleKey(e.key, this.getInsetCallbacks())) return;
+      }
+
       if (e.key === 'Escape') {
         if (this.dialogue) {
           this.closeDialogue();
+        } else if (this.inset.isOpen) {
+          this.inset.close(this.getInsetCallbacks());
         } else if (this.inventoryOpen) {
           this.inventoryOpen = false;
+          this.inventoryCombineId = null;
         } else {
           this.settingsOpen = !this.settingsOpen;
           this.modalTab = 'settings';
@@ -1341,10 +1746,18 @@ export class EmakiEngine {
       else if ((e.key === '7' || k === 'f') && this.flirtEnabled) this.setVerb('flirt');
       else if (e.key === '6' || k === 'i') {
         if (this.dialogue) return;
-        if (this.inventoryOpen) this.inventoryOpen = false;
-        else this.openInventory();
+        if (this.inventoryOpen) {
+          this.inventoryOpen = false;
+          this.inventoryCombineId = null;
+        } else {
+          this.openInventory();
+        }
         this.audio.playSfx('click');
         this.notifyState();
+      } else if (k === 'j') {
+        this.settingsOpen = true;
+        this.modalTab = 'journal';
+        this.audio.playSfx('click');
       } else if (k === 'o') {
         this.settingsOpen = true;
         this.modalTab = 'settings';
@@ -1368,11 +1781,14 @@ export class EmakiEngine {
     });
 
     window.addEventListener('keyup', (e) => {
-      this.keysDown.delete(e.key.toLowerCase());
+      const k = e.key.toLowerCase();
+      this.keysDown.delete(k);
+      if (k === 'tab') this.hotspotPeek = false;
     });
 
     window.addEventListener('blur', () => {
       this.keysDown.clear();
+      this.hotspotPeek = false;
     });
   }
 
@@ -1901,7 +2317,52 @@ export class EmakiEngine {
   private isHotspotVisible(h: HotspotDef): boolean {
     if (h.visibleIfFlag && !this.flags[h.visibleIfFlag]) return false;
     if (h.hiddenIfFlag && this.flags[h.hiddenIfFlag]) return false;
+    if (h.condition && !this.evalCondition(h.condition)) return false;
     return true;
+  }
+
+  /** Hit-test the player sprite (logical 320x200) for KQ6 self-interactions. */
+  private isPointOnPlayer(pt: Point): boolean {
+    const pl = this.player;
+    const h = (this.manifest.player.baseHeight * pl.scale) / 2;
+    const w = Math.max(12, h * 0.42);
+    return (
+      pt.x >= pl.x - w / 2 &&
+      pt.x <= pl.x + w / 2 &&
+      pt.y >= pl.y - h &&
+      pt.y <= pl.y + 3
+    );
+  }
+
+  private executePlayerVerb(verb: Verb): void {
+    const p = this.manifest.player;
+    if (verb === 'look') {
+      if (p.onLook) this.runActions(p.onLook);
+      else this.showNarratorLine(`It is ${p.name}, poised and ready for the quest ahead.`);
+    } else if (verb === 'hand') {
+      if (p.onHand) this.runActions(p.onHand);
+      else this.showNarratorLine(`${p.name} straightens his attire.`);
+    } else if (verb === 'talk') {
+      if (p.onTalk) this.runActions(p.onTalk);
+      else this.showNarratorLine(`Talking to oneself rarely solves a riddle.`);
+    } else if (verb === 'flirt') {
+      if (p.onFlirt) this.runActions(p.onFlirt);
+      else this.showNarratorLine(`A quiet moment of self-admiration.`);
+    } else if (verb === 'item' && this.selectedItemId) {
+      const actions = p.onUseItem?.[this.selectedItemId];
+      if (actions) {
+        this.runActions(actions);
+      } else {
+        const item = this.manifest.items[this.selectedItemId];
+        if (item?.onUse) {
+          this.runActions(item.onUse);
+        } else {
+          this.showNarratorLine(
+            `${p.name} sees no reason to use ${item?.name ?? 'that'} on himself right now.`
+          );
+        }
+      }
+    }
   }
 
   private getHotspotAt(pt: Point): HotspotDef | null {
@@ -1941,7 +2402,13 @@ export class EmakiEngine {
       return;
     }
     const h = this.getHotspotAt(this.mouse);
-    this.hoverText = h ? h.name : '';
+    if (h) {
+      this.hoverText = h.name;
+    } else if (this.currentVerb !== 'walk' && this.isPointOnPlayer(this.mouse)) {
+      this.hoverText = this.manifest.player.name;
+    } else {
+      this.hoverText = '';
+    }
   }
 
   /** QUIT opens the manifest's quitPrompt (voice + Yes/No), styled like the options window. */
@@ -2164,7 +2631,18 @@ export class EmakiEngine {
       return;
     }
 
-    // 3. Inventory modal open (KQ6-style: LOOK, USE, POINT, TALK, SCROLL, OK)
+    // 2b. Modal Close-Up / Book / Map inset active
+    if (this.inset.isOpen) {
+      this.inset.handleClick(
+        pt,
+        this.currentVerb,
+        this.selectedItemId,
+        this.getInsetCallbacks()
+      );
+      return;
+    }
+
+    // 3. Inventory modal open (KQ6-style: LOOK, USE, POINT, TALK, SCROLL, OK + item combining)
     if (this.inventoryOpen) {
       if (this.checkUiButtonClick(pt)) return;
 
@@ -2176,6 +2654,7 @@ export class EmakiEngine {
       const winH = 268;
       if (rx < winX || rx > winX + winW || ry < winY || ry > winY + winH) {
         this.inventoryOpen = false;
+        this.inventoryCombineId = null;
         this.audio.playSfx('click');
         return;
       }
@@ -2197,19 +2676,45 @@ export class EmakiEngine {
           if (!item) return;
 
           if (this.inventoryVerb === 'point') {
+            this.inventoryCombineId = null;
             this.selectedItemId = itemId;
             this.currentVerb = 'item';
             this.inventoryOpen = false;
           } else if (this.inventoryVerb === 'look') {
-            this.inventoryStatusText = `${item.name}: ${item.description}`;
+            this.inventoryCombineId = null;
+            if (item.onLook && item.onLook.length > 0) {
+              this.inventoryOpen = false;
+              this.runActions(item.onLook);
+            } else {
+              this.inventoryStatusText = `${item.name}: ${item.description}`;
+            }
           } else if (this.inventoryVerb === 'use') {
-            if (item.onUse) {
+            // KQ6 item-on-item combining: if another item is held for combine, try both orders
+            if (this.inventoryCombineId && this.inventoryCombineId !== itemId) {
+              const firstId = this.inventoryCombineId;
+              const first = this.manifest.items[firstId];
+              this.inventoryCombineId = null;
+              const actions =
+                item.onUseItem?.[firstId] ?? first?.onUseItem?.[itemId];
+              if (actions && actions.length > 0) {
+                this.inventoryOpen = false;
+                this.runActions(actions);
+              } else {
+                this.inventoryStatusText = `Combining ${first?.name ?? firstId} with ${item.name} has no effect.`;
+              }
+            } else if (item.onUse) {
+              this.inventoryCombineId = null;
               this.inventoryOpen = false;
               this.runActions(item.onUse);
+            } else if (this.inventoryCombineId === itemId) {
+              this.inventoryCombineId = null;
+              this.inventoryStatusText = '';
             } else {
-              this.inventoryStatusText = `Use ${item.name}: Select POINT to take it out and use it in the world.`;
+              this.inventoryCombineId = itemId;
+              this.inventoryStatusText = `COMBINE ${item.name} WITH: Click another item in your bag (or POINT to use in the world).`;
             }
           } else if (this.inventoryVerb === 'talk') {
+            this.inventoryCombineId = null;
             if (item.onTalk) {
               this.inventoryOpen = false;
               this.runActions(item.onTalk);
@@ -2258,6 +2763,10 @@ export class EmakiEngine {
     this.scripts.cancelAll();
     const hotspot = this.getHotspotAt(pt);
     if (!hotspot) {
+      if (this.currentVerb !== 'walk' && this.isPointOnPlayer(pt)) {
+        this.executePlayerVerb(this.currentVerb);
+        return;
+      }
       this.walkTo(pt);
       this.player.pendingAction = undefined;
       return;
@@ -2277,8 +2786,8 @@ export class EmakiEngine {
       }
       const v = this.currentVerb;
 
-      // Picking a ground object up: crouch down first
-      const takesItem = (hotspot.onHand ?? []).some((a) => a.type === 'giveItem');
+      // Picking a ground object up: crouch down first (checks nested `if` branches too)
+      const takesItem = this.actionsContain(hotspot.onHand, 'giveItem');
       if (v === 'hand' && takesItem && this.manifest.player.bendSprites?.length) {
         this.startBend(() => this.executeHotspotVerb(hotspot, 'hand'));
         return;
@@ -2316,9 +2825,24 @@ export class EmakiEngine {
     return this.settings.showDialogueText || !this.voiceActive();
   }
 
+  private actionsContain(actions: ActionDef[] | undefined, type: ActionDef['type']): boolean {
+    for (const a of actions ?? []) {
+      if (a.type === type) return true;
+      if (a.type === 'if') {
+        if (this.actionsContain(a.then, type) || this.actionsContain(a.else, type)) return true;
+      } else if (a.type === 'parallel') {
+        if (this.actionsContain(a.actions, type)) return true;
+      } else if (a.type === 'cycle' || a.type === 'random') {
+        if (a.choices.some((c) => this.actionsContain(c, type))) return true;
+      }
+    }
+    return false;
+  }
+
   private showNarratorLine(text: string, audioPath?: string): void {
     const useVoice = this.voiceActive();
     const audioUrl = audioPath ? this.resolveGameUrl(audioPath) : undefined;
+    this.state.recordDialogue('Narrator', text, this.currentScene?.name ?? 'Story');
     // Without a recorded clip the line is simply read as text — the engine never
     // substitutes synth babble for a voice the game was supposed to have.
     const usingClip = Boolean(audioUrl) && useVoice;
@@ -2391,16 +2915,29 @@ export class EmakiEngine {
         } else if (a.type === 'if') {
           walk(a.then);
           walk(a.else);
+        } else if (a.type === 'parallel') {
+          walk(a.actions);
+        } else if (a.type === 'cycle' || a.type === 'random') {
+          for (const branch of a.choices) walk(branch);
+        } else if (a.type === 'cutscene') {
+          for (const st of a.cutscene.steps) {
+            if (st.say?.audio) urls.add(this.resolveGameUrl(st.say.audio));
+            walk(st.actions);
+          }
         }
       }
     };
+    walk(def.onFirstEnter);
     walk(def.onEnter);
+    walk(def.onRestore);
+    for (const tr of def.triggers ?? []) walk(tr.onEnter);
     for (const h of def.hotspots) {
       walk(h.onLook);
       walk(h.onHand);
       walk(h.onTalk);
       walk(h.onFlirt);
       walk(h.onWalk);
+      for (const topic of h.topics ?? []) walk(topic.actions);
       for (const actions of Object.values(h.onUseItem ?? {})) walk(actions);
     }
     return Array.from(urls);
@@ -2561,6 +3098,9 @@ export class EmakiEngine {
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
     }
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    }
 
     if (this.fadeDir === 'out') {
       this.fadeAlpha = Math.min(1, this.fadeAlpha + dt * 3.2);
@@ -2654,19 +3194,39 @@ export class EmakiEngine {
 
     if (this.dialogue) this.updateMouth(this.dialogue, dt);
 
-    // A delivered recorded line closes itself instead of waiting for a click
-    if (
+    // Advance living scene entity states and smooth in-room movement tweens
+    for (const rt of this.runtimeEntities.values()) {
+      rt.stateTime += dt;
+      if (rt.tween) {
+        rt.tween.t = Math.min(rt.tween.dur, rt.tween.t + dt);
+        const k = rt.tween.dur > 0 ? rt.tween.t / rt.tween.dur : 1;
+        const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        rt.x = rt.tween.fromX + (rt.tween.toX - rt.tween.fromX) * ease;
+        rt.y = rt.tween.fromY + (rt.tween.toY - rt.tween.fromY) * ease;
+        rt.sortY = rt.tween.fromSortY + (rt.tween.toSortY - rt.tween.fromSortY) * ease;
+        if (rt.tween.t >= rt.tween.dur) {
+          const done = rt.tween.done;
+          rt.tween = undefined;
+          done?.();
+        }
+      }
+    }
+
+    // A delivered recorded line closes itself smoothly (KQ6 CD pacing: back-and-forth
+    // voiced lines flow naturally when autoAdvanceVoice is enabled; click still skips)
+    const allowAutoAdvance =
       this.dialogue &&
       !this.dialogue.isSpeaking &&
       this.dialogue.usingClip &&
-      !this.dialogue.awaited
-    ) {
+      (this.dialogue.autoAdvance ??
+        (!this.dialogue.awaited || (this.settings.autoAdvanceVoice !== false)));
+    if (allowAutoAdvance && this.dialogue) {
       const hasChoices = (this.dialogue.choices?.length ?? 0) > 0;
       if (hasChoices) {
         this.dialogueIdleTimer = 0;
       } else {
         this.dialogueIdleTimer += dt;
-        const wait = this.dialogueTextVisible ? 2.2 : 0.3;
+        const wait = this.dialogueTextVisible ? 1.8 : 0.35;
         if (this.dialogueIdleTimer >= wait) {
           this.closeDialogue();
           this.dialogueIdleTimer = 0;
@@ -2679,6 +3239,25 @@ export class EmakiEngine {
     const pl = this.player;
     const targetScale = this.currentMaps.getScaleAt(pl.x, pl.y);
     pl.scale += (targetScale - pl.scale) * Math.min(1, dt * 8);
+
+    // Named one-shot/looping player animation (`playAnim`)
+    if (pl.anim) {
+      pl.anim.timer += dt;
+      const stepDur = 1 / Math.max(1, pl.anim.fps);
+      if (pl.anim.timer >= stepDur) {
+        pl.anim.timer -= stepDur;
+        pl.anim.frame++;
+        if (pl.anim.frame >= pl.anim.frames.length) {
+          if (pl.anim.loop) {
+            pl.anim.frame = 0;
+          } else {
+            const done = pl.anim.done;
+            pl.anim = null;
+            done?.();
+          }
+        }
+      }
+    }
 
     // Pick-up crouch: lean, reach the ground, rise
     if (pl.bendTimer > 0) {
@@ -2693,17 +3272,28 @@ export class EmakiEngine {
       if (pl.bendTimer === 0) pl.bendFrame = 0;
     }
 
-    const walkSpeed = this.manifest.player.speed;
+    const baseWalkSpeed = this.manifest.player.speed;
+    const depthSpeedMult =
+      this.currentScene?.walkSpeedScaleByDepth === false
+        ? 1.0
+        : Math.max(0.45, Math.min(1.12, pl.scale));
+    const walkSpeed = baseWalkSpeed * depthSpeedMult;
     const frameInterval = this.manifest.player.walkFps
       ? 1 / Math.max(1, this.manifest.player.walkFps)
       : this.manifest.player.frameInterval;
-    const numFrames = Math.max(1, this.manifest.player.walkSprites.length);
+    const has4Way = Boolean(
+      this.manifest.player.walkUpSprites?.length ||
+        this.manifest.player.walkDownSprites?.length
+    );
+    const activeWalkSprites = this.getWalkSpritesForFacing(pl.facing);
+    const numFrames = Math.max(1, activeWalkSprites.length);
 
     // Movement is click-driven only: no keyboard walking.
     if (
       !this.dialogue &&
       !this.inventoryOpen &&
       !this.settingsOpen &&
+      !this.inset.isOpen &&
       this.pathQueue.length === 0
     ) {
       pl.walking = false;
@@ -2716,7 +3306,11 @@ export class EmakiEngine {
       const dy = pl.targetY - pl.y;
       const dist = Math.hypot(dx, dy);
 
-      if (Math.abs(dx) > 0.5) pl.facing = dx >= 0 ? 'right' : 'left';
+      if (has4Way && Math.abs(dy) > Math.abs(dx) * 1.15 && Math.abs(dy) > 0.5) {
+        pl.facing = dy < 0 ? 'up' : 'down';
+      } else if (Math.abs(dx) > 0.5) {
+        pl.facing = dx >= 0 ? 'right' : 'left';
+      }
 
       if (dist <= walkSpeed * dt) {
         pl.x = pl.targetX;
@@ -2740,8 +3334,76 @@ export class EmakiEngine {
         if (pl.walkTimer >= frameInterval) {
           pl.walkTimer -= frameInterval;
           pl.walkFrame = (pl.walkFrame + 1) % numFrames;
+          if (
+            this.manifest.player.footstepSound &&
+            (pl.walkFrame === 0 || pl.walkFrame === Math.floor(numFrames / 2))
+          ) {
+            this.audio.playSfx(
+              this.manifest.player.footstepSound,
+              0.28 * Math.max(0.4, pl.scale)
+            );
+          }
         }
       }
+
+      this.checkTriggers();
+    }
+  }
+
+  private getWalkSpritesForFacing(facing: Facing): string[] {
+    const p = this.manifest.player;
+    if (facing === 'up' && p.walkUpSprites && p.walkUpSprites.length > 0) {
+      return p.walkUpSprites;
+    }
+    if (facing === 'down' && p.walkDownSprites && p.walkDownSprites.length > 0) {
+      return p.walkDownSprites;
+    }
+    return p.walkSprites;
+  }
+
+  private getIdleSpriteForFacing(facing: Facing): string {
+    const p = this.manifest.player;
+    if (facing === 'up' && p.idleUpSprite) return p.idleUpSprite;
+    if (facing === 'down' && p.idleDownSprite) return p.idleDownSprite;
+    return p.idleSprite;
+  }
+
+  private pointInTrigger(
+    x: number,
+    y: number,
+    tr: { bounds: Rect; edge?: 'left' | 'right' | 'top' | 'bottom' }
+  ): boolean {
+    if (tr.edge === 'left' && x <= 8) return true;
+    if (tr.edge === 'right' && x >= LW - 8) return true;
+    if (tr.edge === 'top' && y <= TOP_BAR_LH + 6) return true;
+    if (tr.edge === 'bottom' && y >= LH - 6) return true;
+    const b = tr.bounds;
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  private checkTriggers(): void {
+    const scene = this.currentScene;
+    if (!scene || !scene.triggers || scene.triggers.length === 0) return;
+    if (this.dialogue || this.inset.isOpen || this.inventoryOpen || this.settingsOpen) return;
+    const px = this.player.x;
+    const py = this.player.y;
+    for (const tr of scene.triggers) {
+      const inside = this.pointInTrigger(px, py, tr);
+      if (!inside) {
+        this.activeTriggerIds.delete(tr.id);
+        continue;
+      }
+      if (this.activeTriggerIds.has(tr.id)) continue;
+      const onceKey = `trigger_${scene.id}_${tr.id}`;
+      if (tr.once && this.flags[onceKey]) continue;
+      if (!this.evalCondition(tr.condition)) continue;
+      this.activeTriggerIds.add(tr.id);
+      if (tr.once) this.flags[onceKey] = true;
+      this.pathQueue = [];
+      this.player.walking = false;
+      this.player.pendingAction = undefined;
+      this.runActions(tr.onEnter);
+      return;
     }
   }
 
@@ -2869,6 +3531,9 @@ export class EmakiEngine {
         cs.flashDuration = Math.max(0.05, effect.duration ?? 0.35);
         cs.flashColor = effect.color ?? 'rgba(255,255,255,0.8)';
         break;
+      case 'shake':
+        this.triggerShake(effect.intensity ?? 4, effect.duration ?? 0.5);
+        break;
       case 'camera':
         cs.camTargetX = effect.x ?? cs.camTargetX;
         cs.camTargetY = effect.y ?? cs.camTargetY;
@@ -2882,6 +3547,8 @@ export class EmakiEngine {
       case 'music':
         if (effect.stop) {
           this.audio.stopMusic();
+        } else if (effect.musicId) {
+          this.audio.playMusic(effect.musicId, 0.5);
         } else if (effect.sceneId && this.sceneDefs.has(effect.sceneId)) {
           const sceneDef = this.sceneDefs.get(effect.sceneId)!;
           this.audio.playSceneMusic(effect.sceneId, sceneDef.musicId, sceneDef.musicSynth);
@@ -3352,12 +4019,29 @@ export class EmakiEngine {
       return;
     }
 
+    ctx.save();
+    if (this.shakeTimer > 0 && this.shakeDuration > 0) {
+      const decay = this.shakeTimer / this.shakeDuration;
+      const amp = this.shakeIntensity * 2 * decay;
+      const sx = Math.round(Math.sin(this.elapsed * 58) * amp);
+      const sy = Math.round(Math.cos(this.elapsed * 73) * amp * 0.75);
+      ctx.translate(sx, sy);
+    }
     this.renderSceneWorld(ctx);
+    ctx.restore();
+
+    if (this.hotspotPeek && !this.inventoryOpen && !this.settingsOpen && !this.inset.isOpen && !this.dialogue) {
+      this.renderHotspotPeek(ctx);
+    }
+
     if (this.topBarSlide > 0.02) {
       this.renderTopBar(ctx);
     }
     this.renderHoverAndPrompt(ctx);
 
+    if (this.inset.isOpen) {
+      this.inset.render(ctx, this.mouse, this.sprites, this.getInsetCallbacks(), this.elapsed);
+    }
     if (this.inventoryOpen) this.renderInventory(ctx);
     if (this.dialogue) this.renderDialogue(ctx);
     if (this.settingsOpen) this.renderSettingsModal(ctx);
@@ -3377,8 +4061,7 @@ export class EmakiEngine {
     }
 
     if (this.fadeAlpha > 0) {
-      ctx.fillStyle = `rgba(0,0,0,${this.fadeAlpha})`;
-      ctx.fillRect(0, 0, RW, RH);
+      renderTransitionOverlay(ctx, this.transitionKind, this.fadeAlpha);
     }
 
     // The hourglass cursor means "you cannot act right now" — only real loading or
@@ -3389,6 +4072,12 @@ export class EmakiEngine {
       ? 'busy'
       : this.settingsOpen || this.dialogue
       ? 'arrow'
+      : this.inset.isOpen
+      ? this.inset.activeDef?.kind === 'closeup'
+        ? this.currentVerb === 'walk'
+          ? 'look'
+          : this.currentVerb
+        : 'arrow'
       : this.inventoryOpen
       ? // The inventory has its own action set (POINT / LOOK / USE / TALK):
         // the cursor mirrors that selection until the dialog closes.
@@ -3404,6 +4093,7 @@ export class EmakiEngine {
       cursorKind === 'walk' &&
       !this.settingsOpen &&
       !this.inventoryOpen &&
+      !this.inset.isOpen &&
       !this.dialogue &&
       (this.topBarSlide < 0.5 || this.mouse.y >= TOP_BAR_LH)
     ) {
@@ -3750,14 +4440,46 @@ export class EmakiEngine {
 
     this.drawWorldInto(this.worldCtx, scene, maps, null);
 
-    // 6. Optional normal-mapped Twilight lighting pass
+    // 6. Optional normal-mapped Twilight lighting pass (logical-res 320x200 + torch flicker)
     if (this.settings.twilightMode) {
       const frame = this.worldCtx.getImageData(0, 0, RW, RH);
-      maps.applyTwilightLighting(frame.data, this.mouse.x, this.mouse.y);
+      maps.applyTwilightLighting(frame.data, this.mouse.x, this.mouse.y, this.elapsed);
       this.worldCtx.putImageData(frame, 0, 0);
     }
 
     ctx.drawImage(this.worldCanvas, 0, 0);
+  }
+
+  /** Subtle golden corner glints while holding Tab (modern QoL without breaking 1992 feel). */
+  private renderHotspotPeek(ctx: CanvasRenderingContext2D): void {
+    const scene = this.currentScene;
+    if (!scene) return;
+    for (const h of scene.hotspots) {
+      if (!this.isHotspotVisible(h)) continue;
+      const bx = h.bounds.x * 2;
+      const by = h.bounds.y * 2;
+      const bw = h.bounds.w * 2;
+      const bh = h.bounds.h * 2;
+      const corner = Math.min(10, Math.floor(Math.min(bw, bh) / 3));
+      ctx.fillStyle = '#ffe58f';
+      // 4 crisp corner brackets
+      ctx.fillRect(bx, by, corner, 2);
+      ctx.fillRect(bx, by, 2, corner);
+      ctx.fillRect(bx + bw - corner, by, corner, 2);
+      ctx.fillRect(bx + bw - 2, by, 2, corner);
+      ctx.fillRect(bx, by + bh - 2, corner, 2);
+      ctx.fillRect(bx, by + bh - corner, 2, corner);
+      ctx.fillRect(bx + bw - corner, by + bh - 2, corner, 2);
+      ctx.fillRect(bx + bw - 2, by + bh - corner, 2, corner);
+
+      const label = h.name.toUpperCase();
+      const lw = measurePixelText(label, 1);
+      const lx = Math.max(4, Math.min(RW - lw - 12, Math.round(bx + (bw - lw) / 2) - 4));
+      const ly = Math.max(4, by - 14);
+      ctx.fillStyle = 'rgba(14, 24, 44, 0.88)';
+      ctx.fillRect(lx, ly, lw + 8, 12);
+      drawPixelText(ctx, label, lx + 4, ly + 3, 1, '#fce07a');
+    }
   }
 
   /**
@@ -3776,21 +4498,16 @@ export class EmakiEngine {
 
     const renderList: SortableDraw[] = [];
 
-    // 1. Ambient koi shimmer
+    // 1. Ambient VGA effects (koi, petals, snow, rain, fireflies, embers, dust, water shimmer)
     for (const eff of scene.ambientEffects ?? []) {
-      if (eff.type === 'koi') {
-        renderList.push({
-          sortY: 10,
-          draw: (c) => {
-            const kx = eff.x * 2 + Math.sin(this.elapsed * 0.7) * eff.rangeX * 2;
-            const ky = eff.y * 2 + Math.cos(this.elapsed * 0.5) * eff.rangeY * 2;
-            c.fillStyle = eff.color;
-            c.fillRect(Math.round(kx), Math.round(ky), 10, 4);
-            c.fillStyle = '#ffffff';
-            c.fillRect(Math.round(kx) + 2, Math.round(ky), 4, 2);
-          }
-        });
-      }
+      const sortY =
+        eff.type === 'koi'
+          ? 10
+          : eff.sortY ?? (eff.type === 'waterShimmer' ? 12 : 196);
+      renderList.push({
+        sortY,
+        draw: (c) => drawAmbientEffect(c, eff, this.elapsed)
+      });
     }
 
     // 2. Decomposed transparent occluder layers
@@ -3801,31 +4518,62 @@ export class EmakiEngine {
       });
     }
 
-    // 3. Declarative JSON scene entities (NPCs, animated props & pickable world items)
+    // 3. Declarative JSON scene entities (NPCs, stateful animated props & pickable world items)
+    // During a cutscene, skip any room entity whose id or spriteId is being performed by a cutscene actor.
+    const cutsceneActorIds = cutsceneActors ? new Set(cutsceneActors.keys()) : null;
+    const cutsceneActorSprites = cutsceneActors
+      ? new Set(Array.from(cutsceneActors.values()).map((a) => a.def.spriteId))
+      : null;
     for (const ent of scene.entities ?? []) {
       if (ent.visibleIfFlag && !this.flags[ent.visibleIfFlag]) continue;
       if (ent.hiddenIfFlag && this.flags[ent.hiddenIfFlag]) continue;
+      if (ent.condition && !this.evalCondition(ent.condition)) continue;
+      if (
+        cutsceneActors &&
+        (cutsceneActorIds?.has(ent.id) || cutsceneActorSprites?.has(ent.spriteId))
+      ) {
+        continue;
+      }
+      const rt = this.runtimeEntities.get(ent.id);
+      const ex = rt ? rt.x : ent.x;
+      const ey = rt ? rt.y : ent.y;
+      const esortY = rt ? rt.sortY : ent.sortY;
+      const efacing = rt ? rt.facing : ent.facing ?? 'right';
+      const stateDef = rt?.state ? ent.states?.[rt.state] : undefined;
       renderList.push({
-        sortY: ent.sortY,
+        sortY: esortY,
         draw: (c) => {
-          const activeSpriteId =
-            ent.frames && ent.frames.length > 0
-              ? ent.frames[
-                  Math.floor(this.elapsed / (ent.frameInterval ?? 0.35)) %
-                    ent.frames.length
-                ]
-              : ent.spriteId;
+          const frames = stateDef?.frames ?? ent.frames;
+          const interval = stateDef?.frameInterval ?? ent.frameInterval ?? 0.35;
+          const loop = stateDef?.loop ?? true;
+          const clock = stateDef ? rt?.stateTime ?? this.elapsed : this.elapsed;
+          let activeSpriteId = stateDef?.spriteId ?? ent.spriteId;
+          if (frames && frames.length > 0) {
+            const rawIdx = Math.floor(clock / Math.max(0.03, interval));
+            const idx = loop
+              ? rawIdx % frames.length
+              : Math.min(frames.length - 1, rawIdx);
+            activeSpriteId = frames[idx];
+          }
           const s = this.sprites.get(activeSpriteId) ?? this.sprites.get(ent.spriteId);
           if (!s) return;
           const th = ent.height;
           const tw = Math.round((s.w / s.h) * th);
-          const rx = Math.round(ent.x * 2);
-          const ry = Math.round(ent.y * 2);
+          const rx = Math.round(ex * 2);
+          const ry = Math.round(ey * 2);
           if (ent.shadow) {
             c.fillStyle = 'rgba(0,0,0,0.3)';
             c.fillRect(rx - Math.round(tw * 0.42), ry - 3, Math.round(tw * 0.84), 4);
           }
-          c.drawImage(s.canvas, Math.round(rx - tw / 2), Math.round(ry - th), tw, th);
+          if (efacing === 'left') {
+            c.save();
+            c.translate(rx, ry);
+            c.scale(-1, 1);
+            c.drawImage(s.canvas, Math.round(-tw / 2), Math.round(-th), tw, th);
+            c.restore();
+          } else {
+            c.drawImage(s.canvas, Math.round(rx - tw / 2), Math.round(ry - th), tw, th);
+          }
 
           // Occasional hard-edged pixel sparkle: a flash frame or two, then dark again.
           const glint = ent.glint;
@@ -3834,8 +4582,8 @@ export class EmakiEngine {
             const frameInterval = Math.max(0.04, glint.frameInterval ?? 0.12);
             const delay = Math.max(0, glint.delay ?? 0.5);
             // Desynchronise items so a scene full of them never blinks in unison.
-            const phase = ((ent.x * 7 + ent.y * 13) % 100) / 100;
-            const cycle = (this.elapsed + phase * period) % period - delay;
+            const phase = ((ex * 7 + ey * 13) % 100) / 100;
+            const cycle = ((this.elapsed + phase * period) % period) - delay;
             const window = frameInterval * glint.sprites.length;
             if (cycle >= 0 && cycle < window) {
               const frame = Math.min(
@@ -3862,28 +4610,34 @@ export class EmakiEngine {
       for (const entry of this.cutsceneActorDraws(cutsceneActors, maps)) renderList.push(entry);
     }
 
-    // 4. Player actor (data-driven sprites, height, head-centroid pivot, smoothed scale)
+    // 4. Player actor (data-driven sprites, 4-way facing, named animations, head-centroid pivot, smoothed scale)
     const pl = this.player;
     if (!cutsceneActors) renderList.push({
       sortY: pl.y,
       draw: (c) => {
         const pDef = this.manifest.player;
         const bend = pDef.bendSprites;
-        const spriteId =
-          pl.bendTimer > 0 && bend && bend.length > 0
-            ? bend[Math.min(pl.bendFrame, bend.length - 1)]
-            : pl.walking
-            ? pDef.walkSprites[pl.walkFrame % pDef.walkSprites.length]
-            : pDef.idleSprite;
+        let spriteId: string;
+        if (pl.anim && pl.anim.frames.length > 0) {
+          spriteId = pl.anim.frames[Math.min(pl.anim.frame, pl.anim.frames.length - 1)];
+        } else if (pl.bendTimer > 0 && bend && bend.length > 0) {
+          spriteId = bend[Math.min(pl.bendFrame, bend.length - 1)];
+        } else if (pl.walking) {
+          const walkSet = this.getWalkSpritesForFacing(pl.facing);
+          spriteId = walkSet[pl.walkFrame % walkSet.length];
+        } else {
+          spriteId = this.getIdleSpriteForFacing(pl.facing);
+        }
         const s = this.sprites.get(spriteId) ?? this.sprites.get(pDef.idleSprite);
         const sc = pl.scale;
         const bob = pl.walking && pl.walkFrame % 2 === 1 ? -1 : 0;
+        const mirrorX = pl.facing === 'left';
 
         c.save();
         c.translate(Math.round(pl.x * 2), Math.round(pl.y * 2));
         c.fillStyle = 'rgba(0,0,0,0.32)';
         c.fillRect(Math.round(-13 * sc), -3, Math.round(26 * sc), 5);
-        c.scale(pl.facing === 'left' ? -sc : sc, sc);
+        c.scale(mirrorX ? -sc : sc, sc);
 
         if (s) {
           const fit = this.spriteFit(s, pDef.baseHeight);
@@ -4150,7 +4904,11 @@ export class EmakiEngine {
         this.sprites.drawCentered(ctx, item.spriteId, ix, iy, 84, 48, 36);
         const rx = this.mouse.x * 2;
         const ry = this.mouse.y * 2;
-        if (rx >= ix && rx <= ix + 84 && ry >= iy && ry <= iy + 48) {
+        if (this.inventoryCombineId === itemId) {
+          ctx.strokeStyle = '#6cf098';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ix + 1, iy + 1, 82, 46);
+        } else if (rx >= ix && rx <= ix + 84 && ry >= iy && ry <= iy + 48) {
           hoveredItem = item;
           ctx.strokeStyle = '#ffe58f';
           ctx.strokeRect(ix + 1, iy + 1, 82, 46);
@@ -4207,16 +4965,22 @@ export class EmakiEngine {
     ctx.strokeRect(px - pad + 4, py - pad + 4, size + pad * 2 - 8, size + pad * 2 - 8);
 
     if (d.portrait) {
-      // Pick the mouth frame that exists for this portrait
+      // Pick the mouth frame (or periodic eye blink when idle/between syllables)
       let spriteId = d.portrait;
-      if (d.mouthFrame >= 1 && this.sprites.has(`${d.portrait}_t1`)) {
-        spriteId = `${d.portrait}_t1`;
-      }
-      if (
-        d.mouthFrame >= 2 &&
-        this.sprites.has(`${d.portrait}_t2`)
-      ) {
-        spriteId = `${d.portrait}_t2`;
+      const blinkCycle = this.elapsed % 4.2;
+      const isBlinking =
+        d.mouthFrame === 0 &&
+        blinkCycle > 4.04 &&
+        this.sprites.has(`${d.portrait}_blink`);
+      if (isBlinking) {
+        spriteId = `${d.portrait}_blink`;
+      } else {
+        if (d.mouthFrame >= 1 && this.sprites.has(`${d.portrait}_t1`)) {
+          spriteId = `${d.portrait}_t1`;
+        }
+        if (d.mouthFrame >= 2 && this.sprites.has(`${d.portrait}_t2`)) {
+          spriteId = `${d.portrait}_t2`;
+        }
       }
       this.sprites.drawPortrait(ctx, spriteId, px, py, size);
     }
@@ -4610,14 +5374,14 @@ export class EmakiEngine {
     ctx.strokeRect(x + 16, y + 76, w - 32, 172);
 
     if (this.modalTab === 'settings') {
-      const col1 = x + 32;
-      const col2 = x + 244;
-      const bw = 180;
-      const bh = 24;
+      const col1 = x + 28;
+      const col2 = x + 240;
+      const bw = 188;
+      const bh = 22;
 
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 86, w: bw, h: bh },
+        { x: col1, y: y + 84, w: bw, h: bh },
         `MUSIC: ${this.settings.musicEnabled ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -4629,7 +5393,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 86, w: bw, h: bh },
+        { x: col2, y: y + 84, w: bw, h: bh },
         `SFX: ${this.settings.sfxEnabled ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -4641,7 +5405,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 114, w: bw, h: bh },
+        { x: col1, y: y + 110, w: bw, h: bh },
         `TALKING HEADS: ${this.settings.talkingHeads ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -4653,7 +5417,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 114, w: bw, h: bh },
+        { x: col2, y: y + 110, w: bw, h: bh },
         `TEXT: ${this.settings.showDialogueText ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -4666,7 +5430,7 @@ export class EmakiEngine {
       const eraOrder: SynthEra[] = ['adlib', 'mt32', 'pc98'];
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 142, w: bw, h: bh },
+        { x: col1, y: y + 136, w: bw, h: bh },
         `SYNTH: ${this.settings.synthEra.toUpperCase()}`,
         false,
         () => {
@@ -4679,11 +5443,11 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 142, w: bw, h: bh },
-        `TOP BAR: ${this.settings.autoHideTopBar ? 'AUTO-HIDE' : 'PINNED'}`,
+        { x: col2, y: y + 136, w: bw, h: bh },
+        `VOICE FLOW: ${this.settings.autoAdvanceVoice !== false ? 'AUTO' : 'CLICK'}`,
         false,
         () => {
-          this.settings.autoHideTopBar = !this.settings.autoHideTopBar;
+          this.settings.autoAdvanceVoice = this.settings.autoAdvanceVoice === false;
           this.applySettings();
           this.audio.playSfx('click');
         }
@@ -4691,7 +5455,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 170, w: bw, h: bh },
+        { x: col1, y: y + 162, w: bw, h: bh },
         `LIGHT: ${this.settings.twilightMode ? 'TWILIGHT' : 'DAY'}`,
         false,
         () => {
@@ -4703,11 +5467,11 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 170, w: bw, h: bh },
-        `CRT: ${this.settings.crtEnabled ? 'ON' : 'OFF'}`,
+        { x: col2, y: y + 162, w: bw, h: bh },
+        `BAR: ${this.settings.autoHideTopBar ? 'AUTO-HIDE' : 'PINNED'}`,
         false,
         () => {
-          this.settings.crtEnabled = !this.settings.crtEnabled;
+          this.settings.autoHideTopBar = !this.settings.autoHideTopBar;
           this.applySettings();
           this.audio.playSfx('click');
         }
@@ -4720,7 +5484,7 @@ export class EmakiEngine {
           : this.settings.debugLayer.toUpperCase();
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 198, w: bw, h: bh },
+        { x: col1, y: y + 188, w: bw, h: bh },
         `LAYER: ${debugName}`,
         false,
         () => {
@@ -4733,42 +5497,106 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 198, w: bw, h: bh },
-        'RESTORE SAVED GAME',
-        !this.saves.hasAnySave(),
+        { x: col2, y: y + 188, w: bw, h: bh },
+        `CRT: ${this.settings.crtEnabled ? 'ON' : 'OFF'}`,
+        false,
         () => {
-          this.modalTab = 'saves';
+          this.settings.crtEnabled = !this.settings.crtEnabled;
+          this.applySettings();
           this.audio.playSfx('click');
         }
       );
+
+      // Channel volume steppers (0% -> 25% -> 50% -> 75% -> 100%)
+      const stepVol = (cur: number | undefined, def: number): number => {
+        const pct = Math.round((cur ?? def) * 4);
+        return ((pct + 1) % 5) / 4;
+      };
+      const volRowY = y + 216;
+      const vw = 95;
+      const vols: Array<{
+        lbl: string;
+        val: number;
+        onStep: () => void;
+      }> = [
+        {
+          lbl: 'MUS',
+          val: this.settings.musicVolume ?? 0.6,
+          onStep: () => {
+            this.settings.musicVolume = stepVol(this.settings.musicVolume, 0.6);
+            this.applySettings();
+          }
+        },
+        {
+          lbl: 'VOX',
+          val: this.settings.voiceVolume ?? 0.85,
+          onStep: () => {
+            this.settings.voiceVolume = stepVol(this.settings.voiceVolume, 0.85);
+            this.applySettings();
+          }
+        },
+        {
+          lbl: 'SFX',
+          val: this.settings.sfxVolume ?? 0.7,
+          onStep: () => {
+            this.settings.sfxVolume = stepVol(this.settings.sfxVolume, 0.7);
+            this.applySettings();
+          }
+        },
+        {
+          lbl: 'AMB',
+          val: this.settings.ambientVolume ?? 0.6,
+          onStep: () => {
+            this.settings.ambientVolume = stepVol(this.settings.ambientVolume, 0.6);
+            this.applySettings();
+          }
+        }
+      ];
+      vols.forEach((v, idx) => {
+        this.drawBevelButton(
+          ctx,
+          { x: col1 + idx * (vw + 6), y: volRowY, w: vw, h: 22 },
+          `${v.lbl} ${Math.round(v.val * 100)}%`,
+          false,
+          () => {
+            v.onStep();
+            this.audio.playSfx('click');
+          }
+        );
+      });
     } else if (this.modalTab === 'saves') {
-      // SAVE / LOAD TAB — 3 persistent slots + JSON Export/Import
+      // SAVE / LOAD TAB — 12 persistent named slots (paginated 3/page) + JSON Export/Import
       const slots = this.saves.listSlots();
-      for (let i = 0; i < slots.length; i++) {
-        const slotNum = i + 1;
-        const rowY = y + 86 + i * 38;
-        const data = slots[i];
+      const perPage = 3;
+      const totalPages = Math.max(1, Math.ceil(slots.length / perPage));
+      this.savePage = Math.max(0, Math.min(totalPages - 1, this.savePage));
+      const start = this.savePage * perPage;
+
+      for (let i = 0; i < perPage && start + i < slots.length; i++) {
+        const slotNum = start + i + 1;
+        const rowY = y + 84 + i * 36;
+        const data = slots[start + i];
 
         ctx.fillStyle = '#2d364d';
-        ctx.fillRect(x + 24, rowY, w - 48, 32);
+        ctx.fillRect(x + 24, rowY, w - 48, 30);
         ctx.strokeStyle = '#566280';
         ctx.lineWidth = 1;
-        ctx.strokeRect(x + 24, rowY, w - 48, 32);
+        ctx.strokeRect(x + 24, rowY, w - 48, 30);
 
         ctx.font = 'bold 12px monospace';
         ctx.fillStyle = '#fce07a';
-        ctx.fillText(`SLOT ${slotNum}`, x + 32, rowY + 14);
+        ctx.fillText(`SLOT ${slotNum}`, x + 32, rowY + 13);
 
         ctx.font = '11px monospace';
         ctx.fillStyle = data ? '#e2e6f0' : '#8590a8';
         const summary = data
-          ? `${data.sceneName} (${data.score}/${data.maxScore})`
+          ? (data.label ?? `${data.sceneName} (${data.score}/${data.maxScore})`).slice(0, 32)
           : 'Empty Slot';
-        ctx.fillText(summary, x + 32, rowY + 27);
+        ctx.fillText(summary, x + 32, rowY + 25);
 
         this.drawBevelButton(
           ctx,
-          { x: x + w - 166, y: rowY + 4, w: 64, h: 24 },
+          { x: x + w - 166, y: rowY + 3, w: 64, h: 24 },
           this.uiLabel('save', 'SAVE'),
           this.mode !== 'playing',
           () => {
@@ -4781,7 +5609,7 @@ export class EmakiEngine {
 
         this.drawBevelButton(
           ctx,
-          { x: x + w - 96, y: rowY + 4, w: 64, h: 24 },
+          { x: x + w - 96, y: rowY + 3, w: 64, h: 24 },
           'LOAD',
           !data,
           () => {
@@ -4790,10 +5618,34 @@ export class EmakiEngine {
         );
       }
 
-      // Export / Import portable .JSON save file buttons
+      // Page navigation + Export / Import portable .JSON save file
+      const navY = y + 194;
       this.drawBevelButton(
         ctx,
-        { x: x + 24, y: y + 204, w: 196, h: 28 },
+        { x: x + 24, y: navY, w: 64, h: 22 },
+        '< PREV',
+        this.savePage <= 0,
+        () => {
+          this.savePage = Math.max(0, this.savePage - 1);
+          this.audio.playSfx('click');
+        }
+      );
+      const pgLabel = `PAGE ${this.savePage + 1}/${totalPages}`;
+      drawPixelText(ctx, pgLabel, x + 98, navY + 7, 1, '#fce07a');
+      this.drawBevelButton(
+        ctx,
+        { x: x + 162, y: navY, w: 64, h: 22 },
+        'NEXT >',
+        this.savePage >= totalPages - 1,
+        () => {
+          this.savePage = Math.min(totalPages - 1, this.savePage + 1);
+          this.audio.playSfx('click');
+        }
+      );
+
+      this.drawBevelButton(
+        ctx,
+        { x: x + 24, y: y + 220, w: 196, h: 22 },
         'EXPORT SAVE .JSON',
         this.mode !== 'playing',
         () => {
@@ -4805,7 +5657,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: x + 236, y: y + 204, w: 196, h: 28 },
+        { x: x + 236, y: y + 220, w: 196, h: 22 },
         'IMPORT SAVE .JSON',
         false,
         () => {
@@ -4821,62 +5673,128 @@ export class EmakiEngine {
         }
       );
     } else if (this.modalTab === 'journal') {
-      // Data-driven Progress Badges + Visited Scene Fast Travel!
-      ctx.font = 'bold 12px monospace';
-      ctx.fillStyle = '#fce07a';
-      ctx.fillText(
-        `CURRENT LOCATION: ${this.currentScene?.name ?? 'Unknown'}`,
-        x + 26,
-        y + 96
+      // Sub-tabs: QUEST & MAP | DIALOGUE LOG (KQ6 clue recall)
+      this.drawBevelButton(
+        ctx,
+        { x: x + 24, y: y + 82, w: 120, h: 20 },
+        'QUEST & MAP',
+        false,
+        () => {
+          this.journalSubTab = 'map';
+          this.audio.playSfx('click');
+        },
+        this.journalSubTab === 'map'
+      );
+      this.drawBevelButton(
+        ctx,
+        { x: x + 150, y: y + 82, w: 132, h: 20 },
+        `DIALOGUE (${this.state.journal.length})`,
+        false,
+        () => {
+          this.journalSubTab = 'log';
+          this.journalScroll = Math.max(0, this.state.journal.length - 4);
+          this.audio.playSfx('click');
+        },
+        this.journalSubTab === 'log'
       );
 
-      if (this.manifest.progressBadges && this.manifest.progressBadges.length > 0) {
-        ctx.fillStyle = '#c8d2e8';
+      if (this.journalSubTab === 'log') {
+        const entries = this.state.journal;
+        const perView = 4;
+        const maxScroll = Math.max(0, entries.length - perView);
+        this.journalScroll = Math.max(0, Math.min(maxScroll, this.journalScroll));
+        if (entries.length === 0) {
+          ctx.font = '12px monospace';
+          ctx.fillStyle = '#9aa8c4';
+          ctx.fillText('No dialogue recorded yet.', x + 28, y + 128);
+        } else {
+          const slice = entries.slice(this.journalScroll, this.journalScroll + perView);
+          slice.forEach((entry, idx) => {
+            const ey = y + 112 + idx * 28;
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = '#fce07a';
+            ctx.fillText(`${entry.speaker.toUpperCase()} (${entry.sceneName}):`, x + 26, ey);
+            ctx.font = '11px monospace';
+            ctx.fillStyle = '#e8e4d4';
+            const clipped =
+              entry.text.length > 56 ? entry.text.slice(0, 55) + '...' : entry.text;
+            ctx.fillText(clipped, x + 26, ey + 13);
+          });
+        }
+        if (entries.length > perView) {
+          this.drawBevelButton(
+            ctx,
+            { x: x + 26, y: y + 222, w: 66, h: 20 },
+            'OLDER',
+            this.journalScroll <= 0,
+            () => {
+              this.journalScroll = Math.max(0, this.journalScroll - 2);
+              this.audio.playSfx('click');
+            }
+          );
+          this.drawBevelButton(
+            ctx,
+            { x: x + 100, y: y + 222, w: 66, h: 20 },
+            'NEWER',
+            this.journalScroll >= maxScroll,
+            () => {
+              this.journalScroll = Math.min(maxScroll, this.journalScroll + 2);
+              this.audio.playSfx('click');
+            }
+          );
+        }
+      } else {
+        // Data-driven Progress Badges + Visited Scene Fast Travel!
+        ctx.font = 'bold 11px monospace';
+        ctx.fillStyle = '#fce07a';
         ctx.fillText(
-          this.manifest.ui.progressLabel ?? 'PROGRESS:',
+          `LOCATION: ${this.currentScene?.name ?? 'Unknown'}`,
           x + 26,
           y + 116
         );
-        this.manifest.progressBadges.forEach((b, idx) => {
-          const earned = Boolean(this.flags[b.flag]);
-          const bx = x + 26 + idx * 100;
-          const by = y + 124;
-          ctx.fillStyle = earned ? '#5c4b22' : '#2a3142';
-          ctx.fillRect(bx, by, 92, 24);
-          ctx.strokeStyle = earned ? '#fce07a' : '#4a546e';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(bx, by, 92, 24);
-          ctx.font = 'bold 11px monospace';
-          ctx.fillStyle = earned ? '#fce07a' : '#6e7894';
-          const lbl = earned ? `* ${b.label}` : b.label;
-          ctx.fillText(lbl, bx + 8, by + 16);
+
+        if (this.manifest.progressBadges && this.manifest.progressBadges.length > 0) {
+          this.manifest.progressBadges.forEach((b, idx) => {
+            const earned = Boolean(this.flags[b.flag]);
+            const bx = x + 26 + idx * 100;
+            const by = y + 124;
+            ctx.fillStyle = earned ? '#5c4b22' : '#2a3142';
+            ctx.fillRect(bx, by, 92, 22);
+            ctx.strokeStyle = earned ? '#fce07a' : '#4a546e';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(bx, by, 92, 22);
+            ctx.font = 'bold 11px monospace';
+            ctx.fillStyle = earned ? '#fce07a' : '#6e7894';
+            const lbl = earned ? `* ${b.label}` : b.label;
+            ctx.fillText(lbl, bx + 8, by + 15);
+          });
+        }
+
+        ctx.font = 'bold 11px monospace';
+        ctx.fillStyle = '#c8d2e8';
+        ctx.fillText('FAST TRAVEL (VISITED LOCATIONS):', x + 26, y + 164);
+
+        const allSceneIds = Object.keys(this.manifest.scenes);
+        const visited = allSceneIds.filter(
+          (id) => this.visitedScenes.has(id) || Boolean(this.flags[`visited_${id}`])
+        );
+        visited.slice(0, 8).forEach((sid, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          const label = this.manifest.sceneNames?.[sid] ?? sid;
+          this.drawBevelButton(
+            ctx,
+            { x: x + 26 + col * 204, y: y + 172 + row * 18, w: 196, h: 16 },
+            label.slice(0, 24),
+            sid === this.currentScene?.id,
+            () => {
+              this.settingsOpen = false;
+              this.audio.playSfx('click');
+              void this.transitionToSceneAsync(sid);
+            }
+          );
         });
       }
-
-      ctx.font = 'bold 11px monospace';
-      ctx.fillStyle = '#c8d2e8';
-      ctx.fillText('FAST TRAVEL (VISITED LOCATIONS):', x + 26, y + 168);
-
-      const allSceneIds = Object.keys(this.manifest.scenes);
-      const visited = allSceneIds.filter(
-        (id) => this.visitedScenes.has(id) || Boolean(this.flags[`visited_${id}`])
-      );
-      visited.slice(0, 8).forEach((sid, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const label = this.manifest.sceneNames?.[sid] ?? sid;
-        this.drawBevelButton(
-          ctx,
-          { x: x + 26 + col * 204, y: y + 174 + row * 17, w: 196, h: 15 },
-          label.slice(0, 24),
-          sid === this.currentScene?.id,
-          () => {
-            this.settingsOpen = false;
-            this.audio.playSfx('click');
-            void this.transitionToSceneAsync(sid);
-          }
-        );
-      });
     }
 
     // Bottom modal actions: QUIT (Main Menu), RESTART, CLOSE
@@ -5553,8 +6471,11 @@ export class EmakiEngine {
     maxScore: number;
     inventory: string[];
     flags: Record<string, boolean>;
+    vars: Record<string, number>;
     verb: Verb;
-    player: { x: number; y: number; facing: string; walking: boolean };
+    inset: string | null;
+    journalCount: number;
+    player: { x: number; y: number; facing: string; walking: boolean; scale: number };
     dialogue: { speaker?: string; text: string; choices: string[]; awaiting: boolean } | null;
     scriptRunning: boolean;
     visited: string[];
@@ -5567,12 +6488,16 @@ export class EmakiEngine {
       maxScore: this.manifest.maxScore,
       inventory: [...this.inventory],
       flags: { ...this.flags },
+      vars: { ...this.state.vars },
       verb: this.currentVerb,
+      inset: this.inset.activeId,
+      journalCount: this.state.journal.length,
       player: {
         x: Math.round(this.player.x * 10) / 10,
         y: Math.round(this.player.y * 10) / 10,
         facing: this.player.facing,
-        walking: this.player.walking
+        walking: this.player.walking,
+        scale: Math.round(this.player.scale * 100) / 100
       },
       dialogue: d
         ? {
@@ -5585,6 +6510,37 @@ export class EmakiEngine {
       scriptRunning: this.scripts.active,
       visited: Array.from(this.visitedScenes)
     };
+  }
+
+  /** Run declarative actions directly (QA / automated feature tests). */
+  public debugRunActions(actions: ActionDef[]): void {
+    this.runActions(actions);
+  }
+
+  /** Trigger a verb directly on the protagonist (QA). */
+  public debugSelfVerb(verb: Verb, itemId?: string): void {
+    if (itemId) this.selectedItemId = itemId;
+    this.executePlayerVerb(verb);
+  }
+
+  /** Test item-on-item combining directly (QA). */
+  public debugCombine(firstId: string, secondId: string): boolean {
+    const a = this.manifest.items[firstId];
+    const b = this.manifest.items[secondId];
+    const actions = b?.onUseItem?.[firstId] ?? a?.onUseItem?.[secondId];
+    if (!actions || actions.length === 0) return false;
+    this.runActions(actions);
+    return true;
+  }
+
+  /** Open or close an inset modal (QA). */
+  public debugInset(insetId: string | null): void {
+    if (!insetId) {
+      this.inset.close();
+      return;
+    }
+    const def = this.manifest.insets?.[insetId];
+    if (def) this.inset.open(insetId, def, (p) => this.resolveGameUrl(p));
   }
 
   /** Jump into a scene at an exact spot (QA / authoring). */

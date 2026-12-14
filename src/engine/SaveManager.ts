@@ -2,7 +2,7 @@ import { EngineSettings, SaveFile } from './schema';
 
 export class SaveManager {
   private prefix: string;
-  public readonly slotCount = 3;
+  public readonly slotCount = 12;
 
   constructor(storagePrefix: string) {
     this.prefix = storagePrefix;

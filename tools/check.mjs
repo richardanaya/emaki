@@ -204,6 +204,10 @@ function walkActions(actions, path, visit) {
       walkActions(act.else, here + ".else", visit);
     } else if (act.type === "parallel") {
       walkActions(act.actions, here + ".actions", visit);
+    } else if (act.type === "cycle" || act.type === "random") {
+      (act.choices ?? []).forEach((branch, bi) =>
+        walkActions(branch, `${here}.choices[${bi}]`, visit)
+      );
     } else if (act.type === "say") {
       (act.choices ?? []).forEach((c, ci) =>
         walkActions(c.actions, `${here}.choices[${ci}].actions`, visit)
@@ -221,14 +225,27 @@ function walkActions(actions, path, visit) {
   });
 }
 
-/** Every action list reachable from a scene (hotspots, entities, onEnter...). */
+/** Collect all flag/item/scene refs inside a possibly-nested ConditionDef. */
+function collectConditionRefs(cond, flagsRead, itemsRequired) {
+  if (!cond || typeof cond !== "object") return;
+  if (cond.flag) flagsRead.add(cond.flag);
+  if (cond.notFlag) flagsRead.add(cond.notFlag);
+  if (cond.hasItem) itemsRequired.add(cond.hasItem);
+  if (cond.notHasItem) itemsRequired.add(cond.notHasItem);
+  if (Array.isArray(cond.all)) cond.all.forEach((c) => collectConditionRefs(c, flagsRead, itemsRequired));
+  if (Array.isArray(cond.any)) cond.any.forEach((c) => collectConditionRefs(c, flagsRead, itemsRequired));
+  if (cond.not) collectConditionRefs(cond.not, flagsRead, itemsRequired);
+}
+
+/** Every action list reachable from a scene (hotspots, triggers, onEnter...). */
 function sceneActionLists(scene) {
   const out = [];
+  if (scene.onFirstEnter) out.push(["onFirstEnter", scene.onFirstEnter]);
   if (scene.onEnter) out.push(["onEnter", scene.onEnter]);
-  for (const entity of scene.entities ?? []) {
-    // entities carry no actions today, but keep the seam for future ones
-    void entity;
-  }
+  if (scene.onRestore) out.push(["onRestore", scene.onRestore]);
+  (scene.triggers ?? []).forEach((tr, i) => {
+    if (tr.onEnter) out.push([`triggers[${i}](${tr.id ?? "?"}).onEnter`, tr.onEnter]);
+  });
   (scene.hotspots ?? []).forEach((h, i) => {
     const base = `hotspots[${i}](${h.id ?? "?"})`;
     for (const key of ["onWalk", "onLook", "onHand", "onTalk", "onFlirt"]) {
@@ -246,11 +263,13 @@ function sceneActionLists(scene) {
 
 /* ------------------------------------------------------------------ validate */
 
-const CONTAINER_ACTIONS = new Set(["say", "if", "parallel", "cutscene"]);
+const CONTAINER_ACTIONS = new Set(["say", "if", "parallel", "cutscene", "cycle", "random"]);
 const ACTION_TYPES = new Set([
-  "say", "addScore", "giveItem", "removeItem", "setFlag", "playSound", "changeScene",
-  "if", "walkTo", "die", "victory", "closeDialogue", "cutscene", "quitToTitle",
-  "wait", "parallel"
+  "say", "addScore", "giveItem", "removeItem", "setFlag", "setVar", "incVar",
+  "playSound", "playMusic", "playAmbient", "shake", "playAnim",
+  "setEntityState", "moveEntity", "openInset", "closeInset", "cycle", "random",
+  "changeScene", "if", "walkTo", "die", "victory", "closeDialogue", "cutscene",
+  "quitToTitle", "wait", "parallel"
 ]);
 const HOTSPOT_KINDS = new Set(["person", "object", "exit"]);
 
@@ -304,9 +323,18 @@ function validateGame(slug) {
   };
   const player = manifest.player ?? {};
   needSprite("game.json player.idleSprite", player.idleSprite);
+  needSprite("game.json player.idleUpSprite", player.idleUpSprite);
+  needSprite("game.json player.idleDownSprite", player.idleDownSprite);
   needSprite("game.json player.portraitSprite", player.portraitSprite);
   (player.walkSprites ?? []).forEach((s, i) => needSprite(`game.json player.walkSprites[${i}]`, s));
+  (player.walkUpSprites ?? []).forEach((s, i) => needSprite(`game.json player.walkUpSprites[${i}]`, s));
+  (player.walkDownSprites ?? []).forEach((s, i) => needSprite(`game.json player.walkDownSprites[${i}]`, s));
   (player.bendSprites ?? []).forEach((s, i) => needSprite(`game.json player.bendSprites[${i}]`, s));
+  for (const [animName, anim] of Object.entries(player.animations ?? {})) {
+    (anim?.frames ?? []).forEach((s, i) =>
+      needSprite(`game.json player.animations.${animName}.frames[${i}]`, s)
+    );
+  }
   if ((player.walkSprites ?? []).length === 0) report.warn("game.json player", "no walk frames");
 
   // ---- items
@@ -332,9 +360,39 @@ function validateGame(slug) {
   // ---- audio
   const sfxKeys = new Set(Object.keys(manifest.audio?.sfx ?? {}));
   const musicKeys = new Set(Object.keys(manifest.audio?.music ?? {}));
-  for (const [kind, table] of [["sfx", manifest.audio?.sfx], ["music", manifest.audio?.music]]) {
+  const ambientKeys = new Set(Object.keys(manifest.audio?.ambient ?? {}));
+  for (const [kind, table] of [
+    ["sfx", manifest.audio?.sfx],
+    ["music", manifest.audio?.music],
+    ["ambient", manifest.audio?.ambient]
+  ]) {
     for (const [key, path] of Object.entries(table ?? {})) {
       if (!fileExists(path)) report.error(`game.json audio.${kind}.${key}`, `missing file ${path}`);
+    }
+  }
+  if (player.footstepSound && !sfxKeys.has(player.footstepSound)) {
+    report.error("game.json player.footstepSound", `unknown sfx "${player.footstepSound}"`);
+  }
+
+  // ---- insets (closeups, books, maps)
+  const insetIds = new Set(Object.keys(manifest.insets ?? {}));
+  for (const [id, inset] of Object.entries(manifest.insets ?? {})) {
+    if (!inset || !["closeup", "book", "map"].includes(inset.kind)) {
+      report.error(`game.json insets.${id}`, `unknown inset kind "${inset?.kind}"`);
+      continue;
+    }
+    if ((inset.kind === "closeup" || inset.kind === "map") && inset.background) {
+      const bg = String(inset.background);
+      if (!spriteIds.has(bg.replace(/^sprite:/, "")) && !fileExists(bg)) {
+        report.error(`game.json insets.${id}.background`, `missing file or sprite ${bg}`);
+      }
+    }
+    if (inset.kind === "book") {
+      (inset.pages ?? []).forEach((pg, pi) => {
+        if (pg.image && !spriteIds.has(String(pg.image).replace(/^sprite:/, "")) && !fileExists(pg.image)) {
+          report.error(`game.json insets.${id}.pages[${pi}].image`, `missing file or sprite ${pg.image}`);
+        }
+      });
     }
   }
 
@@ -431,7 +489,25 @@ function validateGame(slug) {
       else if (!fileExists(l.url)) report.error(at(`assets.layers[${i}].url`), `missing file ${l.url}`);
       if (typeof l.sortY !== "number") report.error(at(`assets.layers[${i}]`), "has no sortY");
     });
-    if (!scene.assets?.walkmask) stats.scenesWithoutWalkmask++;
+    // per-scene local sprites
+    const localSpriteIds = new Set(spriteIds);
+    for (const [sid, sdef] of Object.entries(scene.sprites ?? {})) {
+      localSpriteIds.add(sid);
+      if (!sdef?.url) report.error(at(`sprites.${sid}`), "has no url");
+      else if (!fileExists(sdef.url)) report.error(at(`sprites.${sid}`), `missing file ${sdef.url}`);
+    }
+    const needSceneSprite = (where, id) => {
+      if (id === undefined || id === null || id === "" || id === "player") return;
+      if (!localSpriteIds.has(id)) report.error(where, `unknown sprite "${id}"`);
+    };
+    if (scene.ambientAudio && !ambientKeys.has(scene.ambientAudio) && !sfxKeys.has(scene.ambientAudio)) {
+      report.error(at("ambientAudio"), `unknown ambient/sfx "${scene.ambientAudio}"`);
+    }
+    (scene.triggers ?? []).forEach((tr, ti) => {
+      if (!tr.id) report.error(at(`triggers[${ti}]`), "has no id");
+      if (tr.once) onceFlags.add(`trigger_${sceneId}_${tr.id}`);
+      collectConditionRefs(tr.condition, flagsRead, itemsRequired);
+    });
 
     // walk grid, if we can read the mask
     let grid = null;
@@ -503,15 +579,24 @@ function validateGame(slug) {
         if (t.condition?.hasItem) itemsRequired.add(t.condition.hasItem);
       });
     });
+    if (!scene.assets?.walkmask) stats.scenesWithoutWalkmask++;
+    const entityIds = new Set((scene.entities ?? []).map((e) => e.id).filter(Boolean));
     (scene.entities ?? []).forEach((e, i) => {
       const base = `entities[${i}](${e.id ?? "?"})`;
-      needSprite(at(base + ".spriteId"), e.spriteId);
-      (e.frames ?? []).forEach((s, fi) => needSprite(at(`${base}.frames[${fi}]`), s));
+      needSceneSprite(at(base + ".spriteId"), e.spriteId);
+      (e.frames ?? []).forEach((s, fi) => needSceneSprite(at(`${base}.frames[${fi}]`), s));
+      for (const [stName, st] of Object.entries(e.states ?? {})) {
+        if (st?.spriteId) needSceneSprite(at(`${base}.states.${stName}.spriteId`), st.spriteId);
+        (st?.frames ?? []).forEach((s, fi) =>
+          needSceneSprite(at(`${base}.states.${stName}.frames[${fi}]`), s)
+        );
+      }
       (e.glint?.sprites ?? []).forEach((s, si) =>
-        needSprite(at(`${base}.glint.sprites[${si}]`), s)
+        needSceneSprite(at(`${base}.glint.sprites[${si}]`), s)
       );
       if (e.visibleIfFlag) flagsRead.add(e.visibleIfFlag);
       if (e.hiddenIfFlag) flagsRead.add(e.hiddenIfFlag);
+      collectConditionRefs(e.condition, flagsRead, itemsRequired);
       if (typeof e.sortY !== "number") report.warn(at(base), "has no sortY (uses y)");
     });
 
@@ -565,11 +650,21 @@ function validateGame(slug) {
           onGrid({ x: act.x, y: act.y }, at(where));
         } else if (act.type === "playSound") {
           if (!sfxKeys.has(act.sound)) report.error(at(where), `unknown sfx "${act.sound}"`);
+        } else if (act.type === "playMusic") {
+          if (act.musicId && !musicKeys.has(act.musicId))
+            report.error(at(where), `unknown music "${act.musicId}"`);
+        } else if (act.type === "playAmbient") {
+          if (act.ambientId && !ambientKeys.has(act.ambientId) && !sfxKeys.has(act.ambientId))
+            report.error(at(where), `unknown ambient "${act.ambientId}"`);
+        } else if (act.type === "openInset") {
+          if (!insetIds.has(act.insetId))
+            report.error(at(where), `unknown inset "${act.insetId}"`);
+        } else if (act.type === "setEntityState" || act.type === "moveEntity") {
+          if (!entityIds.has(act.entityId))
+            report.warn(at(where), `unknown entity "${act.entityId}" in scene "${sceneId}"`);
         } else if (act.type === "if") {
           const c = act.condition ?? {};
-          if (c.flag) flagsRead.add(c.flag);
-          if (c.notFlag) flagsRead.add(c.notFlag);
-          if (c.hasItem) itemsRequired.add(c.hasItem);
+          collectConditionRefs(c, flagsRead, itemsRequired);
           if (!Object.keys(c).length) report.warn(at(where), "if with an empty condition");
         } else if (act.type === "wait") {
           if (typeof act.seconds !== "number") report.error(at(where), "wait has no seconds");
@@ -607,6 +702,93 @@ function validateGame(slug) {
 
     // duplicate say beats with no wait between them are a smell, not an error:
     // they now sequence correctly, but two lines back to back read as one paragraph
+  }
+
+  // ---- manifest-level actions (items, player self-hooks, insets)
+  const manifestActionLists = [];
+  for (const [id, item] of Object.entries(manifest.items ?? {})) {
+    if (item?.onLook) manifestActionLists.push([`game.json items.${id}.onLook`, item.onLook]);
+    if (item?.onUse) manifestActionLists.push([`game.json items.${id}.onUse`, item.onUse]);
+    if (item?.onTalk) manifestActionLists.push([`game.json items.${id}.onTalk`, item.onTalk]);
+    for (const [otherId, acts] of Object.entries(item?.onUseItem ?? {})) {
+      itemsRequired.add(otherId);
+      itemsRequired.add(id);
+      manifestActionLists.push([`game.json items.${id}.onUseItem.${otherId}`, acts]);
+    }
+  }
+  for (const key of ["onLook", "onHand", "onTalk", "onFlirt"]) {
+    if (player[key]) manifestActionLists.push([`game.json player.${key}`, player[key]]);
+  }
+  for (const [itemId, acts] of Object.entries(player.onUseItem ?? {})) {
+    itemsRequired.add(itemId);
+    manifestActionLists.push([`game.json player.onUseItem.${itemId}`, acts]);
+  }
+  for (const [id, inset] of Object.entries(manifest.insets ?? {})) {
+    if (inset?.onClose) manifestActionLists.push([`game.json insets.${id}.onClose`, inset.onClose]);
+    if (inset?.kind === "closeup") {
+      (inset.hotspots ?? []).forEach((h, hi) => {
+        collectConditionRefs(h.condition, flagsRead, itemsRequired);
+        for (const key of ["onLook", "onHand", "onTalk"]) {
+          if (h[key]) manifestActionLists.push([`game.json insets.${id}.hotspots[${hi}].${key}`, h[key]]);
+        }
+        for (const [itemId, acts] of Object.entries(h.onUseItem ?? {})) {
+          itemsRequired.add(itemId);
+          manifestActionLists.push([`game.json insets.${id}.hotspots[${hi}].onUseItem.${itemId}`, acts]);
+        }
+      });
+    } else if (inset?.kind === "map") {
+      (inset.pins ?? []).forEach((p, pi) => {
+        collectConditionRefs(p.condition, flagsRead, itemsRequired);
+        if (p.sceneId) {
+          sceneTargets.add(p.sceneId);
+          if (!sceneMap[p.sceneId]) report.error(`game.json insets.${id}.pins[${pi}]`, `unknown scene "${p.sceneId}"`);
+        }
+        if (p.actions) manifestActionLists.push([`game.json insets.${id}.pins[${pi}].actions`, p.actions]);
+      });
+    }
+  }
+  for (const [path, list] of manifestActionLists) {
+    walkActions(list, path, (act, where) => {
+      if (!act) {
+        report.error(where, "malformed action");
+        return;
+      }
+      stats.actions++;
+      if (!ACTION_TYPES.has(act.type)) {
+        report.error(where, `unknown action type "${act.type}"`);
+        return;
+      }
+      if (act.type === "say") {
+        if (!act.text) report.error(where, "say has no text");
+        if (act.audio && !fileExists(act.audio)) report.error(where, `missing voice file ${act.audio}`);
+        if (act.portrait) needSprite(where + ".portrait", act.portrait);
+        (act.choices ?? []).forEach((c) => collectConditionRefs(c.condition, flagsRead, itemsRequired));
+      } else if (act.type === "addScore") {
+        if (typeof act.points === "number") scoreAwards.push({ where, points: act.points, onceFlag: act.onceFlag });
+        if (act.onceFlag) onceFlags.add(act.onceFlag);
+      } else if (act.type === "giveItem") {
+        needItem(where, act.itemId);
+        itemsGiven.add(act.itemId);
+      } else if (act.type === "removeItem") {
+        needItem(where, act.itemId);
+        itemsRemoved.add(act.itemId);
+      } else if (act.type === "setFlag") {
+        if (act.key) flagsWritten.add(act.key);
+      } else if (act.type === "changeScene") {
+        if (act.sceneId) {
+          sceneTargets.add(act.sceneId);
+          if (!sceneMap[act.sceneId]) report.error(where, `unknown scene "${act.sceneId}"`);
+        }
+      } else if (act.type === "playSound") {
+        if (!sfxKeys.has(act.sound)) report.error(where, `unknown sfx "${act.sound}"`);
+      } else if (act.type === "playMusic") {
+        if (act.musicId && !musicKeys.has(act.musicId)) report.error(where, `unknown music "${act.musicId}"`);
+      } else if (act.type === "openInset") {
+        if (!insetIds.has(act.insetId)) report.error(where, `unknown inset "${act.insetId}"`);
+      } else if (act.type === "if") {
+        collectConditionRefs(act.condition, flagsRead, itemsRequired);
+      }
+    });
   }
 
   // ---- flags

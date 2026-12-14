@@ -18,7 +18,8 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
   if (m.introSlides) {
     m.introSlides = m.introSlides.map((s) => ({
       ...s,
-      backgroundUrl: resolvePath(gameBase, s.backgroundUrl)
+      backgroundUrl: resolvePath(gameBase, s.backgroundUrl),
+      audio: s.audio ? resolvePath(gameBase, s.audio) : undefined
     }));
   }
   if (m.bootScreens) {
@@ -38,6 +39,11 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
   }
   for (const key of Object.keys(m.audio.music)) {
     m.audio.music[key] = resolvePath(gameBase, m.audio.music[key]);
+  }
+  if (m.audio.ambient) {
+    for (const key of Object.keys(m.audio.ambient)) {
+      m.audio.ambient[key] = resolvePath(gameBase, m.audio.ambient[key]);
+    }
   }
   for (const key of Object.keys(m.scenes)) {
     m.scenes[key] = resolvePath(gameBase, m.scenes[key]);
