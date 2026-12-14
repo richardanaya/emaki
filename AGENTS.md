@@ -47,6 +47,36 @@ Every scene object (decomposed occluders, NPCs, ground items, and the player) mu
 
 ---
 
+## Auto-walk passages
+
+Some routes must never be trusted to the walk grid: the cliff stairs, a gatehouse throat, any spot split by a narrow gap. Author them per scene as a **bidirectional passage**:
+
+```json
+"autoWalk": [
+  {
+    "id": "cliff_stairs",
+    "a": { "x": 254, "y": 140 },
+    "b": { "x": 262, "y": 82 },
+    "radius": 22,
+    "lane": [
+      { "x": 262, "y": 132 },
+      { "x": 278, "y": 112 },
+      { "x": 292, "y": 94 },
+      { "x": 288, "y": 87 }
+    ]
+  }
+]
+```
+
+- `a` / `b` are the two mouths, `lane` is the authored route between them in **a → b order**. The same lane is walked backwards when the player travels the other way — never author two passages for one crossing.
+- `radius` (default `20`) is how close a click must land to a mouth to use the passage; `onLane` (default `16`) is how close the player must stand to the lane to count as being on it.
+- `Engine.walkTo` assembles the route as: smoothed BFS to the near mouth → the lane → smoothed BFS to the clicked point (`planPassageRoute` in `SceneMaps.ts`). Lane waypoints bypass the walk grid, so a lane may cross cells the mask cannot describe (stone treads, arch thresholds).
+- A click on a mouth from the far side rides the lane; standing on the lane and clicking anywhere past a mouth rides it out toward that mouth (that is what makes "click the beach from the top of the stairs" work with one click).
+- Keep `a` and `b` on the walkable mask so the BFS can reach them, and keep the lane on the visible treads / through the middle of the arch.
+- `pendingAction` (hotspot verbs, scene exits) still fires only at the last waypoint, and the hourglass/LOADING indicator stays up for the whole passage because `pathQueue` is never empty while auto-walking.
+
+**Path smoothing** (`SceneMaps.findPath`): A* over the 8-connected walk grid with a clearance toll (cells next to blocked ground cost extra, so routes avoid the surf line and rock edges), then a line-of-sight string-pull over walkable cells turns the 8-way staircase into 2–4 straight segments.
+
 ## 4. Sprites, Walk Cycles & Zero-Flicker Rendering
 
 - **Every character, NPC, ground item, and HUD/inventory icon must be generated with Nano Banana 3 (`background: "transparent"`, `output_format: "png"`)** — never hand-drawn placeholder rectangles.

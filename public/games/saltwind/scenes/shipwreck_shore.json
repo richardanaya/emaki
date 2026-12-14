@@ -1,0 +1,236 @@
+{
+  "id": "shipwreck_shore",
+  "name": "Shipwrecked Shore",
+  "scaleMode": "perspective",
+  "musicSynth": {
+    "preset": "adlib",
+    "scale": "dorian",
+    "tempo": 74,
+    "rootMidi": 52,
+    "mood": "serene",
+    "seed": 101,
+    "progression": [
+      0,
+      0,
+      5,
+      6
+    ],
+    "meter": 4,
+    "rhythm": "flow",
+    "texture": "arp"
+  },
+  "playerStart": {
+    "x": 146,
+    "y": 152,
+    "facing": "right"
+  },
+  "autoWalk": [
+    {
+      "id": "cliff_stairs",
+      "a": { "x": 254, "y": 140 },
+      "b": { "x": 262, "y": 82 },
+      "radius": 22,
+      "lane": [
+        { "x": 262, "y": 132 },
+        { "x": 270, "y": 122 },
+        { "x": 278, "y": 112 },
+        { "x": 286, "y": 102 },
+        { "x": 292, "y": 94 },
+        { "x": 288, "y": 87 },
+        { "x": 277, "y": 82 },
+        { "x": 266, "y": 82 }
+      ]
+    }
+  ],
+  "assets": {
+    "baseBg": "assets/scenes/shipwreck_shore_bg.png",
+    "walkmask": "assets/scenes/shipwreck_shore_walkmask.png"
+  },
+  "entities": [
+    {
+      "id": "ring_entity",
+      "spriteId": "item_ring",
+      "x": 122,
+      "y": 154,
+      "height": 14,
+      "sortY": 154,
+      "shadow": true,
+      "hiddenIfFlag": "got_ring",
+      "pulseGlow": {
+        "color": "rgba(255, 224, 120, 0.45)",
+        "radius": 10,
+        "speed": 2.5
+      }
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": {
+        "notFlag": "intro_shore_seen"
+      },
+      "then": [
+        {
+          "type": "setFlag",
+          "key": "intro_shore_seen",
+          "value": true
+        },
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "The storm has cast me ashore on the Saltwind Isle! My ship is ruined, yet the white castle gleams atop the cliffs. Something glints in the sand nearby.",
+          "audio": "assets/voice/v06_prince.mp3"
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "signet_ring",
+      "name": "Glinting Signet Ring",
+      "kind": "object",
+      "hiddenIfFlag": "got_ring",
+      "bounds": {
+        "x": 112,
+        "y": 140,
+        "w": 22,
+        "h": 22
+      },
+      "walkTo": {
+        "x": 134,
+        "y": 156
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Half-buried in the wet sand lies your golden Royal Signet Ring, washed free from the wreckage.",
+          "audio": "assets/voice/v00_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "setFlag",
+          "key": "got_ring",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "royal_ring"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
+        {
+          "type": "addScore",
+          "points": 20,
+          "onceFlag": "score_ring"
+        },
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "My Royal Signet Ring! Thank heavens the sea spared it.",
+          "audio": "assets/voice/v01_prince.mp3"
+        }
+      ]
+    },
+    {
+      "id": "wrecked_ship",
+      "name": "Wrecked Galleon",
+      "kind": "object",
+      "bounds": {
+        "x": 14,
+        "y": 46,
+        "w": 122,
+        "h": 84
+      },
+      "walkTo": {
+        "x": 106,
+        "y": 140
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The proud vessel that carried you across the sea now rests broken upon the shoals.",
+          "audio": "assets/voice/v02_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "She will never sail again. My destiny lies up those stone steps.",
+          "audio": "assets/voice/v03_prince.mp3"
+        }
+      ]
+    },
+    {
+      "id": "ocean_surf",
+      "name": "Deep Ocean Undertow",
+      "kind": "object",
+      "bounds": {
+        "x": 0,
+        "y": 130,
+        "w": 84,
+        "h": 70
+      },
+      "walkTo": {
+        "x": 118,
+        "y": 168
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Fierce riptides churn beneath the turquoise foam. Wading into those waters would surely be fatal.",
+          "audio": "assets/voice/v04_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "die",
+          "title": "SWEPT OUT TO SEA",
+          "message": "Ignoring the warnings of the churning surf, Alexander wades too far into the undertow. A towering wave pulls him beneath the foam — another cautionary tale for careless adventurers!"
+        }
+      ]
+    },
+    {
+      "id": "cliff_stairs",
+      "name": "Castle Cliff Steps",
+      "kind": "exit",
+      "bounds": {
+        "x": 236,
+        "y": 54,
+        "w": 66,
+        "h": 92
+      },
+      "walkTo": {
+        "x": 262,
+        "y": 82
+      },
+      "facing": "right",
+      "onWalk": [
+        {
+          "type": "changeScene",
+          "sceneId": "crown_courtyard",
+          "spawnX": 142,
+          "spawnY": 176,
+          "facing": "right"
+        }
+      ],
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Worn stone steps wind up the cliffside toward the Castle Saltwind.",
+          "audio": "assets/voice/v05_narrator.mp3"
+        }
+      ]
+    }
+  ]
+}

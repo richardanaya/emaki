@@ -98,7 +98,7 @@
       }
       .mobile-verb-row {
         display: grid;
-        grid-template-columns: repeat(7, 1fr);
+        grid-template-columns: repeat(6, 1fr);
         gap: 5px;
       }
       .m-btn {
@@ -202,17 +202,16 @@
     </div>
     <div class="status-strip">
       <span>
-        Click: interact | WASD / Arrows: walk | Right-click: cycle verb | 1-6: verbs | Esc: Options
+        Left-click: walk / act | Right-click: cycle tool | 1-6: tools | Esc: Options
       </span>
       <span>Emaki Adventure Engine</span>
     </div>
     <div id="mobile-controls" class="mobile-controls" aria-label="Touch Controls">
       <div class="mobile-verb-row">
         <button class="m-btn active" data-verb="walk" type="button">WALK</button>
+        <button class="m-btn" data-verb="hand" type="button">USE</button>
         <button class="m-btn" data-verb="look" type="button">LOOK</button>
-        <button class="m-btn" data-verb="hand" type="button">HAND</button>
         <button class="m-btn" data-verb="talk" type="button">TALK</button>
-        <button class="m-btn" data-verb="flirt" type="button">ACT</button>
         <button class="m-btn" data-action="bag" type="button">BAG</button>
         <button class="m-btn" data-action="settings" type="button">MENU</button>
       </div>

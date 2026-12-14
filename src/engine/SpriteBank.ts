@@ -9,13 +9,16 @@ export interface LoadedSprite {
 
 export class SpriteBank {
   private cache = new Map<string, LoadedSprite>();
+  private busts = new Set<string>();
 
   public async loadAll(defs: Record<string, SpriteDef>): Promise<void> {
+    this.busts.clear();
     await Promise.all(
       Object.entries(defs).map(async ([id, def]) => {
         try {
-          const sprite = await this.loadAndCrop(def.url, def.targetSize);
+          const sprite = await this.loadAndCrop(def.url, def.targetSize, Boolean(def.bust || def.noTrim));
           this.cache.set(id, sprite);
+          if (def.bust) this.busts.add(id);
         } catch {
           // keep loading remaining sprites
         }
@@ -23,8 +26,16 @@ export class SpriteBank {
     );
   }
 
+  public has(id: string): boolean {
+    return this.cache.has(id);
+  }
+
   public get(id: string): LoadedSprite | undefined {
     return this.cache.get(id);
+  }
+
+  public isBust(id: string): boolean {
+    return this.busts.has(id);
   }
 
   public drawCentered(
@@ -65,6 +76,16 @@ export class SpriteBank {
     ctx.fillRect(Math.round(x), Math.round(y), size, size);
     const s = this.cache.get(spriteId);
     if (!s) return;
+
+    // Pre-cropped bust: draw it whole so mouth frames line up exactly
+    if (this.busts.has(spriteId)) {
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(s.canvas, Math.round(x), Math.round(y), size, size);
+      ctx.imageSmoothingEnabled = prev;
+      return;
+    }
     // Frame head + shoulders centered on headCenterX so tall hats never crop off the face!
     const srcSize = Math.round(Math.min(s.w, s.h * 0.42));
     const srcX = Math.max(
@@ -75,7 +96,11 @@ export class SpriteBank {
     ctx.drawImage(s.canvas, srcX, srcY, srcSize, srcSize, x, y, size, size);
   }
 
-  private loadAndCrop(url: string, targetSize?: number): Promise<LoadedSprite> {
+  private loadAndCrop(
+    url: string,
+    targetSize?: number,
+    noTrim = false
+  ): Promise<LoadedSprite> {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -85,6 +110,27 @@ export class SpriteBank {
         tmp.height = img.height;
         const tctx = tmp.getContext('2d')!;
         tctx.drawImage(img, 0, 0);
+        if (noTrim) {
+          // Busts keep their exact canvas: every mouth frame must share one
+          // framing, otherwise the portrait appears to pulse while speaking.
+          let outW = img.width;
+          let outH = img.height;
+          if (targetSize) {
+            const sc = Math.min(targetSize / img.width, targetSize / img.height);
+            outW = Math.max(1, Math.round(img.width * sc));
+            outH = Math.max(1, Math.round(img.height * sc));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const cctx = canvas.getContext('2d')!;
+          cctx.imageSmoothingEnabled = Boolean(targetSize);
+          cctx.imageSmoothingQuality = 'high';
+          cctx.drawImage(img, 0, 0, outW, outH);
+          resolve({ canvas, w: outW, h: outH, headCenterX: outW / 2 });
+          return;
+        }
+
         const data = tctx.getImageData(0, 0, img.width, img.height).data;
 
         let minX = img.width;

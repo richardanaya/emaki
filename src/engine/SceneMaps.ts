@@ -1,4 +1,4 @@
-import { Point, PointLightDef, SceneAssetsDef } from './schema';
+import { AutoWalkPassageDef, Point, PointLightDef, SceneAssetsDef } from './schema';
 
 const LW = 320;
 const LH = 200;
@@ -50,6 +50,79 @@ function rainbowToDepth(r: number, g: number, b: number): number {
   return Math.min(1, Math.max(0, h / 5.2));
 }
 
+/** Where a point falls on a polyline: segment index, fraction along it, distance. */
+export interface PolylineHit {
+  index: number;
+  t: number;
+  point: Point;
+  dist: number;
+}
+
+export function projectOnPolyline(p: Point, pts: Point[]): PolylineHit {
+  let best: PolylineHit = { index: 0, t: 0, point: pts[0], dist: Infinity };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i].x;
+    const ay = pts[i].y;
+    const bx = pts[i + 1].x;
+    const by = pts[i + 1].y;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const raw = len2 > 0 ? ((p.x - ax) * dx + (p.y - ay) * dy) / len2 : 0;
+    const t = Math.max(0, Math.min(1, raw));
+    const px = ax + dx * t;
+    const py = ay + dy * t;
+    const dist = Math.hypot(p.x - px, p.y - py);
+    if (dist < best.dist) best = { index: i, t, point: { x: px, y: py }, dist };
+  }
+  return best;
+}
+
+/**
+ * Resolve an authored passage for a walk, or null when the click is just normal
+ * pathfinding. A passage is taken when the click lands on one of its mouths from the
+ * far side, or when the player is already standing on its lane (so clicking anywhere
+ * past the far mouth — e.g. the beach from the stairs — rides the lane out).
+ */
+export function planPassageRoute(
+  passages: AutoWalkPassageDef[] | undefined,
+  from: Point,
+  dest: Point
+): Point[] | null {
+  for (const passage of passages ?? []) {
+    const pts = [passage.a, ...(passage.lane ?? []), passage.b];
+    if (pts.length < 2) continue;
+    const radius = passage.radius ?? 20;
+    const onLane = passage.onLane ?? 16;
+    const fromA = Math.hypot(from.x - passage.a.x, from.y - passage.a.y);
+    const fromB = Math.hypot(from.x - passage.b.x, from.y - passage.b.y);
+    const destA = Math.hypot(dest.x - passage.a.x, dest.y - passage.a.y);
+    const destB = Math.hypot(dest.x - passage.b.x, dest.y - passage.b.y);
+    const hit = projectOnPolyline(from, pts);
+    // A click that lands on the lane itself needs no authored detour.
+    const destOnLane = projectOnPolyline(dest, pts).dist <= onLane;
+
+    if (hit.dist <= onLane && !destOnLane) {
+      // Standing on the passage: ride it toward whichever mouth the click is past.
+      const toA = destA <= destB;
+      const route: Point[] = [];
+      if (toA) {
+        if (hit.t > 0.02) route.push(hit.point);
+        for (let i = hit.index; i >= 0; i--) route.push(pts[i]);
+      } else {
+        if (hit.t < 0.98) route.push(hit.point);
+        for (let i = hit.index + 1; i < pts.length; i++) route.push(pts[i]);
+      }
+      if (route.length > 0) return route;
+      continue;
+    }
+
+    if (destB <= radius && fromA + 8 < fromB) return pts.map((p) => ({ ...p }));
+    if (destA <= radius && fromB + 8 < fromA) return pts.slice().reverse().map((p) => ({ ...p }));
+  }
+  return null;
+}
+
 export class SceneMaps {
   public baseBgCanvas: HTMLCanvasElement | null = null;
   public occluders: OccluderLayer[] = [];
@@ -63,9 +136,28 @@ export class SceneMaps {
   public normalImg: HTMLImageElement | null = null;
   public walkImg: HTMLImageElement | null = null;
 
+  public scaleMode: 'perspective' | 'fixed' = 'perspective';
+  public fixedScale = 1.0;
+
+  /** Distance (in cells, capped at 6) from each walkable cell to the nearest blocked one. */
+  private clearance: Uint8Array | null = null;
+
+  // Reusable A* scratch buffers (the grid is tiny, but clicks should never allocate).
+  private pathG = new Float32Array(LW * LH);
+  private pathParent = new Int32Array(LW * LH);
+  private pathSeen = new Int32Array(LW * LH);
+  private pathClosed = new Uint8Array(LW * LH);
+  private pathStamp = 0;
+
   public ready = false;
 
-  public async load(assets: SceneAssetsDef): Promise<void> {
+  public async load(
+    assets: SceneAssetsDef,
+    scaleMode: 'perspective' | 'fixed' = 'perspective',
+    fixedScale = 1.0
+  ): Promise<void> {
+    this.scaleMode = scaleMode;
+    this.fixedScale = fixedScale;
     this.lights = assets.lights ?? [];
     const baseImg = await loadImage(assets.baseBg);
     this.baseBgCanvas = imageToCanvas(baseImg, RW, RH);
@@ -205,6 +297,7 @@ export class SceneMaps {
       }
 
       this.walkGrid = grid;
+      this.buildClearance();
     }
 
     this.buildSmoothScaleBuffer();
@@ -275,6 +368,9 @@ export class SceneMaps {
   }
 
   public getScaleAt(x: number, y: number): number {
+    if (this.scaleMode === 'fixed') {
+      return this.fixedScale;
+    }
     if (!this.smoothScaleBuffer) {
       return Math.max(0.38, Math.min(1.04, 0.36 + ((y - 80) / 115) * 0.66));
     }
@@ -292,6 +388,46 @@ export class SceneMaps {
     const top = s00 + (s10 - s00) * fx;
     const bot = s01 + (s11 - s01) * fx;
     return top + (bot - top) * fy;
+  }
+
+  /**
+   * Breadth-first flood from every blocked cell, so pathing can prefer the middle of
+   * the walkable area over hugging the water line or a rock edge.
+   */
+  private buildClearance(): void {
+    const grid = this.walkGrid;
+    if (!grid) {
+      this.clearance = null;
+      return;
+    }
+    const N = LW * LH;
+    const dist = new Uint8Array(N).fill(255);
+    const queue: number[] = [];
+    for (let i = 0; i < N; i++) {
+      if (grid[i] === 0) {
+        dist[i] = 0;
+        queue.push(i);
+      }
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const d = dist[cur];
+      if (d >= 6) continue;
+      const cx = cur % LW;
+      const cy = (cur - cx) / LW;
+      for (let k = 0; k < 4; k++) {
+        const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0);
+        const ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (nx < 0 || nx >= LW || ny < 0 || ny >= LH) continue;
+        const ni = ny * LW + nx;
+        if (dist[ni] > d + 1) {
+          dist[ni] = d + 1;
+          queue.push(ni);
+        }
+      }
+    }
+    this.clearance = dist;
   }
 
   public findNearestWalkable(x: number, y: number): Point {
@@ -321,28 +457,151 @@ export class SceneMaps {
     return best;
   }
 
+  private cellOk(x: number, y: number): boolean {
+    if (!this.walkGrid) return false;
+    if (x < 0 || x >= LW || y < 24 || y >= LH) return false;
+    return this.walkGrid[y * LW + x] === 1;
+  }
+
+  /**
+   * Voxel line of sight between two walk-grid cells: every cell the segment crosses
+   * must be walkable, and a diagonal step may not squeeze between two blocked cells.
+   */
+  public lineClear(a: Point, b: Point): boolean {
+    let x = Math.round(a.x);
+    let y = Math.round(a.y);
+    const tx = Math.round(b.x);
+    const ty = Math.round(b.y);
+    const dx = Math.abs(tx - x);
+    const dy = Math.abs(ty - y);
+    const sx = tx > x ? 1 : -1;
+    const sy = ty > y ? 1 : -1;
+    let err = dx - dy;
+    let guard = dx + dy + 4;
+    while (guard-- > 0) {
+      if (!this.cellOk(x, y)) return false;
+      if (x === tx && y === ty) return true;
+      const e2 = 2 * err;
+      let stepX = false;
+      let stepY = false;
+      if (e2 > -dy) {
+        err -= dy;
+        x += sx;
+        stepX = true;
+      }
+      if (e2 < dx) {
+        err += dx;
+        y += sy;
+        stepY = true;
+      }
+      if (stepX && stepY && !this.cellOk(x, y - sy) && !this.cellOk(x - sx, y)) return false;
+    }
+    return false;
+  }
+
+  /**
+   * String pulling: replace the 8-way BFS staircase with the fewest straight segments
+   * that keep line of sight over walkable cells.
+   */
+  private smoothPath(start: Point, raw: Point[]): Point[] {
+    if (raw.length <= 2) return raw;
+    const out: Point[] = [];
+    let anchor = start;
+    let i = 0;
+    while (i < raw.length) {
+      let j = raw.length - 1;
+      for (; j > i; j--) {
+        if (this.lineClear(anchor, raw[j])) break;
+      }
+      out.push(raw[j]);
+      anchor = raw[j];
+      i = j + 1;
+    }
+    return out;
+  }
+
   public findPath(x0: number, y0: number, x1: number, y1: number): Point[] {
     const start = this.findNearestWalkable(x0, y0);
     const goal = this.findNearestWalkable(x1, y1);
-    if (!this.walkGrid) return [goal];
+    const grid = this.walkGrid;
+    if (!grid) return [goal];
 
     const sx = start.x;
     const sy = start.y;
     const gx = goal.x;
     const gy = goal.y;
 
-    if (sx === gx && sy === gy) return [goal];
+    if (sx === gx && sy === gy) return [{ x: gx, y: gy }];
 
-    const visited = new Uint8Array(LW * LH);
-    const parent = new Int32Array(LW * LH).fill(-1);
-    const queue = new Int32Array(LW * LH);
-    let head = 0;
-    let tail = 0;
+    const stamp = ++this.pathStamp;
+    const g = this.pathG;
+    const parent = this.pathParent;
+    const seen = this.pathSeen;
+    const closed = this.pathClosed;
+    const clearance = this.clearance;
 
     const startIdx = sy * LW + sx;
     const goalIdx = gy * LW + gx;
-    visited[startIdx] = 1;
-    queue[tail++] = startIdx;
+    seen[startIdx] = stamp;
+    g[startIdx] = 0;
+    parent[startIdx] = -1;
+    closed[startIdx] = 0;
+
+    // Octile heuristic: admissible for the 1 / √2 step costs below.
+    const heuristic = (ax: number, ay: number): number => {
+      const hx = Math.abs(ax - gx);
+      const hy = Math.abs(ay - gy);
+      return hx + hy + (Math.SQRT2 - 2) * Math.min(hx, hy);
+    };
+
+    // Binary min-heap on f-score.
+    const heapI: number[] = [];
+    const heapF: number[] = [];
+    const push = (idx: number, f: number): void => {
+      let i = heapI.length;
+      heapI.push(idx);
+      heapF.push(f);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        const ti = heapI[p];
+        const tf = heapF[p];
+        heapI[p] = heapI[i];
+        heapF[p] = heapF[i];
+        heapI[i] = ti;
+        heapF[i] = tf;
+        i = p;
+      }
+    };
+    const pop = (): number => {
+      const top = heapI[0];
+      const lastI = heapI.pop()!;
+      const lastF = heapF.pop()!;
+      const n = heapI.length;
+      if (n > 0) {
+        heapI[0] = lastI;
+        heapF[0] = lastF;
+        let i = 0;
+        for (;;) {
+          const l = i * 2 + 1;
+          const r = l + 1;
+          let m = i;
+          if (l < n && heapF[l] < heapF[m]) m = l;
+          if (r < n && heapF[r] < heapF[m]) m = r;
+          if (m === i) break;
+          const ti = heapI[m];
+          const tf = heapF[m];
+          heapI[m] = heapI[i];
+          heapF[m] = heapF[i];
+          heapI[i] = ti;
+          heapF[i] = tf;
+          i = m;
+        }
+      }
+      return top;
+    };
+
+    push(startIdx, heuristic(sx, sy));
 
     const dirs = [
       [1, 0],
@@ -356,24 +615,42 @@ export class SceneMaps {
     ];
 
     let found = false;
-    while (head < tail) {
-      const cur = queue[head++];
+    while (heapI.length > 0) {
+      const cur = pop();
+      if (closed[cur] === 1) continue;
       if (cur === goalIdx) {
         found = true;
         break;
       }
+      closed[cur] = 1;
       const cx = cur % LW;
-      const cy = Math.floor(cur / LW);
+      const cy = (cur - cx) / LW;
       for (let d = 0; d < dirs.length; d++) {
         const nx = cx + dirs[d][0];
         const ny = cy + dirs[d][1];
         if (nx < 0 || nx >= LW || ny < 24 || ny >= LH) continue;
         const nIdx = ny * LW + nx;
-        if (visited[nIdx]) continue;
-        if (this.walkGrid[nIdx] === 0) continue;
-        visited[nIdx] = 1;
-        parent[nIdx] = cur;
-        queue[tail++] = nIdx;
+        if (grid[nIdx] === 0) continue;
+        const diag = dirs[d][0] !== 0 && dirs[d][1] !== 0;
+        if (diag && grid[cy * LW + nx] === 0 && grid[ny * LW + cx] === 0) continue;
+        if (seen[nIdx] === stamp && closed[nIdx] === 1) continue;
+
+        // A small clearance toll keeps routes off the surf line and rock edges.
+        const c = clearance ? clearance[nIdx] : 255;
+        const toll = c <= 1 ? 2.5 : c === 2 ? 1.0 : c === 3 ? 0.3 : 0;
+        const tentative = g[cur] + (diag ? Math.SQRT2 : 1) + toll;
+
+        if (seen[nIdx] !== stamp) {
+          seen[nIdx] = stamp;
+          g[nIdx] = Infinity;
+          parent[nIdx] = -1;
+          closed[nIdx] = 0;
+        }
+        if (tentative < g[nIdx]) {
+          g[nIdx] = tentative;
+          parent[nIdx] = cur;
+          push(nIdx, tentative + heuristic(nx, ny));
+        }
       }
     }
 
@@ -382,23 +659,11 @@ export class SceneMaps {
     const raw: Point[] = [];
     let cur = goalIdx;
     while (cur !== -1 && cur !== startIdx) {
-      raw.push({ x: cur % LW, y: Math.floor(cur / LW) });
+      raw.push({ x: cur % LW, y: (cur - (cur % LW)) / LW });
       cur = parent[cur];
     }
     raw.reverse();
-
-    const path: Point[] = [];
-    for (let i = 0; i < raw.length; i += 8) {
-      path.push(raw[i]);
-    }
-    if (
-      path.length === 0 ||
-      path[path.length - 1].x !== goal.x ||
-      path[path.length - 1].y !== goal.y
-    ) {
-      path.push(goal);
-    }
-    return path;
+    return this.smoothPath(start, raw);
   }
 
   public applyTwilightLighting(

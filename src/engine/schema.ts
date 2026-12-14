@@ -1,7 +1,26 @@
 export type Verb = 'walk' | 'look' | 'hand' | 'talk' | 'flirt' | 'item';
+export type InventoryVerb = 'point' | 'look' | 'use' | 'talk';
 export type DebugLayer = 'none' | 'depth' | 'normals' | 'walkmask';
-export type ScreenMode = 'title' | 'intro' | 'playing' | 'victory';
+export type ScreenMode = 'title' | 'intro' | 'playing' | 'victory' | 'death';
 export type ModalTab = 'settings' | 'saves' | 'journal';
+export type SynthEra = 'adlib' | 'mt32' | 'pc98';
+
+export interface SynthMusicConfig {
+  preset?: SynthEra;
+  scale?: 'pentatonic' | 'dorian' | 'minor' | 'major' | 'phrygian';
+  tempo?: number;
+  rootMidi?: number;
+  mood?: 'serene' | 'mystery' | 'court' | 'tense' | 'somber';
+  seed?: number;
+  /** Scale degree of each bar's chord root — the harmony that makes a track its own. */
+  progression?: number[];
+  /** Beats per bar: 4 for common time, 3 for a waltz. */
+  meter?: 3 | 4;
+  /** Melodic character. */
+  rhythm?: 'sparse' | 'flow' | 'waltz' | 'march';
+  /** How the chord is voiced under the melody. */
+  texture?: 'arp' | 'block' | 'lead';
+}
 
 export interface Point {
   x: number;
@@ -18,6 +37,10 @@ export interface Rect {
 export interface SpriteDef {
   url: string;
   targetSize?: number;
+  /** Already-cropped talking-head bust: draw as-is instead of cropping a face. */
+  bust?: boolean;
+  /** Animation frames that share one canvas (keeps poses at a constant scale). */
+  noTrim?: boolean;
 }
 
 export interface ItemDef {
@@ -25,6 +48,8 @@ export interface ItemDef {
   name: string;
   description: string;
   spriteId: string;
+  onUse?: ActionDef[];
+  onTalk?: ActionDef[];
 }
 
 export interface PlayerDef {
@@ -32,8 +57,11 @@ export interface PlayerDef {
   baseHeight: number;
   speed: number;
   frameInterval: number;
+  walkFps?: number;
   idleSprite: string;
   walkSprites: string[];
+  /** Optional crouch-to-pick-up frames, played when using a hand on an object. */
+  bendSprites?: string[];
   portraitSprite: string;
 }
 
@@ -72,6 +100,14 @@ export interface GameManifest {
       talk: string;
       flirt: string;
       useItem: string;
+    };
+    /** Recorded narrator clips for the generic replies above (no more synth babble). */
+    defaultVoice?: {
+      look?: string;
+      hand?: string;
+      talk?: string;
+      flirt?: string;
+      useItem?: string;
     };
   };
   player: PlayerDef;
@@ -123,6 +159,26 @@ export interface SceneAssetsDef {
   layers?: LayerDef[];
 }
 
+/**
+ * A hand-authored passage the player walks as a lane instead of trusting the walk
+ * grid: stairs, gatehouses, and any spot split by a narrow gap. `a` and `b` are the
+ * two mouths of the passage and `lane` is the route between them (a → b order), so
+ * the same route works in either direction.
+ */
+export interface AutoWalkPassageDef {
+  id?: string;
+  /** One mouth of the passage (the beach end of the cliff stairs). */
+  a: Point;
+  /** The other mouth (the castle end of the cliff stairs). */
+  b: Point;
+  /** Waypoints walked between `a` and `b`, in a → b order. */
+  lane: Point[];
+  /** A click within this many px of a mouth uses the passage (default 20). */
+  radius?: number;
+  /** The player counts as standing on the lane within this many px (default 16). */
+  onLane?: number;
+}
+
 export interface SceneEntityDef {
   id: string;
   spriteId: string;
@@ -165,6 +221,8 @@ export type ActionDef =
       speaker?: string;
       portrait?: string;
       text: string;
+      /** Recorded voice-over for this line, relative to the game folder. */
+      audio?: string;
       choices?: DialogueChoiceDef[];
     }
   | { type: 'addScore'; points: number; onceFlag?: string }
@@ -184,6 +242,19 @@ export type ActionDef =
       condition: ConditionDef;
       then: ActionDef[];
       else?: ActionDef[];
+    }
+  | {
+      type: 'walkTo';
+      x: number;
+      y: number;
+      facing?: 'left' | 'right';
+    }
+  | {
+      type: 'die';
+      title?: string;
+      message: string;
+      portrait?: string;
+      sound?: string;
     }
   | {
       type: 'victory';
@@ -214,8 +285,13 @@ export interface SceneDefinition {
   id: string;
   name: string;
   musicId?: string;
+  musicSynth?: SynthMusicConfig;
+  scaleMode?: 'perspective' | 'fixed';
+  fixedScale?: number;
   playerStart: { x: number; y: number; facing?: 'left' | 'right' };
   ambientEffects?: AmbientEffectDef[];
+  /** Authored passages walked automatically from either end. */
+  autoWalk?: AutoWalkPassageDef[];
   assets: SceneAssetsDef;
   entities?: SceneEntityDef[];
   onEnter?: ActionDef[];
@@ -228,6 +304,12 @@ export interface EngineSettings {
   twilightMode: boolean;
   crtEnabled: boolean;
   debugLayer: DebugLayer;
+  /** Era-machine talking heads speak dialogue lines out loud. */
+  talkingHeads: boolean;
+  /** Print dialogue as on-screen text as well (off = voice only). */
+  showDialogueText: boolean;
+  synthEra: SynthEra;
+  autoHideTopBar: boolean;
 }
 
 export interface SaveFile {

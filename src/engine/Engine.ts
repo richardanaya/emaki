@@ -1,7 +1,8 @@
 import { AudioManager } from './AudioManager';
 import { drawPixelText, measurePixelText } from './PixelFont';
+import { drawUiIcon, hasUiIcon } from './UiIcons';
 import { SaveManager } from './SaveManager';
-import { RH, RW, SceneMaps } from './SceneMaps';
+import { planPassageRoute, RH, RW, SceneMaps } from './SceneMaps';
 import { SpriteBank } from './SpriteBank';
 import {
   ActionDef,
@@ -11,6 +12,7 @@ import {
   EngineSettings,
   GameManifest,
   HotspotDef,
+  InventoryVerb,
   ItemDef,
   ModalTab,
   Point,
@@ -18,6 +20,7 @@ import {
   SaveFile,
   SceneDefinition,
   ScreenMode,
+  SynthEra,
   Verb
 } from './schema';
 
@@ -31,6 +34,16 @@ interface ActiveDialogue {
   portrait?: string;
   text: string;
   choices?: DialogueChoiceDef[];
+  revealedChars: number;
+  voiceTimer: number;
+  isSpeaking: boolean;
+  /** Recorded line (resolved URL) played through the era-machine chain. */
+  audioUrl?: string;
+  usingClip: boolean;
+  voiceDuration: number;
+  /** 0 = closed, 1 = mid, 2 = open mouth frame. */
+  mouthFrame: number;
+  mouthHold: number;
 }
 
 interface Petal {
@@ -84,6 +97,11 @@ export class EmakiEngine {
   private settingsOpen = false;
   private modalTab: ModalTab = 'settings';
   private inventoryOpen = false;
+  private inventoryVerb: InventoryVerb = 'point';
+  private inventoryPage = 0;
+  private inventoryStatusText = '';
+  private topBarSlide = 0;
+  private isSceneLoading = false;
   private toastText = '';
   private toastTimer = 0;
   private fadeAlpha = 0;
@@ -102,6 +120,10 @@ export class EmakiEngine {
   private selectedItemId: string | null = null;
   private dialogue: ActiveDialogue | null = null;
   private victoryData: { title: string; subtitle: string; lines: string[] } | null = null;
+  private deathData: { title: string; message: string; portrait?: string } | null = null;
+  private deathAnim = 0;
+  private victoryAnim = 0;
+  private dialogueIdleTimer = 0;
   private visitedScenes = new Set<string>();
   private hoverText = '';
 
@@ -115,7 +137,11 @@ export class EmakiEngine {
     walkFrame: 0,
     walkTimer: 0,
     scale: 0.95,
-    pendingAction: undefined as (() => void) | undefined
+    pendingAction: undefined as (() => void) | undefined,
+    bendTimer: 0,
+    bendFrame: 0,
+    bendAction: undefined as (() => void) | undefined,
+    bendFired: true
   };
 
   private pathQueue: Point[] = [];
@@ -152,7 +178,11 @@ export class EmakiEngine {
       sfxEnabled: true,
       twilightMode: false,
       crtEnabled: false,
-      debugLayer: 'none'
+      debugLayer: 'none',
+      talkingHeads: true,
+      showDialogueText: false,
+      synthEra: 'adlib',
+      autoHideTopBar: true
     });
     this.applySettings();
 
@@ -163,6 +193,15 @@ export class EmakiEngine {
     this.worldCtx.imageSmoothingEnabled = false;
 
     this.bindEvents();
+
+    // Dev-only handle so headless checks can inspect dialogue/voice state.
+    if (
+      (import.meta as unknown as { env: { DEV: boolean } }).env.DEV &&
+      typeof window !== 'undefined'
+    ) {
+      (window as unknown as { __emaki?: EmakiEngine }).__emaki = this;
+    }
+
     void this.bootstrap();
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -237,6 +276,8 @@ export class EmakiEngine {
   private applySettings(): void {
     this.audio.setMusicEnabled(this.settings.musicEnabled);
     this.audio.setSfxEnabled(this.settings.sfxEnabled);
+    this.audio.setVoiceEnabled(this.settings.talkingHeads);
+    this.audio.setSynthEra(this.settings.synthEra);
     if (this.crtOverlay) {
       this.crtOverlay.classList.toggle('hidden', !this.settings.crtEnabled);
     }
@@ -259,34 +300,41 @@ export class EmakiEngine {
     def: SceneDefinition;
     maps: SceneMaps;
   }> {
-    let def = this.sceneDefs.get(sceneId);
-    if (!def) {
-      const url = this.manifest.scenes[sceneId];
-      if (!url) throw new Error(`Unknown scene: ${sceneId}`);
-      const resp = await fetch(url);
-      def = (await resp.json()) as SceneDefinition;
-      // Resolve any relative asset URLs inside scene JSON against gameBase
-      def.assets.baseBg = this.resolveGameUrl(def.assets.baseBg);
-      if (def.assets.depth) def.assets.depth = this.resolveGameUrl(def.assets.depth);
-      if (def.assets.normals) def.assets.normals = this.resolveGameUrl(def.assets.normals);
-      if (def.assets.walkmask) def.assets.walkmask = this.resolveGameUrl(def.assets.walkmask);
-      if (def.assets.layers) {
-        def.assets.layers = def.assets.layers.map((l) => ({
-          ...l,
-          url: this.resolveGameUrl(l.url)
-        }));
+    this.isSceneLoading = true;
+    try {
+      let def = this.sceneDefs.get(sceneId);
+      if (!def) {
+        const url = this.manifest.scenes[sceneId];
+        if (!url) throw new Error(`Unknown scene: ${sceneId}`);
+        const resp = await fetch(url);
+        def = (await resp.json()) as SceneDefinition;
+        // Resolve any relative asset URLs inside scene JSON against gameBase
+        def.assets.baseBg = this.resolveGameUrl(def.assets.baseBg);
+        if (def.assets.depth) def.assets.depth = this.resolveGameUrl(def.assets.depth);
+        if (def.assets.normals) def.assets.normals = this.resolveGameUrl(def.assets.normals);
+        if (def.assets.walkmask) def.assets.walkmask = this.resolveGameUrl(def.assets.walkmask);
+        if (def.assets.layers) {
+          def.assets.layers = def.assets.layers.map((l) => ({
+            ...l,
+            url: this.resolveGameUrl(l.url)
+          }));
+        }
+        this.sceneDefs.set(sceneId, def);
       }
-      this.sceneDefs.set(sceneId, def);
-    }
 
-    let maps = this.sceneMaps.get(sceneId);
-    if (!maps) {
-      maps = new SceneMaps();
-      await maps.load(def.assets);
-      this.sceneMaps.set(sceneId, maps);
-    }
+      let maps = this.sceneMaps.get(sceneId);
+      if (!maps) {
+        maps = new SceneMaps();
+        await maps.load(def.assets, def.scaleMode ?? 'perspective', def.fixedScale ?? 1.0);
+        this.sceneMaps.set(sceneId, maps);
+        // Warm the recorded dialogue so lines start the moment they are triggered
+        for (const url of this.collectVoiceUrls(def)) this.audio.preloadVoice(url);
+      }
 
-    return { def, maps };
+      return { def, maps };
+    } finally {
+      this.isSceneLoading = false;
+    }
   }
 
   private async startNewGame(skipIntro = false): Promise<void> {
@@ -299,8 +347,12 @@ export class EmakiEngine {
     this.selectedItemId = null;
     this.dialogue = null;
     this.victoryData = null;
+    this.deathData = null;
     this.visitedScenes.clear();
     this.inventoryOpen = false;
+    this.inventoryPage = 0;
+    this.inventoryVerb = 'point';
+    this.inventoryStatusText = '';
     this.settingsOpen = false;
 
     const firstMusic = Object.keys(this.manifest.audio.music)[0];
@@ -407,9 +459,8 @@ export class EmakiEngine {
       }
     }
 
-    if (def.musicId) {
-      this.audio.playMusic(def.musicId);
-    }
+    // Every scene has its own quiet era-machine background music synth
+    this.audio.playSceneMusic(sceneId, def.musicId, def.musicSynth);
 
     if (def.onEnter) {
       this.runActions(def.onEnter);
@@ -446,14 +497,55 @@ export class EmakiEngine {
         const visibleChoices = act.choices?.filter((c) =>
           this.evalCondition(c.condition)
         );
+        const resolvedPortrait =
+          act.portrait ??
+          (act.speaker &&
+          act.speaker.toLowerCase() === this.manifest.player.name.toLowerCase()
+            ? this.manifest.player.portraitSprite
+            : undefined);
+        const useVoice = this.voiceActive();
+        const audioUrl = act.audio ? this.resolveGameUrl(act.audio) : undefined;
         this.dialogue = {
           speaker: act.speaker,
-          portrait: act.portrait,
+          portrait: resolvedPortrait,
           text: act.text,
-          choices: visibleChoices
+          choices: visibleChoices,
+          revealedChars: useVoice ? 0 : act.text.length,
+          voiceTimer: 0,
+          isSpeaking: useVoice,
+          audioUrl,
+          usingClip: Boolean(audioUrl) && useVoice,
+          voiceDuration: audioUrl ? this.audio.getVoiceDuration(audioUrl) ?? 0 : 0,
+          mouthFrame: 0,
+          mouthHold: 0
         };
+        if (audioUrl && useVoice) this.startDialogueVoice(this.dialogue);
       } else if (act.type === 'closeDialogue') {
+        this.stopDialogueVoice();
         this.dialogue = null;
+      } else if (act.type === 'walkTo') {
+        this.walkTo({ x: act.x, y: act.y }, () => {
+          if (act.facing) this.player.facing = act.facing;
+        });
+      } else if (act.type === 'die') {
+        this.dialogue = null;
+        this.inventoryOpen = false;
+        this.settingsOpen = false;
+        this.pathQueue = [];
+        this.player.walking = false;
+        this.player.pendingAction = undefined;
+        if (act.sound) {
+          this.audio.playSfx(act.sound);
+        } else {
+          this.audio.playDeathFanfare();
+        }
+        this.deathData = {
+          title: act.title ?? 'YOU HAVE DIED',
+          message: act.message,
+          portrait: act.portrait ?? this.manifest.player.portraitSprite
+        };
+        this.deathAnim = 0;
+        this.mode = 'death';
       } else if (act.type === 'addScore') {
         if (act.onceFlag) {
           if (this.flags[act.onceFlag]) continue;
@@ -494,11 +586,14 @@ export class EmakiEngine {
         }
       } else if (act.type === 'victory') {
         this.dialogue = null;
+        this.pathQueue = [];
+        this.player.walking = false;
         this.victoryData = {
           title: act.title,
           subtitle: act.subtitle,
           lines: act.lines
         };
+        this.victoryAnim = 0;
         this.mode = 'victory';
         this.audio.playSfx('score');
         this.saves.saveAutosave(this.createSaveSnapshot());
@@ -619,8 +714,17 @@ export class EmakiEngine {
         return;
       }
 
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        this.keysDown.add(k);
+      if (this.mode === 'death') {
+        if (this.deathAnim < 2.2) {
+          this.deathAnim = 2.6;
+        }
+        return;
+      }
+
+      if (this.mode === 'victory') {
+        if (this.victoryAnim < 5.2) {
+          this.victoryAnim = 5.8;
+        }
         return;
       }
 
@@ -628,6 +732,7 @@ export class EmakiEngine {
         const choice = this.dialogue.choices[Number(e.key) - 1];
         if (choice) {
           this.audio.playSfx('click');
+          this.stopDialogueVoice();
           this.dialogue = null;
           this.runActions(choice.actions);
           return;
@@ -636,6 +741,7 @@ export class EmakiEngine {
 
       if (e.key === 'Escape') {
         if (this.dialogue) {
+          this.stopDialogueVoice();
           this.dialogue = null;
         } else if (this.inventoryOpen) {
           this.inventoryOpen = false;
@@ -650,21 +756,34 @@ export class EmakiEngine {
       if (this.settingsOpen) return;
 
       if (e.key === '1') this.setVerb('walk');
-      else if (e.key === '2' || k === 'l') this.setVerb('look');
-      else if (e.key === '3' || k === 'h') this.setVerb('hand');
+      else if (e.key === '2' || k === 'h') this.setVerb('hand');
+      else if (e.key === '3' || k === 'l') this.setVerb('look');
       else if (e.key === '4' || k === 't') this.setVerb('talk');
-      else if (e.key === '5' || k === 'f') this.setVerb('flirt');
+      else if (e.key === '5' && this.selectedItemId) this.setVerb('item');
+      else if (e.key === '7' || k === 'f') this.setVerb('flirt');
       else if (e.key === '6' || k === 'i') {
+        if (this.dialogue) return;
         this.inventoryOpen = !this.inventoryOpen;
+        this.inventoryStatusText = '';
         this.audio.playSfx('click');
       } else if (k === 'o') {
         this.settingsOpen = true;
         this.modalTab = 'settings';
         this.audio.playSfx('click');
       } else if (e.key === ' ' || e.key === 'Enter') {
-        if (this.dialogue && !this.dialogue.choices) {
-          this.dialogue = null;
-          this.audio.playSfx('click');
+        if (this.dialogue) {
+          if (
+            this.dialogue.isSpeaking ||
+            this.dialogue.revealedChars < this.dialogue.text.length
+          ) {
+            this.stopDialogueVoice();
+            this.dialogue.revealedChars = this.dialogue.text.length;
+            this.dialogue.isSpeaking = false;
+            this.audio.playSfx('click');
+          } else if (!this.dialogue.choices) {
+            this.dialogue = null;
+            this.audio.playSfx('click');
+          }
         }
       }
     });
@@ -678,18 +797,19 @@ export class EmakiEngine {
     });
   }
 
-  private setVerb(verb: Verb): void {
+  private setVerb(verb: Verb, silent = false): void {
     this.currentVerb = verb;
-    if (verb !== 'item') this.selectedItemId = null;
-    this.audio.playSfx('click');
+    if (!silent) this.audio.playSfx('click');
     this.updateHoverText();
     this.notifyState();
   }
 
   private cycleVerb(): void {
-    const order: Verb[] = ['walk', 'look', 'hand', 'talk', 'flirt'];
+    const order: Verb[] = ['walk', 'hand', 'look', 'talk', 'flirt'];
+    if (this.selectedItemId) order.push('item');
     const idx = order.indexOf(this.currentVerb);
-    this.setVerb(order[(idx + 1) % order.length]);
+    // Cycling tools with the right mouse button is silent
+    this.setVerb(order[(idx + 1) % order.length], true);
   }
 
   private isHotspotVisible(h: HotspotDef): boolean {
@@ -715,16 +835,23 @@ export class EmakiEngine {
       this.hoverText = '';
       return;
     }
-    if (this.mouse.y < TOP_BAR_LH) {
+    if (this.topBarSlide > 0.5 && this.mouse.y < TOP_BAR_LH) {
       const rx = this.mouse.x * 2;
       if (rx >= RW - 54 && rx <= RW - 10) {
         this.hoverText = this.manifest.ui.verbLabels.settings ?? 'Settings';
         return;
       }
-      const keys = ['walk', 'look', 'hand', 'talk', 'flirt', 'bag'];
+      const keys = ['walk', 'hand', 'look', 'talk', 'flirt', 'item', 'bag'];
       const idx = Math.floor((this.mouse.x - 5) / 25);
-      this.hoverText =
-        idx >= 0 && idx < 6 ? this.manifest.ui.verbLabels[keys[idx]] ?? '' : '';
+      if (idx === 5) {
+        const item = this.selectedItemId ? this.manifest.items[this.selectedItemId] : null;
+        this.hoverText = item ? `Use ${item.name}` : 'No Item Equipped';
+      } else {
+        this.hoverText =
+          idx >= 0 && idx < keys.length
+            ? this.manifest.ui.verbLabels[keys[idx]] ?? ''
+            : '';
+      }
       return;
     }
     const h = this.getHotspotAt(this.mouse);
@@ -747,13 +874,22 @@ export class EmakiEngine {
   }
 
   private handleLeftClick(pt: Point): void {
-    // 1. Settings / Save-Load modal, Title screen, Intro cutscene, or Victory screen buttons
+    // 1. Settings / Save-Load modal, Title screen, Intro cutscene, Victory, or Death screen buttons
     if (
       this.settingsOpen ||
       this.mode === 'title' ||
       this.mode === 'intro' ||
-      this.mode === 'victory'
+      this.mode === 'victory' ||
+      this.mode === 'death'
     ) {
+      if (this.mode === 'death' && !this.settingsOpen && this.deathAnim < 1.9) {
+        this.deathAnim = 2.6;
+        return;
+      }
+      if (this.mode === 'victory' && !this.settingsOpen && this.victoryAnim < 5.0) {
+        this.victoryAnim = 5.8;
+        return;
+      }
       if (this.checkUiButtonClick(pt)) return;
       if (this.mode === 'intro') {
         void this.advanceIntro();
@@ -773,6 +909,13 @@ export class EmakiEngine {
     // 2. Dialogue active
     if (this.dialogue) {
       const d = this.dialogue;
+      if (d.revealedChars < d.text.length || d.isSpeaking) {
+        this.stopDialogueVoice();
+        d.revealedChars = d.text.length;
+        d.isSpeaking = false;
+        this.audio.playSfx('click');
+        return;
+      }
       if (d.choices && d.choices.length > 0) {
         const rx = pt.x * 2;
         const ry = pt.y * 2;
@@ -780,6 +923,7 @@ export class EmakiEngine {
           const r = item.rect;
           if (rx >= r.x && rx <= r.x + r.w && ry >= r.y && ry <= r.y + r.h) {
             this.audio.playSfx('click');
+            this.stopDialogueVoice();
             this.dialogue = null;
             this.runActions(item.choice.actions);
             return;
@@ -787,47 +931,73 @@ export class EmakiEngine {
         }
         return;
       }
+      this.stopDialogueVoice();
       this.dialogue = null;
       this.audio.playSfx('click');
       return;
     }
 
-    // 3. Inventory modal open
+    // 3. Inventory modal open (KQ6-style: LOOK, USE, POINT, TALK, SCROLL, OK)
     if (this.inventoryOpen) {
-      const winX = 56;
-      const winY = 44;
-      const winW = 208;
-      const winH = 118;
-      if (pt.x < winX || pt.x > winX + winW || pt.y < winY || pt.y > winY + winH) {
+      if (this.checkUiButtonClick(pt)) return;
+
+      const rx = pt.x * 2;
+      const ry = pt.y * 2;
+      const winX = 96;
+      const winY = 66;
+      const winW = 448;
+      const winH = 268;
+      if (rx < winX || rx > winX + winW || ry < winY || ry > winY + winH) {
         this.inventoryOpen = false;
         this.audio.playSfx('click');
         return;
       }
-      if (pt.x >= winX + winW - 14 && pt.y <= winY + 14) {
-        this.inventoryOpen = false;
-        this.audio.playSfx('click');
-        return;
-      }
-      const gridX = winX + 14;
-      const gridY = winY + 20;
-      for (let i = 0; i < this.inventory.length; i++) {
-        const col = i % 4;
-        const row = Math.floor(i / 4);
-        const ix = gridX + col * 28;
-        const iy = gridY + row * 24;
-        if (pt.x >= ix && pt.x <= ix + 22 && pt.y >= iy && pt.y <= iy + 20) {
-          this.selectedItemId = this.inventory[i];
-          this.currentVerb = 'item';
-          this.inventoryOpen = false;
+
+      const gridX = winX + 36;
+      const gridY = winY + 72;
+      const pageOffset = this.inventoryPage * 8;
+      for (let slot = 0; slot < 8; slot++) {
+        const itemIdx = pageOffset + slot;
+        if (itemIdx >= this.inventory.length) break;
+        const col = slot % 4;
+        const row = Math.floor(slot / 4);
+        const ix = gridX + col * 98;
+        const iy = gridY + row * 56;
+        if (rx >= ix && rx <= ix + 84 && ry >= iy && ry <= iy + 48) {
+          const itemId = this.inventory[itemIdx];
+          const item = this.manifest.items[itemId];
           this.audio.playSfx('click');
+          if (!item) return;
+
+          if (this.inventoryVerb === 'point') {
+            this.selectedItemId = itemId;
+            this.currentVerb = 'item';
+            this.inventoryOpen = false;
+          } else if (this.inventoryVerb === 'look') {
+            this.inventoryStatusText = `${item.name}: ${item.description}`;
+          } else if (this.inventoryVerb === 'use') {
+            if (item.onUse) {
+              this.inventoryOpen = false;
+              this.runActions(item.onUse);
+            } else {
+              this.inventoryStatusText = `Use ${item.name}: Select POINT to take it out and use it in the world.`;
+            }
+          } else if (this.inventoryVerb === 'talk') {
+            if (item.onTalk) {
+              this.inventoryOpen = false;
+              this.runActions(item.onTalk);
+            } else {
+              this.inventoryStatusText = `You address the ${item.name}, but it offers no reply.`;
+            }
+          }
           return;
         }
       }
       return;
     }
 
-    // 4. Top Bar clicks (6 verb/bag buttons + Settings Gear on far right)
-    if (pt.y < TOP_BAR_LH) {
+    // 4. Top Bar clicks (Walk, Use, Eye, Talk, Flirt, <Item>, Inventory + Settings Gear)
+    if (this.topBarSlide > 0.5 && pt.y < TOP_BAR_LH) {
       const rx = pt.x * 2;
       if (rx >= RW - 54 && rx <= RW - 10) {
         this.settingsOpen = true;
@@ -836,11 +1006,22 @@ export class EmakiEngine {
         return;
       }
       const idx = Math.floor((pt.x - 5) / 25);
-      const verbs: Verb[] = ['walk', 'look', 'hand', 'talk', 'flirt'];
-      if (idx >= 0 && idx < 5) {
-        this.setVerb(verbs[idx]);
-      } else if (idx === 5) {
+      if (idx === 0) this.setVerb('walk');
+      else if (idx === 1) this.setVerb('hand');
+      else if (idx === 2) this.setVerb('look');
+      else if (idx === 3) this.setVerb('talk');
+      else if (idx === 4) this.setVerb('flirt');
+      else if (idx === 5) {
+        if (this.selectedItemId) {
+          this.setVerb('item');
+        } else {
+          this.inventoryOpen = true;
+          this.inventoryStatusText = '';
+          this.audio.playSfx('click');
+        }
+      } else if (idx === 6) {
         this.inventoryOpen = true;
+        this.inventoryStatusText = '';
         this.audio.playSfx('click');
       }
       return;
@@ -867,6 +1048,13 @@ export class EmakiEngine {
           hotspot.bounds.x + hotspot.bounds.w / 2 >= this.player.x ? 'right' : 'left';
       }
       const v = this.currentVerb;
+
+      // Picking a ground object up: crouch down first
+      const takesItem = (hotspot.onHand ?? []).some((a) => a.type === 'giveItem');
+      if (v === 'hand' && takesItem && this.manifest.player.bendSprites?.length) {
+        this.startBend(() => this.executeHotspotVerb(hotspot, 'hand'));
+        return;
+      }
       // Default click action when in Walk mode:
       // Exit -> onWalk transition; Person -> Talk; Object/Item -> Look!
       if (v === 'walk' && hotspot.onWalk) {
@@ -886,8 +1074,113 @@ export class EmakiEngine {
     }
   }
 
+  /**
+   * Talking heads are the default way to deliver a line. Text is only printed when
+   * the player asks for it in Options, or when no voice can be produced at all.
+   */
+  private voiceActive(): boolean {
+    if (!this.settings.talkingHeads) return false;
+    this.audio.resume();
+    return this.audio.isVoiceAudible;
+  }
+
+  private get dialogueTextVisible(): boolean {
+    return this.settings.showDialogueText || !this.voiceActive();
+  }
+
+  private showNarratorLine(text: string, audioPath?: string): void {
+    const useVoice = this.voiceActive();
+    const audioUrl = audioPath ? this.resolveGameUrl(audioPath) : undefined;
+    // Without a recorded clip the line is simply read as text — the engine never
+    // substitutes synth babble for a voice the game was supposed to have.
+    const usingClip = Boolean(audioUrl) && useVoice;
+    this.dialogue = {
+      speaker: 'Narrator',
+      portrait: undefined,
+      text,
+      revealedChars: usingClip ? 0 : text.length,
+      voiceTimer: 0,
+      isSpeaking: usingClip,
+      usingClip,
+      audioUrl,
+      voiceDuration: audioUrl ? this.audio.getVoiceDuration(audioUrl) ?? 0 : 0,
+      mouthFrame: 0,
+      mouthHold: 0
+    };
+    if (usingClip) this.startDialogueVoice(this.dialogue);
+  }
+
+  /** Lip-sync: pick a mouth frame from the live voice level (or the babble). */
+  private updateMouth(d: ActiveDialogue, dt: number): void {
+    d.mouthHold = Math.max(0, d.mouthHold - dt);
+    let target = 0;
+    if (d.isSpeaking) {
+      if (d.usingClip) {
+        const lvl = this.audio.getVoiceLevel();
+        target = lvl > 0.55 ? 2 : lvl > 0.22 ? 1 : 0;
+      } else {
+        target = Math.floor(d.revealedChars / 2) % 2 === 0 ? 1 : 0;
+      }
+    }
+    if (target !== d.mouthFrame && d.mouthHold <= 0) {
+      d.mouthFrame = target;
+      d.mouthHold = 0.05;
+    }
+  }
+
+  /** Play a recorded line; the mouth and text cursor follow its real duration. */
+  private startDialogueVoice(d: ActiveDialogue): void {
+    if (!d.audioUrl) return;
+    const url = d.audioUrl;
+    void this.audio.playVoiceLine(url, () => {
+      if (this.dialogue !== d) return;
+      d.isSpeaking = false;
+      d.revealedChars = d.text.length;
+    }).then((duration) => {
+      if (this.dialogue !== d) return;
+      if (duration) {
+        d.voiceDuration = duration;
+        d.usingClip = true;
+      } else {
+        // Clip unavailable: fall back to the synthesized era babble
+        d.usingClip = false;
+      }
+    });
+  }
+
+  private stopDialogueVoice(): void {
+    this.audio.stopVoiceLine();
+  }
+
+  /** Collect every recorded line in a scene so playback starts instantly. */
+  private collectVoiceUrls(def: SceneDefinition): string[] {
+    const urls = new Set<string>();
+    const walk = (actions?: ActionDef[]) => {
+      for (const a of actions ?? []) {
+        if (a.type === 'say') {
+          if (a.audio) urls.add(this.resolveGameUrl(a.audio));
+          for (const c of a.choices ?? []) walk(c.actions);
+        } else if (a.type === 'if') {
+          walk(a.then);
+          walk(a.else);
+        }
+      }
+    };
+    walk(def.onEnter);
+    for (const h of def.hotspots) {
+      walk(h.onLook);
+      walk(h.onHand);
+      walk(h.onTalk);
+      walk(h.onFlirt);
+      walk(h.onWalk);
+      for (const actions of Object.values(h.onUseItem ?? {})) walk(actions);
+    }
+    return Array.from(urls);
+  }
+
   private executeHotspotVerb(hotspot: HotspotDef, verb: Verb): void {
     const msgs = this.manifest.ui.defaultMessages;
+    const voice = this.manifest.ui.defaultVoice;
     const fmt = (tpl: string, item?: ItemDef) =>
       tpl
         .replace('{name}', hotspot.name)
@@ -895,30 +1188,60 @@ export class EmakiEngine {
 
     if (verb === 'look') {
       if (hotspot.onLook) this.runActions(hotspot.onLook);
-      else this.dialogue = { speaker: 'Narrator', text: fmt(msgs.look) };
+      else this.showNarratorLine(fmt(msgs.look), voice?.look);
     } else if (verb === 'hand') {
       if (hotspot.onHand) this.runActions(hotspot.onHand);
-      else this.dialogue = { speaker: 'Narrator', text: fmt(msgs.hand) };
+      else this.showNarratorLine(fmt(msgs.hand), voice?.hand);
     } else if (verb === 'talk') {
       if (hotspot.onTalk) this.runActions(hotspot.onTalk);
-      else this.dialogue = { speaker: 'Narrator', text: fmt(msgs.talk) };
+      else this.showNarratorLine(fmt(msgs.talk), voice?.talk);
     } else if (verb === 'flirt') {
       if (hotspot.onFlirt) this.runActions(hotspot.onFlirt);
-      else this.dialogue = { speaker: 'Narrator', text: fmt(msgs.flirt) };
+      else this.showNarratorLine(fmt(msgs.flirt), voice?.flirt);
     } else if (verb === 'item' && this.selectedItemId) {
       const actions = hotspot.onUseItem?.[this.selectedItemId];
       if (actions) {
         this.runActions(actions);
       } else {
         const item = this.manifest.items[this.selectedItemId];
-        this.dialogue = { speaker: 'Narrator', text: fmt(msgs.useItem, item) };
+        this.showNarratorLine(fmt(msgs.useItem, item), voice?.useItem);
       }
     }
   }
 
+  /** Crouch-to-pick-up animation; the action fires once he reaches the ground. */
+  private startBend(onPickUp: () => void): void {
+    this.pathQueue = [];
+    this.player.walking = false;
+    this.player.bendTimer = 0.58;
+    this.player.bendFrame = 0;
+    this.player.bendAction = onPickUp;
+    this.player.bendFired = false;
+  }
+
   private walkTo(dest: Point, onArrive?: () => void): void {
     if (!this.currentMaps) return;
-    const path = this.currentMaps.findPath(this.player.x, this.player.y, dest.x, dest.y);
+    const from = { x: this.player.x, y: this.player.y };
+    const passage = planPassageRoute(this.currentScene?.autoWalk, from, dest);
+
+    let path: Point[];
+    if (passage && passage.length > 0) {
+      // Authored passage: BFS to the near mouth, walk the lane, then BFS to the click.
+      path = [];
+      const entry = passage[0];
+      if (Math.hypot(entry.x - from.x, entry.y - from.y) > 6) {
+        path.push(...this.currentMaps.findPath(from.x, from.y, entry.x, entry.y));
+      }
+      path.push(...passage);
+      const exit = passage[passage.length - 1];
+      if (Math.hypot(dest.x - exit.x, dest.y - exit.y) > 6) {
+        path.push(...this.currentMaps.findPath(exit.x, exit.y, dest.x, dest.y));
+      }
+      path = this.dedupePath(path, from);
+    } else {
+      path = this.currentMaps.findPath(from.x, from.y, dest.x, dest.y);
+    }
+
     this.pathQueue = path;
     if (path.length > 0) {
       this.player.targetX = path[0].x;
@@ -928,6 +1251,17 @@ export class EmakiEngine {
     } else {
       onArrive?.();
     }
+  }
+
+  /** Drop duplicate / zero-length waypoints so stitched routes don't stall. */
+  private dedupePath(path: Point[], from: Point): Point[] {
+    const out: Point[] = [];
+    for (const p of path) {
+      const prev = out.length > 0 ? out[out.length - 1] : from;
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) < 2) continue;
+      out.push(p);
+    }
+    return out;
   }
 
   private getNearestHotspot(maxDist = 34): HotspotDef | null {
@@ -987,7 +1321,74 @@ export class EmakiEngine {
       if (this.fadeAlpha <= 0) this.fadeDir = 'none';
     }
 
+    if (this.mode === 'death') {
+      this.deathAnim += dt;
+      return;
+    }
+    if (this.mode === 'victory') {
+      this.victoryAnim += dt;
+      return;
+    }
+
     if (this.mode !== 'playing' || !this.currentMaps) return;
+
+    // Auto-hiding top bar (KQ6-style: hidden until mouse moves near top)
+    // The bar stays out of the way while a talking head is on screen
+    const wantTopBar =
+      !this.dialogue &&
+      (!this.settings.autoHideTopBar ||
+        this.inventoryOpen ||
+        this.settingsOpen ||
+        this.mouse.y < 14 ||
+        (this.topBarSlide > 0.05 && this.mouse.y < TOP_BAR_LH + 4));
+    const targetSlide = wantTopBar ? 1 : 0;
+    this.topBarSlide += (targetSlide - this.topBarSlide) * Math.min(1, dt * 12);
+
+    // Talking head speech. A recorded line drives the pacing from its real
+    // duration; otherwise the synthesized babble paces the reveal cursor.
+    if (this.dialogue && this.dialogue.isSpeaking) {
+      const d = this.dialogue;
+      if (d.revealedChars < d.text.length) {
+        const rate =
+          d.voiceDuration > 0
+            ? d.text.length / Math.max(0.6, d.voiceDuration * 0.92)
+            : 26;
+        d.revealedChars = Math.min(d.text.length, d.revealedChars + dt * rate);
+        if (!d.usingClip && d.audioUrl) {
+          d.voiceTimer += dt;
+          if (d.voiceTimer >= 0.078) {
+            d.voiceTimer = 0;
+            const idx = Math.min(d.text.length - 1, Math.floor(d.revealedChars));
+            const ch = d.text[idx];
+            if (ch && /[a-z0-9]/i.test(ch)) {
+              this.audio.playVoiceSyllable(d.speaker, ch.charCodeAt(0));
+            }
+          }
+        }
+      } else if (!d.usingClip) {
+        d.isSpeaking = false;
+      }
+    }
+
+    if (this.dialogue) this.updateMouth(this.dialogue, dt);
+
+    // A delivered recorded line closes itself instead of waiting for a click
+    if (this.dialogue && !this.dialogue.isSpeaking && this.dialogue.usingClip) {
+      const hasChoices = (this.dialogue.choices?.length ?? 0) > 0;
+      if (hasChoices) {
+        this.dialogueIdleTimer = 0;
+      } else {
+        this.dialogueIdleTimer += dt;
+        const wait = this.dialogueTextVisible ? 2.2 : 0.3;
+        if (this.dialogueIdleTimer >= wait) {
+          this.stopDialogueVoice();
+          this.dialogue = null;
+          this.dialogueIdleTimer = 0;
+        }
+      }
+    } else {
+      this.dialogueIdleTimer = 0;
+    }
 
     for (const p of this.petals) {
       p.x += p.vx * dt;
@@ -1003,88 +1404,35 @@ export class EmakiEngine {
     const targetScale = this.currentMaps.getScaleAt(pl.x, pl.y);
     pl.scale += (targetScale - pl.scale) * Math.min(1, dt * 8);
 
+    // Pick-up crouch: lean, reach the ground, rise
+    if (pl.bendTimer > 0) {
+      pl.bendTimer = Math.max(0, pl.bendTimer - dt);
+      pl.bendFrame = pl.bendTimer > 0.4 ? 0 : pl.bendTimer > 0.18 ? 1 : 2;
+      if (!pl.bendFired && pl.bendTimer <= 0.34) {
+        pl.bendFired = true;
+        const act = pl.bendAction;
+        pl.bendAction = undefined;
+        act?.();
+      }
+      if (pl.bendTimer === 0) pl.bendFrame = 0;
+    }
+
     const walkSpeed = this.manifest.player.speed;
-    const frameInterval = this.manifest.player.frameInterval;
+    const frameInterval = this.manifest.player.walkFps
+      ? 1 / Math.max(1, this.manifest.player.walkFps)
+      : this.manifest.player.frameInterval;
     const numFrames = Math.max(1, this.manifest.player.walkSprites.length);
 
-    if (!this.dialogue && !this.inventoryOpen && !this.settingsOpen) {
-      let kx = 0;
-      let ky = 0;
-      if (this.keysDown.has('a') || this.keysDown.has('arrowleft')) kx -= 1;
-      if (this.keysDown.has('d') || this.keysDown.has('arrowright')) kx += 1;
-      if (this.keysDown.has('w') || this.keysDown.has('arrowup')) ky -= 1;
-      if (this.keysDown.has('s') || this.keysDown.has('arrowdown')) ky += 1;
-
-      if (kx !== 0 || ky !== 0) {
-        this.pathQueue = [];
-        pl.pendingAction = undefined;
-
-        const baseAngle = Math.atan2(ky, kx);
-        const dirX = Math.cos(baseAngle);
-        const dirY = Math.sin(baseAngle);
-        const step = walkSpeed * dt;
-        let moved = false;
-
-        const fanDeg = [0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75];
-        for (const deg of fanDeg) {
-          const ang = baseAngle + (deg * Math.PI) / 180;
-          const dx = Math.cos(ang);
-          const dy = Math.sin(ang);
-          const nx = pl.x + dx * step;
-          const ny = pl.y + dy * step;
-          if (
-            this.currentMaps.isWalkable(nx, ny) &&
-            this.currentMaps.isWalkable(pl.x + dx * 3, pl.y + dy * 3)
-          ) {
-            pl.x = nx;
-            pl.y = ny;
-            if (Math.abs(dx) > 0.12) pl.facing = dx > 0 ? 'right' : 'left';
-            moved = true;
-            break;
-          }
-        }
-
-        if (!moved) {
-          const nearest = this.currentMaps.findNearestWalkable(
-            pl.x + dirX * 14,
-            pl.y + dirY * 14
-          );
-          const pdx = nearest.x - pl.x;
-          const pdy = nearest.y - pl.y;
-          const pDist = Math.hypot(pdx, pdy);
-          if (pDist > 2 && (pdx * dirX + pdy * dirY) / pDist > 0.2) {
-            const subPath = this.currentMaps.findPath(pl.x, pl.y, nearest.x, nearest.y);
-            if (subPath.length > 0) {
-              const wp = subPath[0];
-              const wdx = wp.x - pl.x;
-              const wdy = wp.y - pl.y;
-              const wDist = Math.hypot(wdx, wdy);
-              if (wDist > 0.01) {
-                pl.x += (wdx / wDist) * Math.min(step, wDist);
-                pl.y += (wdy / wDist) * Math.min(step, wDist);
-                if (Math.abs(wdx) > 0.12) pl.facing = wdx > 0 ? 'right' : 'left';
-                moved = true;
-              }
-            }
-          }
-        }
-
-        pl.targetX = pl.x;
-        pl.targetY = pl.y;
-        pl.walking = moved;
-        if (moved) {
-          pl.walkTimer += dt;
-          if (pl.walkTimer >= frameInterval) {
-            pl.walkTimer -= frameInterval;
-            pl.walkFrame = (pl.walkFrame + 1) % numFrames;
-          }
-        }
-        return;
-      } else if (this.pathQueue.length === 0) {
-        pl.walking = false;
-        pl.walkFrame = 0;
-        pl.walkTimer = 0;
-      }
+    // Movement is click-driven only: no keyboard walking.
+    if (
+      !this.dialogue &&
+      !this.inventoryOpen &&
+      !this.settingsOpen &&
+      this.pathQueue.length === 0
+    ) {
+      pl.walking = false;
+      pl.walkFrame = 0;
+      pl.walkTimer = 0;
     }
 
     if (pl.walking && this.pathQueue.length > 0) {
@@ -1133,24 +1481,35 @@ export class EmakiEngine {
       if (this.settingsOpen) {
         this.renderSettingsModal(ctx);
       }
-      this.renderCursor(ctx, 'walk');
+      this.renderCursor(ctx, 'arrow');
       return;
     }
 
     if (this.mode === 'intro') {
       this.renderIntroScreen(ctx);
-      this.renderCursor(ctx, 'walk');
+      this.renderCursor(ctx, 'arrow');
       return;
     }
 
     if (this.mode === 'victory') {
       this.renderVictoryScreen(ctx);
-      this.renderCursor(ctx, 'walk');
+      this.renderCursor(ctx, 'arrow');
+      return;
+    }
+
+    if (this.mode === 'death') {
+      this.renderDeathScreen(ctx);
+      if (this.settingsOpen) {
+        this.renderSettingsModal(ctx);
+      }
+      this.renderCursor(ctx, 'arrow');
       return;
     }
 
     this.renderSceneWorld(ctx);
-    this.renderTopBar(ctx);
+    if (this.topBarSlide > 0.02) {
+      this.renderTopBar(ctx);
+    }
     this.renderHoverAndPrompt(ctx);
 
     if (this.inventoryOpen) this.renderInventory(ctx);
@@ -1175,10 +1534,22 @@ export class EmakiEngine {
       ctx.fillRect(0, 0, RW, RH);
     }
 
-    let cursorKind: Verb | 'exit' =
-      this.settingsOpen || this.inventoryOpen || this.dialogue
+    const isAutoMoving =
+      this.isSceneLoading ||
+      this.fadeDir !== 'none' ||
+      (this.player.walking && (Boolean(this.player.pendingAction) || this.pathQueue.length > 0));
+
+    let cursorKind: Verb | 'exit' | 'busy' | 'arrow' = isAutoMoving
+      ? 'busy'
+      : this.settingsOpen || this.dialogue
+      ? 'arrow'
+      : this.inventoryOpen
+      ? this.inventoryVerb === 'point'
         ? 'walk'
-        : this.currentVerb;
+        : this.inventoryVerb === 'use'
+        ? 'hand'
+        : this.inventoryVerb
+      : this.currentVerb;
 
     // Smart contextual cursor in Walk mode: show the default action icon when hovering a hotspot!
     if (
@@ -1186,7 +1557,7 @@ export class EmakiEngine {
       !this.settingsOpen &&
       !this.inventoryOpen &&
       !this.dialogue &&
-      this.mouse.y >= TOP_BAR_LH
+      (this.topBarSlide < 0.5 || this.mouse.y >= TOP_BAR_LH)
     ) {
       const hovered = this.getHotspotAt(this.mouse);
       if (hovered) {
@@ -1194,6 +1565,10 @@ export class EmakiEngine {
         else if (hovered.kind === 'person') cursorKind = 'talk';
         else cursorKind = 'look';
       }
+    }
+
+    if (this.isSceneLoading) {
+      this.renderLoadingBadge(ctx);
     }
 
     this.renderCursor(ctx, cursorKind);
@@ -1344,15 +1719,14 @@ export class EmakiEngine {
       textX = boxX + 104;
     }
 
-    ctx.font = '14px monospace';
-    ctx.fillStyle = '#f4efe0';
-    this.drawWrappedText(
+    this.drawScrollDropCapText(
       ctx,
       slide.text,
       textX,
-      boxY + 28,
+      boxY + 14,
       boxW - (textX - boxX) - 20,
-      19
+      19,
+      '#f4efe0'
     );
 
     const isLast = this.introIndex + 1 >= slides.length;
@@ -1478,9 +1852,13 @@ export class EmakiEngine {
       sortY: pl.y,
       draw: (c) => {
         const pDef = this.manifest.player;
-        const spriteId = pl.walking
-          ? pDef.walkSprites[pl.walkFrame % pDef.walkSprites.length]
-          : pDef.idleSprite;
+        const bend = pDef.bendSprites;
+        const spriteId =
+          pl.bendTimer > 0 && bend && bend.length > 0
+            ? bend[Math.min(pl.bendFrame, bend.length - 1)]
+            : pl.walking
+            ? pDef.walkSprites[pl.walkFrame % pDef.walkSprites.length]
+            : pDef.idleSprite;
         const s = this.sprites.get(spriteId) ?? this.sprites.get(pDef.idleSprite);
         const sc = pl.scale;
         const bob = pl.walking && pl.walkFrame % 2 === 1 ? -1 : 0;
@@ -1525,6 +1903,10 @@ export class EmakiEngine {
   }
 
   private renderTopBar(ctx: CanvasRenderingContext2D): void {
+    const offsetY = Math.round((this.topBarSlide - 1) * TOP_BAR_RH);
+    ctx.save();
+    ctx.translate(0, offsetY);
+
     ctx.fillStyle = '#9e9e9e';
     ctx.fillRect(0, 0, RW, TOP_BAR_RH);
     ctx.fillStyle = '#bdbdbd';
@@ -1557,49 +1939,50 @@ export class EmakiEngine {
       ctx.fillRect(cx + 2, cy + 2, 2, 2);
     }
 
-    // 6 verb + inventory buttons on the left
-    const icons: Array<'walk' | 'look' | 'hand' | 'talk' | 'flirt' | 'bag'> = [
-      'walk',
-      'look',
-      'hand',
-      'talk',
-      'flirt',
-      'bag'
+    // KQ6-style verb slots: Walk, Use (Hand), Eye (Look), Talk, Flirt, <Item>, Inventory
+    const verbSlots: Array<{
+      kind: 'walk' | 'hand' | 'look' | 'talk' | 'flirt';
+      key: string;
+    }> = [
+      { kind: 'walk', key: '1' },
+      { kind: 'hand', key: '2' },
+      { kind: 'look', key: '3' },
+      { kind: 'talk', key: '4' },
+      { kind: 'flirt', key: '7' }
     ];
-    icons.forEach((kind, i) => {
+    verbSlots.forEach((slot, i) => {
       const bx = 10 + i * 50;
       const by = 7;
       const bw = 42;
       const bh = 34;
-      const active =
-        (kind === 'bag' && this.inventoryOpen) ||
-        (kind !== 'bag' && this.currentVerb === kind);
-      this.drawIconTile(ctx, bx, by, bw, bh, active, `icon_${kind}`, String(i + 1));
+      const active = !this.inventoryOpen && this.currentVerb === slot.kind;
+      this.drawIconTile(ctx, bx, by, bw, bh, active, `icon_${slot.kind}`);
     });
 
-    // Equipped item recess
-    if (this.currentVerb === 'item' && this.selectedItemId) {
+    // Next slot: <Item> (equipped item slot), right after the verb slots
+    const itemBx = 10 + verbSlots.length * 50;
+    const itemBy = 7;
+    const itemActive = !this.inventoryOpen && this.currentVerb === 'item' && Boolean(this.selectedItemId);
+    this.drawIconTile(ctx, itemBx, itemBy, 42, 34, itemActive, '');
+    if (this.selectedItemId) {
       const item = this.manifest.items[this.selectedItemId];
       if (item) {
-        const bx = 312;
-        const by = 7;
-        ctx.fillStyle = '#383838';
-        ctx.fillRect(bx - 1, by - 1, 38, 36);
-        ctx.fillStyle = '#5c4b28';
-        ctx.fillRect(bx, by, 36, 34);
-        ctx.strokeStyle = '#f8d264';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx + 1, by + 1, 34, 32);
-        this.sprites.drawCentered(ctx, item.spriteId, bx, by, 36, 34, 28);
+        this.sprites.drawCentered(ctx, item.spriteId, itemBx, itemBy, 42, 34, 26);
       }
+    } else {
+      drawPixelText(ctx, 'ITEM', itemBx + 9, itemBy + 14, 1, '#585858');
     }
+
+    // Inventory Bag, right after the item slot
+    const bagBx = 10 + (verbSlots.length + 1) * 50;
+    this.drawIconTile(ctx, bagBx, 7, 42, 34, this.inventoryOpen, 'icon_bag');
 
     // Settings Gear button on far right
     const gearX = RW - 50;
     const gearY = 7;
     this.drawIconTile(ctx, gearX, gearY, 40, 34, this.settingsOpen, 'icon_settings');
 
-    // Crisp 5x7 Pixel Font SCORE left of the Settings Gear (no leading zeros!)
+    // Crisp 5x7 Pixel Font SCORE left of the Settings Gear
     const scoreStr = `${this.manifest.ui.scoreLabel}: ${this.score} OF ${this.manifest.maxScore}`;
     const scoreW = measurePixelText(scoreStr, 2);
     drawPixelText(
@@ -1611,6 +1994,8 @@ export class EmakiEngine {
       '#fce07a',
       '#3a2a0e'
     );
+
+    ctx.restore();
   }
 
   private drawIconTile(
@@ -1620,8 +2005,7 @@ export class EmakiEngine {
     bw: number,
     bh: number,
     active: boolean,
-    spriteId: string,
-    hotkey?: string
+    spriteId: string
   ): void {
     ctx.fillStyle = '#383838';
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
@@ -1638,17 +2022,18 @@ export class EmakiEngine {
       ctx.lineWidth = 2;
       ctx.strokeRect(bx + 2, by + 2, bw - 4, bh - 4);
     }
-    this.sprites.drawCentered(ctx, spriteId, bx, by, bw, bh);
-    if (hotkey) {
-      drawPixelText(
-        ctx,
-        hotkey,
-        bx + 4,
-        by + 4,
-        1,
-        active ? '#5a4920' : '#636363'
-      );
+    const kind = spriteId.replace(/^icon_/, '');
+    if (spriteId && this.sprites.has(spriteId)) {
+      const maxIcon = kind === 'flirt' ? 22 : 26;
+      this.sprites.drawCentered(ctx, spriteId, bx, by, bw, bh, maxIcon);
+    } else if (hasUiIcon(kind)) {
+      drawUiIcon(ctx, kind, bx + bw / 2, by + bh / 2, bh - 8, {
+        outline: active ? '#4a3c1c' : '#3a3a3a',
+        body: active ? '#8a7642' : '#7c7c7c',
+        light: active ? '#f6e8b8' : '#e8e8e8'
+      });
     }
+
   }
 
   private renderHoverAndPrompt(ctx: CanvasRenderingContext2D): void {
@@ -1670,13 +2055,13 @@ export class EmakiEngine {
   }
 
   private renderInventory(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, TOP_BAR_RH, RW, RH - TOP_BAR_RH);
+    ctx.fillStyle = 'rgba(0,0,0,0.58)';
+    ctx.fillRect(0, 0, RW, RH);
 
-    const x = 112;
-    const y = 88;
-    const w = 416;
-    const h = 236;
+    const x = 96;
+    const y = 66;
+    const w = 448;
+    const h = 268;
 
     ctx.fillStyle = '#8e8e8e';
     ctx.fillRect(x, y, w, h);
@@ -1686,50 +2071,204 @@ export class EmakiEngine {
 
     ctx.fillStyle = '#5c1f2c';
     ctx.fillRect(x + 6, y + 6, w - 12, 24);
-    ctx.font = 'bold 15px monospace';
-    ctx.fillStyle = '#fce07a';
-    ctx.fillText(this.manifest.ui.inventoryTitle, x + 16, y + 23);
-    ctx.fillText('[X]', x + w - 40, y + 23);
+    drawPixelText(ctx, this.manifest.ui.inventoryTitle, x + 14, y + 11, 2, '#fce07a', '#240b10');
+
+    // KQ6 Inventory Action Buttons: LOOK, USE, POINT, TALK, SCROLL, OK
+    const btnY = y + 36;
+    const btnH = 24;
+    this.drawBevelButton(
+      ctx,
+      { x: x + 14, y: btnY, w: 62, h: btnH },
+      'LOOK',
+      false,
+      () => {
+        this.inventoryVerb = 'look';
+        this.audio.playSfx('click');
+      },
+      this.inventoryVerb === 'look'
+    );
+    this.drawBevelButton(
+      ctx,
+      { x: x + 82, y: btnY, w: 58, h: btnH },
+      'USE',
+      false,
+      () => {
+        this.inventoryVerb = 'use';
+        this.audio.playSfx('click');
+      },
+      this.inventoryVerb === 'use'
+    );
+    this.drawBevelButton(
+      ctx,
+      { x: x + 146, y: btnY, w: 68, h: btnH },
+      'POINT',
+      false,
+      () => {
+        this.inventoryVerb = 'point';
+        this.audio.playSfx('click');
+      },
+      this.inventoryVerb === 'point'
+    );
+    this.drawBevelButton(
+      ctx,
+      { x: x + 220, y: btnY, w: 62, h: btnH },
+      'TALK',
+      false,
+      () => {
+        this.inventoryVerb = 'talk';
+        this.audio.playSfx('click');
+      },
+      this.inventoryVerb === 'talk'
+    );
+
+    const totalPages = Math.max(1, Math.ceil(this.inventory.length / 8));
+    this.drawBevelButton(
+      ctx,
+      { x: x + 288, y: btnY, w: 82, h: btnH },
+      `SCROLL`,
+      totalPages <= 1,
+      () => {
+        this.inventoryPage = (this.inventoryPage + 1) % totalPages;
+        this.audio.playSfx('click');
+      }
+    );
+    this.drawBevelButton(
+      ctx,
+      { x: x + 376, y: btnY, w: 58, h: btnH },
+      'OK',
+      false,
+      () => {
+        this.inventoryOpen = false;
+        this.audio.playSfx('click');
+      }
+    );
 
     let hoveredItem: ItemDef | null = null;
-    const gridX = x + 28;
-    const gridY = y + 40;
-    for (let i = 0; i < 8; i++) {
-      const col = i % 4;
-      const row = Math.floor(i / 4);
-      const ix = gridX + col * 56;
-      const iy = gridY + row * 48;
-      ctx.fillStyle = '#626262';
-      ctx.fillRect(ix, iy, 44, 40);
-      ctx.strokeStyle = '#383838';
+    const gridX = x + 36;
+    const gridY = y + 72;
+    const pageOffset = this.inventoryPage * 8;
+    for (let slot = 0; slot < 8; slot++) {
+      const col = slot % 4;
+      const row = Math.floor(slot / 4);
+      const ix = gridX + col * 98;
+      const iy = gridY + row * 56;
+      ctx.fillStyle = '#585858';
+      ctx.fillRect(ix, iy, 84, 48);
+      ctx.strokeStyle = '#323232';
       ctx.lineWidth = 2;
-      ctx.strokeRect(ix + 1, iy + 1, 42, 38);
+      ctx.strokeRect(ix + 1, iy + 1, 82, 46);
 
-      const itemId = this.inventory[i];
+      const itemId = this.inventory[pageOffset + slot];
       const item = itemId ? this.manifest.items[itemId] : undefined;
       if (item) {
-        this.sprites.drawCentered(ctx, item.spriteId, ix, iy, 44, 40, 30);
-        if (
-          this.mouse.x * 2 >= ix &&
-          this.mouse.x * 2 <= ix + 44 &&
-          this.mouse.y * 2 >= iy &&
-          this.mouse.y * 2 <= iy + 40
-        ) {
+        this.sprites.drawCentered(ctx, item.spriteId, ix, iy, 84, 48, 36);
+        const rx = this.mouse.x * 2;
+        const ry = this.mouse.y * 2;
+        if (rx >= ix && rx <= ix + 84 && ry >= iy && ry <= iy + 48) {
           hoveredItem = item;
           ctx.strokeStyle = '#ffe58f';
-          ctx.strokeRect(ix + 1, iy + 1, 42, 38);
+          ctx.strokeRect(ix + 1, iy + 1, 82, 46);
+        } else if (this.selectedItemId === itemId) {
+          ctx.strokeStyle = '#9cc0ff';
+          ctx.strokeRect(ix + 1, iy + 1, 82, 46);
         }
       }
     }
 
-    ctx.fillStyle = '#d6ceb8';
-    ctx.fillRect(x + 16, y + 144, w - 32, 76);
-    ctx.fillStyle = '#1e1a16';
-    ctx.font = '14px monospace';
+    // Parchment / scroll description panel
+    ctx.fillStyle = '#e6dec4';
+    ctx.fillRect(x + 14, y + 190, w - 28, 66);
+    ctx.strokeStyle = '#8b7444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 14, y + 190, w - 28, 66);
+
     const desc = hoveredItem
       ? `${hoveredItem.name}: ${hoveredItem.description}`
-      : 'Click an item to equip it, or click outside to close.';
-    this.drawWrappedText(ctx, desc, x + 24, y + 164, w - 48, 18);
+      : this.inventoryStatusText ||
+        (this.inventoryVerb === 'point'
+          ? 'POINT: Click an item to take it out into the world.'
+          : `${this.inventoryVerb.toUpperCase()}: Click an item, or press OK to close.`);
+    this.drawScrollDropCapText(ctx, desc, x + 22, y + 198, w - 44, 17, '#1e1a16');
+  }
+
+  /**
+   * King's Quest VI-style talking head: a framed portrait at the TOP of the screen
+   * with a name plaque and an animated mouth while the line is spoken.
+   */
+  private renderTalkingHead(
+    ctx: CanvasRenderingContext2D,
+    d: ActiveDialogue,
+    showName: boolean
+  ): number {
+    const size = 104;
+    const pad = 7;
+    const px = Math.round((RW - size) / 2);
+    const py = 14;
+    const speaking = d.isSpeaking && d.revealedChars < d.text.length;
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(px - pad + 4, py - pad + 4, size + pad * 2, size + pad * 2);
+
+    // Plaque
+    ctx.fillStyle = '#101c33';
+    ctx.fillRect(px - pad, py - pad, size + pad * 2, size + pad * 2);
+    ctx.strokeStyle = '#e8c454';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px - pad + 1, py - pad + 1, size + pad * 2 - 2, size + pad * 2 - 2);
+    ctx.strokeStyle = '#7d6120';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px - pad + 4, py - pad + 4, size + pad * 2 - 8, size + pad * 2 - 8);
+
+    if (d.portrait) {
+      // Pick the mouth frame that exists for this portrait
+      let spriteId = d.portrait;
+      if (d.mouthFrame >= 1 && this.sprites.has(`${d.portrait}_t1`)) {
+        spriteId = `${d.portrait}_t1`;
+      }
+      if (
+        d.mouthFrame >= 2 &&
+        this.sprites.has(`${d.portrait}_t2`)
+      ) {
+        spriteId = `${d.portrait}_t2`;
+      }
+      this.sprites.drawPortrait(ctx, spriteId, px, py, size);
+    }
+
+    // Name plaque beneath the portrait (only when printed text is enabled)
+    let bottom = py + size + pad;
+    if (showName && d.speaker) {
+      const label = d.speaker.toUpperCase();
+      const lw = measurePixelText(label, 1);
+      const lx = Math.round((RW - (lw + 20)) / 2);
+      const ly = py + size + pad + 6;
+      ctx.fillStyle = 'rgba(12, 20, 36, 0.96)';
+      ctx.fillRect(lx, ly, lw + 20, 17);
+      ctx.strokeStyle = '#e8c454';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx + 0.5, ly + 0.5, lw + 19, 16);
+      drawPixelText(ctx, label, lx + 10, ly + 5, 1, '#fce07a');
+      bottom = ly + 17;
+    }
+
+    // Silent lines (no recording) still need a nudge to click on
+    const choices = d.choices ?? [];
+    if (
+      !d.usingClip &&
+      !speaking &&
+      choices.length === 0 &&
+      Math.floor(this.elapsed * 2) % 2 === 0
+    ) {
+      const ax = px + size + pad - 10;
+      const ay = py + size - 6;
+      ctx.fillStyle = '#fce07a';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(ax - i, ay + i, 2, 2);
+        ctx.fillRect(ax + i, ay + i, 2, 2);
+      }
+    }
+
+    return bottom;
   }
 
   private renderDialogue(ctx: CanvasRenderingContext2D): void {
@@ -1737,22 +2276,37 @@ export class EmakiEngine {
     const d = this.dialogue;
     if (!d) return;
 
+    const showText = this.dialogueTextVisible;
+    const speaking = d.isSpeaking && d.revealedChars < d.text.length;
+    const visibleText = d.text.slice(0, Math.floor(d.revealedChars));
+    const choices = d.choices ?? [];
+    const choicesReady = d.revealedChars >= d.text.length;
+
+    // The talking head lives at the top of the screen, above the scene.
+    // Narration has no face, so it never gets a frame.
+    if (this.settings.talkingHeads && d.portrait) {
+      this.renderTalkingHead(ctx, d, showText);
+    }
+
+    if (!showText && !(choices.length > 0 && choicesReady)) return;
+
     const boxX = 20;
     const boxW = RW - 40;
-    const textX = d.portrait ? boxX + 94 : boxX + 16;
-    const maxTextW = boxW - (textX - boxX) - 18;
+    const textX = boxX + 18;
+    const maxTextW = boxW - 36;
     const lineH = 19;
 
     ctx.font = '14px monospace';
-    const textLines = this.wrapLines(ctx, d.text, maxTextW);
-    const choices = d.choices ?? [];
-    const headerH = d.speaker ? 30 : 16;
-    const textBlockH = textLines.length * lineH;
-    const choicesBlockH = choices.length > 0 ? 10 + choices.length * 22 : 0;
-    const minH = d.portrait ? 98 : 74;
+    const textLinesCount = showText
+      ? Math.max(2, this.measureScrollDropCapLines(ctx, d.text, maxTextW))
+      : 0;
+    const headerH = showText && d.speaker ? 30 : 16;
+    const textBlockH = textLinesCount * lineH;
+    const choicesBlockH = choices.length > 0 ? 8 + choices.length * 22 : 0;
+    const minH = showText ? 82 : 44;
     const boxH = Math.min(
-      RH - TOP_BAR_RH - 24,
-      Math.max(minH, headerH + textBlockH + choicesBlockH + 18)
+      RH - 24,
+      Math.max(minH, headerH + textBlockH + choicesBlockH + 20)
     );
     const boxY = RH - boxH - 14;
 
@@ -1762,34 +2316,34 @@ export class EmakiEngine {
     ctx.lineWidth = 2;
     ctx.strokeRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6);
 
-    if (d.portrait) {
-      ctx.strokeStyle = '#e8c454';
-      ctx.strokeRect(boxX + 13, boxY + 13, 70, 70);
-      this.sprites.drawPortrait(ctx, d.portrait, boxX + 14, boxY + 14, 68);
+    let curY = boxY + 18;
+
+    if (showText) {
+      if (d.speaker) {
+        ctx.font = 'bold 15px monospace';
+        ctx.fillStyle = '#fce07a';
+        ctx.fillText(d.speaker.toUpperCase(), textX, boxY + 25);
+        curY = boxY + 34;
+      }
+      curY = this.drawScrollDropCapText(
+        ctx,
+        visibleText || d.text.slice(0, 1),
+        textX,
+        curY,
+        maxTextW,
+        lineH,
+        '#f2eee0'
+      );
     }
 
-    if (d.speaker) {
-      ctx.font = 'bold 15px monospace';
-      ctx.fillStyle = '#fce07a';
-      ctx.fillText(d.speaker.toUpperCase(), textX, boxY + 25);
-    }
-
-    ctx.font = '14px monospace';
-    ctx.fillStyle = '#f2eee0';
-    let curY = boxY + (d.speaker ? 46 : 30);
-    for (const line of textLines) {
-      ctx.fillText(line, textX, curY);
-      curY += lineH;
-    }
-
-    if (choices.length > 0) {
-      const startY = curY + 8;
+    if (choices.length > 0 && choicesReady) {
+      const startY = curY + (showText ? 6 : 4);
       choices.forEach((c, i) => {
         const cy = startY + i * 22;
         const hitRect: Rect = {
           x: textX - 4,
           y: cy - 15,
-          w: boxX + boxW - textX - 10,
+          w: boxW - 24,
           h: 21
         };
         this.dialogueChoiceButtons.push({ rect: hitRect, choice: c });
@@ -1801,9 +2355,107 @@ export class EmakiEngine {
           ry >= hitRect.y &&
           ry <= hitRect.y + hitRect.h;
         ctx.fillStyle = hovered ? '#ffe58f' : '#9cc0ff';
+        ctx.font = '14px monospace';
         ctx.fillText(c.label, textX, cy);
       });
+    } else if (showText && speaking) {
+      // nothing: text is still being printed
     }
+  }
+
+  private measureScrollDropCapLines(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number
+  ): number {
+    if (!text) return 0;
+    const rest = text.slice(1);
+    const dropW = 40;
+    const words = rest.split(' ');
+    let line = '';
+    let lineIdx = 0;
+    for (const word of words) {
+      const limit = lineIdx < 2 ? maxWidth - dropW : maxWidth;
+      const test = line ? `${line}${line.endsWith(' ') || line === '' ? '' : ' '}${word}` : word;
+      if (ctx.measureText(test).width > limit && line) {
+        lineIdx++;
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lineIdx++;
+    return Math.max(2, lineIdx);
+  }
+
+  private drawScrollDropCapText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    lineHeight: number,
+    textColor = '#f2eee0'
+  ): number {
+    if (!text) return y;
+    const firstChar = text[0].toUpperCase();
+    const rest = text.slice(1);
+
+    // Ornate illuminated scroll initial box
+    const capSize = 34;
+    ctx.fillStyle = '#5c1824';
+    ctx.fillRect(x, y, capSize, capSize);
+    ctx.strokeStyle = '#e8c454';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, capSize - 2, capSize - 2);
+    ctx.fillStyle = '#fce07a';
+    ctx.font = 'bold 24px Georgia, serif';
+    const cw = ctx.measureText(firstChar).width;
+    ctx.fillText(firstChar, Math.round(x + (capSize - cw) / 2), y + 26);
+
+    // Wrap remaining text around the drop-cap for the first 2 lines
+    const dropW = capSize + 8;
+    ctx.font = '14px monospace';
+    ctx.fillStyle = textColor;
+
+    const words = rest.split(' ');
+    let line = '';
+    let lineIdx = 0;
+    let curY = y + 15;
+
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      const limit = lineIdx < 2 ? maxWidth - dropW : maxWidth;
+      const sep = line === '' ? '' : ' ';
+      const test = `${line}${sep}${word}`;
+      if (ctx.measureText(test).width > limit && line !== '') {
+        const drawX = lineIdx < 2 ? x + dropW : x;
+        ctx.fillText(line, drawX, curY);
+        curY += lineHeight;
+        lineIdx++;
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line !== '') {
+      const drawX = lineIdx < 2 ? x + dropW : x;
+      ctx.fillText(line, drawX, curY);
+      curY += lineHeight;
+    }
+
+    return Math.max(curY, y + capSize + 4);
+  }
+
+  private renderLoadingBadge(ctx: CanvasRenderingContext2D): void {
+    const bx = RW - 128;
+    const by = RH - 34;
+    ctx.fillStyle = 'rgba(16, 24, 44, 0.9)';
+    ctx.fillRect(bx, by, 114, 24);
+    ctx.strokeStyle = '#e8c454';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, 114, 24);
+    drawPixelText(ctx, 'LOADING...', bx + 12, by + 7, 1, '#fce07a');
   }
 
   private wrapLines(
@@ -1907,20 +2559,20 @@ export class EmakiEngine {
 
     // Inner panel
     ctx.fillStyle = '#202636';
-    ctx.fillRect(x + 16, y + 76, w - 32, 166);
+    ctx.fillRect(x + 16, y + 76, w - 32, 172);
     ctx.strokeStyle = '#6c748a';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 16, y + 76, w - 32, 166);
+    ctx.strokeRect(x + 16, y + 76, w - 32, 172);
 
     if (this.modalTab === 'settings') {
       const col1 = x + 32;
       const col2 = x + 244;
       const bw = 180;
-      const bh = 28;
+      const bh = 24;
 
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 92, w: bw, h: bh },
+        { x: col1, y: y + 86, w: bw, h: bh },
         `MUSIC: ${this.settings.musicEnabled ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -1932,7 +2584,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 92, w: bw, h: bh },
+        { x: col2, y: y + 86, w: bw, h: bh },
         `SFX: ${this.settings.sfxEnabled ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -1944,7 +2596,57 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 132, w: bw, h: bh },
+        { x: col1, y: y + 114, w: bw, h: bh },
+        `TALKING HEADS: ${this.settings.talkingHeads ? 'ON' : 'OFF'}`,
+        false,
+        () => {
+          this.settings.talkingHeads = !this.settings.talkingHeads;
+          this.applySettings();
+          this.audio.playSfx('click');
+        }
+      );
+
+      this.drawBevelButton(
+        ctx,
+        { x: col2, y: y + 114, w: bw, h: bh },
+        `TEXT: ${this.settings.showDialogueText ? 'ON' : 'OFF'}`,
+        false,
+        () => {
+          this.settings.showDialogueText = !this.settings.showDialogueText;
+          this.applySettings();
+          this.audio.playSfx('click');
+        }
+      );
+
+      const eraOrder: SynthEra[] = ['adlib', 'mt32', 'pc98'];
+      this.drawBevelButton(
+        ctx,
+        { x: col1, y: y + 142, w: bw, h: bh },
+        `SYNTH: ${this.settings.synthEra.toUpperCase()}`,
+        false,
+        () => {
+          const i = eraOrder.indexOf(this.settings.synthEra);
+          this.settings.synthEra = eraOrder[(i + 1) % eraOrder.length];
+          this.applySettings();
+          this.audio.playSfx('click');
+        }
+      );
+
+      this.drawBevelButton(
+        ctx,
+        { x: col2, y: y + 142, w: bw, h: bh },
+        `TOP BAR: ${this.settings.autoHideTopBar ? 'AUTO-HIDE' : 'PINNED'}`,
+        false,
+        () => {
+          this.settings.autoHideTopBar = !this.settings.autoHideTopBar;
+          this.applySettings();
+          this.audio.playSfx('click');
+        }
+      );
+
+      this.drawBevelButton(
+        ctx,
+        { x: col1, y: y + 170, w: bw, h: bh },
         `LIGHT: ${this.settings.twilightMode ? 'TWILIGHT' : 'DAY'}`,
         false,
         () => {
@@ -1956,7 +2658,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: col2, y: y + 132, w: bw, h: bh },
+        { x: col2, y: y + 170, w: bw, h: bh },
         `CRT: ${this.settings.crtEnabled ? 'ON' : 'OFF'}`,
         false,
         () => {
@@ -1973,13 +2675,24 @@ export class EmakiEngine {
           : this.settings.debugLayer.toUpperCase();
       this.drawBevelButton(
         ctx,
-        { x: col1, y: y + 172, w: bw * 2 + 32, h: bh },
-        `VIEW LAYER: ${debugName}`,
+        { x: col1, y: y + 198, w: bw, h: bh },
+        `LAYER: ${debugName}`,
         false,
         () => {
           const i = debugOrder.indexOf(this.settings.debugLayer);
           this.settings.debugLayer = debugOrder[(i + 1) % debugOrder.length];
           this.applySettings();
+          this.audio.playSfx('click');
+        }
+      );
+
+      this.drawBevelButton(
+        ctx,
+        { x: col2, y: y + 198, w: bw, h: bh },
+        'RESTORE SAVED GAME',
+        !this.saves.hasAnySave(),
+        () => {
+          this.modalTab = 'saves';
           this.audio.playSfx('click');
         }
       );
@@ -2121,16 +2834,19 @@ export class EmakiEngine {
       });
     }
 
-    // Bottom modal actions
-    if (this.mode === 'playing') {
+    // Bottom modal actions: QUIT (Main Menu), RESTART, CLOSE
+    if (this.mode === 'playing' || this.mode === 'death') {
       this.drawBevelButton(
         ctx,
-        { x: x + 16, y: y + h - 38, w: 148, h: 26 },
-        'MAIN MENU',
+        { x: x + 16, y: y + h - 38, w: 120, h: 26 },
+        'QUIT',
         false,
         () => {
           this.audio.playSfx('click');
-          this.saves.saveAutosave(this.createSaveSnapshot());
+          this.audio.stopMusic();
+          if (this.mode === 'playing') {
+            this.saves.saveAutosave(this.createSaveSnapshot());
+          }
           this.settingsOpen = false;
           this.mode = 'title';
         }
@@ -2138,7 +2854,7 @@ export class EmakiEngine {
 
       this.drawBevelButton(
         ctx,
-        { x: x + 174, y: y + h - 38, w: 120, h: 26 },
+        { x: x + 146, y: y + h - 38, w: 120, h: 26 },
         'RESTART',
         false,
         () => void this.startNewGame()
@@ -2157,25 +2873,295 @@ export class EmakiEngine {
     );
   }
 
-  private renderVictoryScreen(ctx: CanvasRenderingContext2D): void {
-    if (this.currentMaps?.baseBgCanvas) {
-      ctx.drawImage(this.currentMaps.baseBgCanvas, 0, 0, RW, RH);
+  private renderDeathScreen(ctx: CanvasRenderingContext2D): void {
+    const t = this.deathAnim;
+    const easeOut = (v: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+
+    // 1. Live scene push-in + brief impact tremor + progressive twilight wash
+    const zoom = 1 + 0.08 * easeOut(t / 1.4);
+    const shakeAmt = t < 0.38 ? (1 - t / 0.38) * 5 : 0;
+    const sx = shakeAmt ? Math.sin(t * 78) * shakeAmt : 0;
+    const sy = shakeAmt ? Math.cos(t * 64) * shakeAmt * 0.7 : 0;
+
+    ctx.save();
+    ctx.translate(RW / 2 + sx, RH / 2 + sy);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-RW / 2, -RH / 2);
+    if (this.currentMaps) {
+      ctx.drawImage(this.worldCanvas, 0, 0, RW, RH);
     } else if (this.titleBgCanvas) {
       ctx.drawImage(this.titleBgCanvas, 0, 0, RW, RH);
     }
-    ctx.fillStyle = 'rgba(10, 12, 26, 0.72)';
+    ctx.restore();
+
+    // Colour drain & crimson-black vignette tightening
+    const wash = easeOut(t / 1.15);
+    ctx.fillStyle = `rgba(18, 6, 10, ${(0.18 + 0.64 * wash).toFixed(3)})`;
     ctx.fillRect(0, 0, RW, RH);
 
-    const x = 64;
-    const y = 38;
-    const w = RW - 128;
-    const h = RH - 76;
+    const vig = ctx.createRadialGradient(
+      RW / 2,
+      RH / 2,
+      Math.max(40, 220 - 110 * wash),
+      RW / 2,
+      RH / 2,
+      RW * 0.68
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, `rgba(6,0,2,${(0.85 * wash).toFixed(3)})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, RW, RH);
 
-    ctx.fillStyle = '#14223d';
+    // Subtle drifting crimson embers
+    for (let i = 0; i < 16; i++) {
+      const seed = i * 97.3;
+      const px = ((seed * 3.7 + Math.sin(t * 0.7 + i) * 18) % RW + RW) % RW;
+      const py = ((RH - ((t * (14 + (i % 5) * 4) + seed * 5) % (RH + 20))) + RH) % RH;
+      ctx.fillStyle = `rgba(220, 96, 68, ${(0.28 * wash).toFixed(3)})`;
+      ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+    }
+
+    // 2. Plaque glides up & fades in (0.65s -> 1.25s)
+    const panelP = easeOut((t - 0.65) / 0.6);
+    if (panelP <= 0.01) return;
+
+    const x = 68;
+    const y = Math.round(62 + (1 - panelP) * 24);
+    const w = RW - 136;
+    const h = 276;
+
+    ctx.save();
+    ctx.globalAlpha = panelP;
+
+    ctx.fillStyle = '#241418';
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#e8c454';
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+
+    ctx.fillStyle = '#5c141c';
+    ctx.fillRect(x + 8, y + 8, w - 16, 36);
+
+    const d = this.deathData ?? {
+      title: 'YOU HAVE DIED',
+      message: 'Your journey has come to an untimely end.'
+    };
+    const tw = measurePixelText(d.title, 2);
+    drawPixelText(ctx, d.title, Math.round((RW - tw) / 2), y + 18, 2, '#fce07a', '#1a0608');
+
+    let textX = x + 26;
+    if (d.portrait) {
+      ctx.strokeStyle = '#e8c454';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 21, y + 61, 72, 72);
+      this.sprites.drawPortrait(ctx, d.portrait, x + 22, y + 62, 70);
+      textX = x + 108;
+    }
+
+    // 3. Typewriter reveal of the death epitaph (1.05s -> 2.15s)
+    const msgP = Math.max(0, Math.min(1, (t - 1.05) / 1.1));
+    const shownChars = Math.max(1, Math.floor(d.message.length * msgP));
+    const visibleMsg = d.message.slice(0, shownChars);
+    if (msgP > 0) {
+      this.drawScrollDropCapText(
+        ctx,
+        visibleMsg,
+        textX,
+        y + 64,
+        w - (textX - x) - 24,
+        19,
+        '#f4e6d2'
+      );
+    }
+
+    // 4. Score fades in
+    const scoreP = easeOut((t - 1.55) / 0.4);
+    if (scoreP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = panelP * scoreP;
+      const scoreStr = `SCORE: ${this.score} OF ${this.manifest.maxScore}`;
+      const sw = measurePixelText(scoreStr, 2);
+      drawPixelText(ctx, scoreStr, Math.round((RW - sw) / 2), y + h - 82, 2, '#d8c07a');
+      ctx.restore();
+    }
+
+    // 5. Classic Sierra 3 buttons stagger in: RESTORE, RESTART, QUIT
+    const btnW = 124;
+    const gap = 18;
+    const startX = Math.round((RW - (btnW * 3 + gap * 2)) / 2);
+    const btnY = y + h - 46;
+
+    const buttons: Array<{ label: string; disabled: boolean; delay: number; onClick: () => void }> = [
+      {
+        label: 'RESTORE',
+        disabled: !this.saves.hasAnySave(),
+        delay: 1.7,
+        onClick: () => {
+          this.audio.playSfx('click');
+          this.settingsOpen = true;
+          this.modalTab = 'saves';
+        }
+      },
+      {
+        label: 'RESTART',
+        disabled: false,
+        delay: 1.84,
+        onClick: () => void this.startNewGame(true)
+      },
+      {
+        label: 'QUIT',
+        disabled: false,
+        delay: 1.98,
+        onClick: () => {
+          this.audio.playSfx('click');
+          this.audio.stopMusic();
+          this.mode = 'title';
+        }
+      }
+    ];
+
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i];
+      const bp = easeOut((t - b.delay) / 0.32);
+      if (bp <= 0.01) continue;
+      ctx.save();
+      ctx.globalAlpha = panelP * bp;
+      const by = Math.round(btnY + (1 - bp) * 10);
+      this.drawBevelButton(
+        ctx,
+        { x: startX + i * (btnW + gap), y: by, w: btnW, h: 30 },
+        b.label,
+        b.disabled,
+        b.onClick
+      );
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private renderVictoryScreen(ctx: CanvasRenderingContext2D): void {
+    const t = this.victoryAnim;
+    const easeOut = (v: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+
+    // Beat 1 (0.0s -> 2.4s): Live antechamber slowly zooms toward Alexander & Aurelia
+    const zoomP = easeOut(t / 2.6);
+    const zoom = 1 + 0.12 * zoomP;
+    const focusX = RW * 0.57;
+    const focusY = RH * 0.56;
+
+    ctx.save();
+    ctx.translate(RW / 2, RH / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-(RW / 2 + (focusX - RW / 2) * zoomP), -(RH / 2 + (focusY - RH / 2) * zoomP));
+    if (this.currentMaps) {
+      ctx.drawImage(this.worldCanvas, 0, 0, RW, RH);
+    } else if (this.titleBgCanvas) {
+      ctx.drawImage(this.titleBgCanvas, 0, 0, RW, RH);
+    }
+    ctx.restore();
+
+    // Warm stained-glass golden sunbeams swaying from above
+    const beamAlpha = 0.18 + 0.08 * Math.sin(t * 2.1);
+    ctx.save();
+    for (let b = 0; b < 3; b++) {
+      const bx = RW * (0.34 + b * 0.16) + Math.sin(t * 0.8 + b) * 14;
+      const grad = ctx.createLinearGradient(bx, 0, bx + 40, RH);
+      grad.addColorStop(0, `rgba(255, 228, 132, ${beamAlpha.toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255, 228, 132, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx - 26, 0);
+      ctx.lineTo(bx + 26, 0);
+      ctx.lineTo(bx + 90, RH);
+      ctx.lineTo(bx - 10, RH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Beat 1 centerpiece: the Crystal Glass Rose rises with a rotating golden star glint
+    const roseAppear = easeOut(t / 0.85);
+    const roseFade = 1 - easeOut((t - 2.2) / 0.75);
+    const roseVis = roseAppear * roseFade;
+    if (roseVis > 0.02) {
+      const rx = Math.round(RW * 0.5);
+      const ry = Math.round(RH * 0.52 - 26 * roseAppear + Math.sin(t * 3.2) * 3);
+      ctx.save();
+      ctx.globalAlpha = roseVis;
+
+      // Radial golden bloom
+      const halo = ctx.createRadialGradient(rx, ry, 4, rx, ry, 68 + Math.sin(t * 4) * 6);
+      halo.addColorStop(0, 'rgba(255, 245, 190, 0.72)');
+      halo.addColorStop(0.45, 'rgba(244, 198, 92, 0.28)');
+      halo.addColorStop(1, 'rgba(244, 198, 92, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating 4-point star glint
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(t * 0.7);
+      ctx.fillStyle = 'rgba(255, 250, 220, 0.82)';
+      for (let k = 0; k < 2; k++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.fillRect(-2, -40, 4, 80);
+      }
+      ctx.restore();
+
+      if (this.sprites.has('item_rose')) {
+        this.sprites.drawCentered(ctx, 'item_rose', rx - 28, ry - 28, 56, 56, 52);
+      }
+      ctx.restore();
+    }
+
+    // Beat 2 (1.8s -> 3.0s): Midnight royal wash settles gently
+    const wash = easeOut((t - 1.8) / 1.1);
+    if (wash > 0.01) {
+      ctx.fillStyle = `rgba(10, 14, 32, ${(0.76 * wash).toFixed(3)})`;
+      ctx.fillRect(0, 0, RW, RH);
+    }
+
+    // Rising golden rose petals / sparkles throughout the celebration
+    for (let i = 0; i < 28; i++) {
+      const seed = i * 73.1;
+      const px = ((seed * 5.3 + Math.sin(t * 1.1 + i) * 26) % RW + RW) % RW;
+      const py = ((RH - ((t * (22 + (i % 6) * 6) + seed * 7) % (RH + 24))) + RH) % RH;
+      const twinkle = 0.45 + 0.55 * Math.sin(t * 4.5 + i * 1.7);
+      ctx.fillStyle =
+        i % 3 === 0
+          ? `rgba(255, 240, 170, ${(0.85 * twinkle).toFixed(3)})`
+          : `rgba(232, 188, 86, ${(0.65 * twinkle).toFixed(3)})`;
+      const sz = i % 4 === 0 ? 3 : 2;
+      ctx.fillRect(Math.round(px), Math.round(py), sz, sz);
+    }
+
+    // Beat 2/3: Ornate royal victory plaque unfolds vertically (2.2s -> 3.0s)
+    const plaqueP = easeOut((t - 2.2) / 0.8);
+    if (plaqueP <= 0.01) return;
+
+    const x = 64;
+    const y = 34;
+    const w = RW - 128;
+    const h = RH - 68;
+    const curH = Math.max(24, Math.round(h * plaqueP));
+    const curY = Math.round(y + (h - curH) / 2);
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, plaqueP * 1.25);
+    ctx.fillStyle = '#14223d';
+    ctx.fillRect(x, curY, w, curH);
+    ctx.strokeStyle = '#e8c454';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 4, curY + 4, w - 8, curH - 8);
+    ctx.strokeStyle = '#8b6a24';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 9, curY + 9, w - 18, curH - 18);
+    ctx.restore();
+
+    if (plaqueP < 0.72) return;
 
     const v = this.victoryData ?? {
       title: 'FINIS',
@@ -2183,40 +3169,82 @@ export class EmakiEngine {
       lines: []
     };
 
-    const tw = measurePixelText(v.title, 3);
-    drawPixelText(ctx, v.title, Math.round((RW - tw) / 2), y + 22, 3, '#fce07a', '#2a1608');
+    // Crown crest (Crystal Glass Rose) + Title & Subtitle shimmer in (2.7s -> 3.5s)
+    const titleP = easeOut((t - 2.7) / 0.75);
+    if (titleP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = titleP;
+      if (this.sprites.has('item_rose')) {
+        this.sprites.drawCentered(ctx, 'item_rose', Math.round(RW / 2) - 18, y + 12, 36, 30, 28);
+      }
+      const tw = measurePixelText(v.title, 3);
+      drawPixelText(ctx, v.title, Math.round((RW - tw) / 2), y + 44, 3, '#fce07a', '#2a1608');
 
-    const sw = measurePixelText(v.subtitle, 2);
-    drawPixelText(ctx, v.subtitle, Math.round((RW - sw) / 2), y + 54, 2, '#d8cba4', '#14101a');
-
-    ctx.font = '14px monospace';
-    ctx.fillStyle = '#f4efe0';
-    let curY = y + 96;
-    for (const line of v.lines) {
-      curY = this.drawWrappedText(ctx, line, x + 32, curY, w - 64, 19) + 6;
+      const sw = measurePixelText(v.subtitle, 2);
+      drawPixelText(ctx, v.subtitle, Math.round((RW - sw) / 2), y + 74, 2, '#d8cba4', '#14101a');
+      ctx.restore();
     }
 
-    const scoreStr = `FINAL SCORE: ${this.score} OF ${this.manifest.maxScore}`;
-    const scW = measurePixelText(scoreStr, 2);
-    drawPixelText(ctx, scoreStr, Math.round((RW - scW) / 2), y + h - 86, 2, '#fce07a', '#2a1608');
+    // Epilogue paragraphs reveal sequentially (3.25s, 3.85s, ...)
+    ctx.font = '14px monospace';
+    let curTextY = y + 108;
+    for (let i = 0; i < v.lines.length; i++) {
+      const lineP = easeOut((t - (3.25 + i * 0.65)) / 0.65);
+      if (lineP <= 0.01) continue;
+      ctx.save();
+      ctx.globalAlpha = lineP;
+      ctx.fillStyle = '#f4efe0';
+      const offsetY = Math.round((1 - lineP) * 8);
+      curTextY = this.drawWrappedText(ctx, v.lines[i], x + 32, curTextY + offsetY, w - 64, 19) - offsetY + 8;
+      ctx.restore();
+    }
 
-    this.drawBevelButton(
-      ctx,
-      { x: Math.round(RW / 2) - 150, y: y + h - 50, w: 140, h: 30 },
-      'PLAY AGAIN',
-      false,
-      () => void this.startNewGame()
-    );
-    this.drawBevelButton(
-      ctx,
-      { x: Math.round(RW / 2) + 10, y: y + h - 50, w: 140, h: 30 },
-      'MAIN MENU',
-      false,
-      () => {
-        this.audio.playSfx('click');
-        this.mode = 'title';
-      }
-    );
+    // Beat 4 (4.2s -> 5.1s): Score counts up from 0 to final score
+    const scoreP = easeOut((t - 4.2) / 0.9);
+    if (scoreP > 0.01) {
+      const shownScore = Math.round(this.score * scoreP);
+      const scoreStr = `FINAL SCORE: ${shownScore} OF ${this.manifest.maxScore}`;
+      const scW = measurePixelText(scoreStr, 2);
+      const pulse = scoreP >= 0.98 ? 0.5 + 0.5 * Math.sin(t * 5) : 0;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, scoreP * 2);
+      drawPixelText(
+        ctx,
+        scoreStr,
+        Math.round((RW - scW) / 2),
+        y + h - 82,
+        2,
+        pulse > 0.6 ? '#fff3b8' : '#fce07a',
+        '#2a1608'
+      );
+      ctx.restore();
+    }
+
+    // Beat 5 (4.9s+): PLAY AGAIN / MAIN MENU buttons glide in
+    const btnP = easeOut((t - 4.9) / 0.45);
+    if (btnP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = btnP;
+      const by = Math.round(y + h - 48 + (1 - btnP) * 10);
+      this.drawBevelButton(
+        ctx,
+        { x: Math.round(RW / 2) - 150, y: by, w: 140, h: 30 },
+        'PLAY AGAIN',
+        false,
+        () => void this.startNewGame()
+      );
+      this.drawBevelButton(
+        ctx,
+        { x: Math.round(RW / 2) + 10, y: by, w: 140, h: 30 },
+        'MAIN MENU',
+        false,
+        () => {
+          this.audio.playSfx('click');
+          this.mode = 'title';
+        }
+      );
+      ctx.restore();
+    }
   }
 
   private drawBevelButton(
@@ -2267,33 +3295,86 @@ export class EmakiEngine {
     );
   }
 
-  private renderCursor(ctx: CanvasRenderingContext2D, verb: Verb | 'exit'): void {
+  private renderCursor(
+    ctx: CanvasRenderingContext2D,
+    verb: Verb | 'exit' | 'busy' | 'arrow'
+  ): void {
     // On touchscreens, hide the floating desktop cursor so there's no lingering arrow after tapping
     if (this.isTouchPointer) return;
     const cx = Math.round(this.mouse.x * 2);
     const cy = Math.round(this.mouse.y * 2);
 
-    if (verb === 'walk') {
-      const px = (x: number, y: number, w: number, h: number, color: string) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, w, h);
-      };
-      px(cx, cy, 3, 18, '#000000');
-      px(cx + 3, cy + 3, 3, 13, '#000000');
-      px(cx + 6, cy + 6, 3, 9, '#000000');
-      px(cx + 9, cy + 9, 3, 5, '#000000');
-      px(cx + 2, cy + 2, 2, 13, '#ffffff');
-      px(cx + 4, cy + 4, 2, 10, '#ffffff');
-      px(cx + 6, cy + 6, 2, 7, '#ffffff');
-      px(cx + 8, cy + 8, 2, 4, '#ffffff');
-      px(cx + 5, cy + 14, 3, 6, '#ffffff');
-    } else if (verb === 'exit') {
-      const s = this.sprites.get('icon_walk');
-      if (s) {
-        const cw = Math.round(s.w * 0.85);
-        const ch = Math.round(s.h * 0.85);
-        ctx.drawImage(s.canvas, cx - Math.round(cw / 2), cy - Math.round(ch / 2), cw, ch);
+    if (verb === 'busy') {
+      // Classic Sierra animated hourglass loading cursor
+      const phase = Math.floor(this.elapsed * 4) % 4;
+      const hx = cx - 8;
+      const hy = cy - 11;
+      ctx.fillStyle = '#14100c';
+      ctx.fillRect(hx - 1, hy - 1, 18, 24);
+      ctx.fillStyle = '#e8c454';
+      ctx.fillRect(hx, hy, 16, 3);
+      ctx.fillRect(hx, hy + 19, 16, 3);
+      ctx.fillStyle = '#a8cce8';
+      ctx.fillRect(hx + 2, hy + 3, 12, 7);
+      ctx.fillRect(hx + 5, hy + 10, 6, 2);
+      ctx.fillRect(hx + 2, hy + 12, 12, 7);
+      // Animated falling sand
+      ctx.fillStyle = '#fce07a';
+      const topSand = Math.max(1, 5 - phase);
+      const botSand = Math.min(5, 1 + phase);
+      ctx.fillRect(hx + 4, hy + 10 - topSand, 8, topSand);
+      ctx.fillRect(hx + 7, hy + 10 + (phase % 2) * 2, 2, 4);
+      ctx.fillRect(hx + 4, hy + 19 - botSand, 8, botSand);
+      return;
+    }
+
+    if (verb === 'arrow') {
+      // Ordinary desktop pointer, for menus, cutscenes and dialogs
+      const pointer = this.sprites.get('cursor_pointer');
+      if (pointer) {
+        const target = 30;
+        const ratio = Math.min(target / pointer.w, target / pointer.h);
+        ctx.drawImage(
+          pointer.canvas,
+          Math.round(cx - 3),
+          Math.round(cy - 3),
+          Math.round(pointer.w * ratio),
+          Math.round(pointer.h * ratio)
+        );
+        return;
       }
+      const ARROW = [
+        '#........',
+        '##.......',
+        '#O#......',
+        '#OO#.....',
+        '#OOO#....',
+        '#OOOO#...',
+        '#OOOOO#..',
+        '#OOOOOO#.',
+        '#OOOOOOO#',
+        '#OOOOO###',
+        '#OOO#....',
+        '#OO#.....',
+        '#O#......',
+        '##.......'
+      ];
+      const s = 2;
+      for (let r = 0; r < ARROW.length; r++) {
+        for (let c = 0; c < ARROW[r].length; c++) {
+          const ch = ARROW[r][c];
+          if (ch === '#') ctx.fillStyle = '#000000';
+          else if (ch === 'O') ctx.fillStyle = '#ffffff';
+          else continue;
+          ctx.fillRect(cx + c * s, cy + r * s, s, s);
+        }
+      }
+      return;
+    }
+
+    if (verb === 'walk' || verb === 'exit') {
+      // Walking cursor is the boot icon itself — never a pointer arrow.
+      this.drawCursorIcon(ctx, 'walk', cx, cy, verb === 'walk' ? 32 : 26);
     } else if (verb === 'item') {
       const item = this.selectedItemId
         ? this.manifest.items[this.selectedItemId]
@@ -2319,13 +3400,48 @@ export class EmakiEngine {
         ctx.fillRect(cx - 1, cy - 6, 3, 13);
       }
     } else {
-      const s = this.sprites.get(`icon_${verb}`);
-      if (s) {
-        const cw = Math.round(s.w * 0.85);
-        const ch = Math.round(s.h * 0.85);
-        ctx.drawImage(s.canvas, cx - Math.round(cw / 2), cy - Math.round(ch / 2), cw, ch);
-      }
+      this.drawCursorIcon(ctx, verb, cx, cy, 26);
     }
+  }
+
+  /** Cursor art: the game's icon sprite when it has one, else the engine glyph. */
+  private drawCursorIcon(
+    ctx: CanvasRenderingContext2D,
+    kind: 'walk' | 'hand' | 'look' | 'talk' | 'flirt',
+    cx: number,
+    cy: number,
+    size: number
+  ): void {
+    const sprite = this.sprites.get(`icon_${kind}`);
+    if (sprite) {
+      const ratio = Math.min(size / sprite.w, size / sprite.h);
+      const w = Math.max(1, Math.round(sprite.w * ratio));
+      const h = Math.max(1, Math.round(sprite.h * ratio));
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.drawImage(sprite.canvas, cx - w / 2 + 2, cy - h / 2 + 2, w, h);
+      ctx.restore();
+      ctx.drawImage(sprite.canvas, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h);
+      return;
+    }
+    this.drawCursorGlyph(ctx, kind, cx, cy, size + 2);
+  }
+
+  /** Cursor glyph with a drop shadow so it reads over bright scenery. */
+  private drawCursorGlyph(
+    ctx: CanvasRenderingContext2D,
+    kind: 'walk' | 'hand' | 'look' | 'talk' | 'flirt',
+    cx: number,
+    cy: number,
+    size: number
+  ): void {
+    const shadow = { outline: '#000000', body: '#000000', light: '#000000' };
+    drawUiIcon(ctx, kind, cx + 2, cy + 2, size, shadow);
+    drawUiIcon(ctx, kind, cx, cy, size, {
+      outline: '#141414',
+      body: '#f2f2f2',
+      light: '#ffffff'
+    });
   }
 
   private drawWrappedText(
