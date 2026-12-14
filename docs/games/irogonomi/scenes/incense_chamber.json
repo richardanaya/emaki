@@ -1,0 +1,195 @@
+{
+  "id": "incense_chamber",
+  "name": "Takimono Incense Chamber",
+  "musicId": "garden",
+  "playerStart": { "x": 54, "y": 168, "facing": "right" },
+  "assets": {
+    "baseBg": "/games/irogonomi/assets/scenes/incense_chamber_bg.png",
+    "depth": "/games/irogonomi/assets/scenes/incense_chamber_depth.png",
+    "walkmask": "/games/irogonomi/assets/scenes/incense_chamber_walk.png"
+  },
+  "entities": [
+    {
+      "id": "entity_judge",
+      "spriteId": "npc_judge",
+      "x": 212,
+      "y": 136,
+      "height": 74,
+      "sortY": 136,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "lord_kamo",
+      "name": "Elder Judge Lord Kamo",
+      "kind": "person",
+      "bounds": { "x": 188, "y": 90, "w": 48, "h": 50 },
+      "walkTo": { "x": 166, "y": 146 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Lord Kamo, Grand Arbiter of Takimono incense. They say he can tell a courtier's soul from a single wisp of smoke."
+        }
+      ],
+      "onTalk": [
+        { "type": "playSound", "sound": "talk" },
+        {
+          "type": "if",
+          "condition": { "flag": "seal_scent" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Lord Kamo",
+              "portrait": "npc_judge",
+              "text": "\"That blend of mountain cedar and bitter orange still lingers in my mind like autumn rain. Go forth with my Seal of Scent.\""
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Lord Kamo",
+              "portrait": "npc_judge",
+              "text": "\"Every young fop brings syrupy sweet clove to flatter the senses. Blend something in my bronze censer that evokes genuine autumn longing - mono no aware - and the Seal of Scent is yours.\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bronze_censer",
+      "name": "Bronze Incense Censer",
+      "kind": "object",
+      "bounds": { "x": 244, "y": 116, "w": 68, "h": 54 },
+      "walkTo": { "x": 228, "y": 162 },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Warm glowing ash rests inside the bronze censer, awaiting a noble blend of rare autumn aromatics."
+        }
+      ],
+      "onHand": [
+        {
+          "type": "if",
+          "condition": { "flag": "seal_scent" },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Narrator",
+              "text": "Your perfected Autumn Moon-Cedar incense curls gently toward the ceiling."
+            }
+          ],
+          "else": [
+            {
+              "type": "if",
+              "condition": { "hasItem": "orange_peel" },
+              "then": [
+                {
+                  "type": "if",
+                  "condition": { "hasItem": "mountain_resin" },
+                  "then": [
+                    { "type": "removeItem", "itemId": "orange_peel" },
+                    { "type": "setFlag", "key": "seal_scent", "value": true },
+                    { "type": "addScore", "points": 13, "onceFlag": "score_seal_scent" },
+                    { "type": "playSound", "sound": "score" },
+                    {
+                      "type": "say",
+                      "speaker": "Lord Kamo",
+                      "portrait": "npc_judge",
+                      "text": "You blend Tachibana bitter orange peel with a pinch of mountain cedar resin! Lord Kamo inhales deeply, eyes glistening: \"Autumn mist on Mount Kurama... exquisite! Receive the SEAL OF SCENT (2/4)!\""
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "say",
+                      "speaker": "Lord Hikaru",
+                      "portrait": "player_idle",
+                      "text": "I have the Dried Tachibana Peel, but I still need Mountain Cedar Resin from the mountain Bamboo Onsen!"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "type": "say",
+                  "speaker": "Lord Hikaru",
+                  "portrait": "player_idle",
+                  "text": "Burning plain ash won't impress Lord Kamo. I need Dried Tachibana Peel (from the Silk Dyer) and Mountain Cedar Resin (from the Bamboo Onsen)."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "orange_peel": [
+          {
+            "type": "if",
+            "condition": { "hasItem": "mountain_resin" },
+            "then": [
+              { "type": "removeItem", "itemId": "orange_peel" },
+              { "type": "setFlag", "key": "seal_scent", "value": true },
+              { "type": "addScore", "points": 13, "onceFlag": "score_seal_scent" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Lord Kamo",
+                "portrait": "npc_judge",
+                "text": "You blend the bitter orange peel with aromatic mountain cedar resin! Lord Kamo bows slowly: \"True mono no aware! Take the SEAL OF SCENT (2/4)!\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Lord Hikaru",
+                "portrait": "player_idle",
+                "text": "Bitter orange peel is half the secret - I still need Mountain Cedar Resin from the mountain Bamboo Onsen!"
+              }
+            ]
+          }
+        ],
+        "mountain_resin": [
+          {
+            "type": "if",
+            "condition": { "hasItem": "orange_peel" },
+            "then": [
+              { "type": "removeItem", "itemId": "orange_peel" },
+              { "type": "setFlag", "key": "seal_scent", "value": true },
+              { "type": "addScore", "points": 13, "onceFlag": "score_seal_scent" },
+              { "type": "playSound", "sound": "score" },
+              {
+                "type": "say",
+                "speaker": "Lord Kamo",
+                "portrait": "npc_judge",
+                "text": "You blend a pinch of mountain cedar resin with the Dried Tachibana Peel (keeping plenty of pine resin on your leaf). Lord Kamo smiles warmly: \"Sublime! The SEAL OF SCENT (2/4) is yours!\""
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Lord Hikaru",
+                "portrait": "player_idle",
+                "text": "Cedar resin alone is too sharp - it needs Dried Tachibana bitter orange peel from the Silk Dyer!"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "exit_west_suzaku",
+      "name": "<- West: Return to Suzaku Avenue",
+      "kind": "exit",
+      "bounds": { "x": 0, "y": 116, "w": 36, "h": 84 },
+      "walkTo": { "x": 34, "y": 168 },
+      "onWalk": [
+        { "type": "playSound", "sound": "click" },
+        { "type": "changeScene", "sceneId": "suzaku_avenue", "spawnX": 258, "spawnY": 176, "facing": "left" }
+      ]
+    }
+  ]
+}

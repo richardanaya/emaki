@@ -2,13 +2,14 @@
   "name": "emaki",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "Emaki — A reusable JSON-driven 1992 VGA point-and-click adventure engine",
+  "description": "Emaki \u2014 A reusable JSON-driven 1992 VGA point-and-click adventure engine",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "tsc && node scripts/build-pages.mjs prepare && vite build && node scripts/build-pages.mjs finalize",
+    "preview": "vite preview",
+    "build:pages": "npm run build"
   },
   "devDependencies": {
     "typescript": "^5.7.3",

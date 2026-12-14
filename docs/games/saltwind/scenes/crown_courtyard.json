@@ -1,0 +1,466 @@
+{
+  "id": "crown_courtyard",
+  "name": "Castle Courtyard",
+  "scaleMode": "perspective",
+  "musicSynth": {
+    "preset": "mt32",
+    "scale": "major",
+    "tempo": 108,
+    "rootMidi": 55,
+    "mood": "court",
+    "seed": 202,
+    "progression": [
+      0,
+      3,
+      4,
+      0
+    ],
+    "meter": 3,
+    "rhythm": "waltz",
+    "texture": "block"
+  },
+  "playerStart": {
+    "x": 142,
+    "y": 176,
+    "facing": "right"
+  },
+  "autoWalk": [
+    {
+      "id": "castle_gate",
+      "a": {
+        "x": 236,
+        "y": 164
+      },
+      "b": {
+        "x": 262,
+        "y": 146
+      },
+      "radius": 20,
+      "lane": [
+        {
+          "x": 244,
+          "y": 158
+        },
+        {
+          "x": 251,
+          "y": 153
+        },
+        {
+          "x": 257,
+          "y": 149
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "baseBg": "assets/scenes/crown_courtyard_bg.png",
+    "depth": "assets/scenes/crown_courtyard_depth.png",
+    "walkmask": "assets/scenes/crown_courtyard_walkmask.png"
+  },
+  "entities": [
+    {
+      "id": "peddler_npc",
+      "spriteId": "npc_peddler",
+      "x": 106,
+      "y": 146,
+      "height": 76,
+      "sortY": 146,
+      "shadow": true
+    },
+    {
+      "id": "captain_npc",
+      "spriteId": "npc_captain",
+      "x": 244,
+      "y": 148,
+      "height": 84,
+      "sortY": 148,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "peddler",
+      "name": "Island Peddler",
+      "kind": "person",
+      "bounds": {
+        "x": 92,
+        "y": 98,
+        "w": 30,
+        "h": 54
+      },
+      "walkTo": {
+        "x": 132,
+        "y": 152
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "A cheerful island peddler tends his wooden cart, displaying herbs and a gleaming crystal rose.",
+          "audio": "assets/voice/v07_narrator.mp3"
+        }
+      ],
+      "onTalk": [
+        {
+          "type": "if",
+          "condition": {
+            "notFlag": "got_mint"
+          },
+          "then": [
+            {
+              "type": "setFlag",
+              "key": "got_mint",
+              "value": true
+            },
+            {
+              "type": "giveItem",
+              "itemId": "royal_mint"
+            },
+            {
+              "type": "playSound",
+              "sound": "pickup"
+            },
+            {
+              "type": "addScore",
+              "points": 15,
+              "onceFlag": "score_mint"
+            },
+            {
+              "type": "say",
+              "speaker": "Island Peddler",
+              "portrait": "pf_peddler",
+              "text": "Ah, a shipwrecked traveler! Take this sprig of Royal Mint — free of charge. If you've a true royal signet to show me, I might even part with my Crystal Glass Rose!",
+              "audio": "assets/voice/v08_peddler.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Island Peddler",
+              "portrait": "pf_peddler",
+              "text": "Good day, young sir! Show me a genuine Royal Signet Ring and that Crystal Glass Rose is yours.",
+              "audio": "assets/voice/v09_peddler.mp3"
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "royal_ring": [
+          {
+            "type": "if",
+            "condition": {
+              "notFlag": "got_rose"
+            },
+            "then": [
+              {
+                "type": "setFlag",
+                "key": "got_rose",
+                "value": true
+              },
+              {
+                "type": "giveItem",
+                "itemId": "glass_rose"
+              },
+              {
+                "type": "playSound",
+                "sound": "score"
+              },
+              {
+                "type": "addScore",
+                "points": 20,
+                "onceFlag": "score_rose"
+              },
+              {
+                "type": "say",
+                "speaker": "Island Peddler",
+                "portrait": "pf_peddler",
+                "text": "By the stars — the winged crest of a true royal house! Keep your ring, Your Highness, and accept this Crystal Glass Rose with my deepest respect!",
+                "audio": "assets/voice/v10_peddler.mp3"
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Island Peddler",
+                "portrait": "pf_peddler",
+                "text": "The Crystal Glass Rose belongs to you now, Your Highness.",
+                "audio": "assets/voice/v11_peddler.mp3"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "captain",
+      "name": "Captain of the Guard",
+      "kind": "person",
+      "bounds": {
+        "x": 228,
+        "y": 94,
+        "w": 34,
+        "h": 60
+      },
+      "walkTo": {
+        "x": 212,
+        "y": 152
+      },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The Captain of the Guard stands rigid before the portcullis, clutching his stomach with a grimace.",
+          "audio": "assets/voice/v12_narrator.mp3"
+        }
+      ],
+      "onTalk": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "gate_open"
+          },
+          "then": [
+            {
+              "type": "say",
+              "speaker": "Captain of the Guard",
+              "portrait": "pf_captain",
+              "text": "My stomach feels splendid thanks to that mint! Step right through the gate whenever you please.",
+              "audio": "assets/voice/v13_captain.mp3"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Captain of the Guard",
+              "portrait": "pf_captain",
+              "text": "Halt! None enter the Mirror Antechamber without a pass — and frankly, this dreadful indigestion from barracks stew puts me in no mood to write one!",
+              "audio": "assets/voice/v14_captain.mp3"
+            }
+          ]
+        }
+      ],
+      "onUseItem": {
+        "royal_mint": [
+          {
+            "type": "removeItem",
+            "itemId": "royal_mint"
+          },
+          {
+            "type": "setFlag",
+            "key": "gate_open",
+            "value": true
+          },
+          {
+            "type": "giveItem",
+            "itemId": "gate_pass"
+          },
+          {
+            "type": "playSound",
+            "sound": "score"
+          },
+          {
+            "type": "addScore",
+            "points": 20,
+            "onceFlag": "score_gate"
+          },
+          {
+            "type": "say",
+            "speaker": "Captain of the Guard",
+            "portrait": "pf_captain",
+            "text": "Royal Peppermint! Oh, bless you, lad — that settles my stomach at once! Take this Royal Gate Pass; the castle gate is open to you.",
+            "audio": "assets/voice/v15_captain.mp3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nightshade_bush",
+      "name": "Deadly Nightshade Bush",
+      "kind": "object",
+      "bounds": {
+        "x": 4,
+        "y": 84,
+        "w": 68,
+        "h": 98
+      },
+      "walkTo": {
+        "x": 74,
+        "y": 168
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Dark purple berries hang from thorny vines — unmistakable deadly nightshade! Better not touch them.",
+          "audio": "assets/voice/v16_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "cutscene",
+          "cutscene": {
+            "sceneId": "crown_courtyard",
+            "hold": 0.7,
+            "skippable": true,
+            "actors": [
+              {
+                "id": "alex",
+                "spriteId": "player",
+                "x": 52,
+                "y": 170,
+                "height": 53,
+                "facing": "right"
+              }
+            ],
+            "steps": [
+              {
+                "at": 0.0,
+                "effects": [
+                  {
+                    "type": "camera",
+                    "zoom": 1.4,
+                    "x": -91,
+                    "y": 57,
+                    "duration": 2.4
+                  }
+                ]
+              },
+              {
+                "at": 0.2,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "Against all common sense, Alexander plucks and samples the glossy purple nightshade berries.",
+                  "audio": "assets/voice/v27_narrator.mp3"
+                }
+              },
+              {
+                "at": 0.4,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "prince_bend_2",
+                    "duration": 0
+                  }
+                ]
+              },
+              {
+                "at": 2.2,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "player",
+                    "alpha": 0.9,
+                    "duration": 0
+                  }
+                ]
+              },
+              {
+                "at": 2.8,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "Within moments the courtyard spins into darkness. Never eat berries you cannot name.",
+                  "audio": "assets/voice/v28_narrator.mp3"
+                },
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "spriteId": "prince_fallen",
+                    "height": 16,
+                    "duration": 0,
+                    "x": 80,
+                    "y": 166
+                  }
+                ]
+              },
+              {
+                "at": 5.2,
+                "effects": [
+                  {
+                    "type": "fade",
+                    "direction": "out",
+                    "duration": 1.4
+                  }
+                ]
+              }
+            ],
+            "then": {
+              "type": "die",
+              "title": "A BITTER HARVEST",
+              "message": "Against all common sense, Alexander plucks and samples the glossy purple nightshade berries. Within moments, the courtyard spins into darkness. Never eat berries you cannot name."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "castle_gate",
+      "name": "Castle Gatehouse",
+      "kind": "exit",
+      "bounds": {
+        "x": 248,
+        "y": 64,
+        "w": 52,
+        "h": 88
+      },
+      "walkTo": {
+        "x": 262,
+        "y": 146
+      },
+      "facing": "right",
+      "onWalk": [
+        {
+          "type": "if",
+          "condition": {
+            "flag": "gate_open"
+          },
+          "then": [
+            {
+              "type": "changeScene",
+              "sceneId": "throne_antechamber",
+              "spawnX": 54,
+              "spawnY": 180,
+              "facing": "right"
+            }
+          ],
+          "else": [
+            {
+              "type": "say",
+              "speaker": "Captain of the Guard",
+              "portrait": "pf_captain",
+              "text": "Not so fast! You'll need my permission before stepping past that portcullis.",
+              "audio": "assets/voice/v17_captain.mp3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "back_to_shore",
+      "name": "Path to Shore",
+      "kind": "exit",
+      "bounds": {
+        "x": 110,
+        "y": 182,
+        "w": 90,
+        "h": 18
+      },
+      "walkTo": {
+        "x": 152,
+        "y": 186
+      },
+      "facing": "left",
+      "onWalk": [
+        {
+          "type": "changeScene",
+          "sceneId": "shipwreck_shore",
+          "spawnX": 280,
+          "spawnY": 110,
+          "facing": "left"
+        }
+      ]
+    }
+  ]
+}

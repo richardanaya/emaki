@@ -45,20 +45,33 @@ function normalizeManifestUrls(manifest: GameManifest, gameBase: string): GameMa
   return m;
 }
 
+/**
+ * Where the served root sits relative to this page. The generated per-game pages
+ * (dist/<slug>/index.html) declare `data-root="../"`; the root page uses "./".
+ * Everything else is built from this, so the build works from any subfolder.
+ */
+function servedRoot(): string {
+  const declared = document.body.dataset.root;
+  const root = declared && declared.trim() !== '' ? declared.trim() : './';
+  return root.endsWith('/') ? root : `${root}/`;
+}
+
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   const crtOverlay = document.getElementById('crt-overlay');
+  const root = servedRoot();
 
   const params = new URLSearchParams(window.location.search);
-  let gameSlug = params.get('game');
+  // A per-game page pins its game; ?game= still works on the root page.
+  let gameSlug = document.body.dataset.game || params.get('game');
 
   if (!gameSlug) {
-    const idxResp = await fetch('/games/index.json');
+    const idxResp = await fetch(`${root}games/index.json`);
     const idx = (await idxResp.json()) as GamesIndex;
     gameSlug = idx.defaultGame;
   }
 
-  const gameBase = `/games/${encodeURIComponent(gameSlug)}`;
+  const gameBase = `${root}games/${encodeURIComponent(gameSlug)}`;
   const resp = await fetch(`${gameBase}/game.json`);
   const rawManifest = (await resp.json()) as GameManifest;
   const manifest = normalizeManifestUrls(rawManifest, gameBase);

@@ -1,0 +1,396 @@
+{
+  "id": "shipwreck_shore",
+  "name": "Shipwrecked Shore",
+  "scaleMode": "perspective",
+  "musicSynth": {
+    "preset": "adlib",
+    "scale": "dorian",
+    "tempo": 74,
+    "rootMidi": 52,
+    "mood": "serene",
+    "seed": 101,
+    "progression": [
+      0,
+      0,
+      5,
+      6
+    ],
+    "meter": 4,
+    "rhythm": "flow",
+    "texture": "arp"
+  },
+  "playerStart": {
+    "x": 146,
+    "y": 152,
+    "facing": "right"
+  },
+  "autoWalk": [
+    {
+      "id": "cliff_stairs",
+      "a": {
+        "x": 254,
+        "y": 140
+      },
+      "b": {
+        "x": 262,
+        "y": 82
+      },
+      "radius": 22,
+      "lane": [
+        {
+          "x": 262,
+          "y": 132
+        },
+        {
+          "x": 270,
+          "y": 122
+        },
+        {
+          "x": 278,
+          "y": 112
+        },
+        {
+          "x": 286,
+          "y": 102
+        },
+        {
+          "x": 292,
+          "y": 94
+        },
+        {
+          "x": 288,
+          "y": 87
+        },
+        {
+          "x": 277,
+          "y": 82
+        },
+        {
+          "x": 266,
+          "y": 82
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "baseBg": "assets/scenes/shipwreck_shore_bg.png",
+    "depth": "assets/scenes/shipwreck_shore_depth.png",
+    "walkmask": "assets/scenes/shipwreck_shore_walkmask.png"
+  },
+  "entities": [
+    {
+      "id": "ring_entity",
+      "spriteId": "item_ring",
+      "x": 122,
+      "y": 154,
+      "height": 5,
+      "sortY": 154,
+      "shadow": true,
+      "hiddenIfFlag": "got_ring",
+      "glint": {
+        "sprites": [
+          "fx_glint_0",
+          "fx_glint_1"
+        ],
+        "x": 1,
+        "y": 1,
+        "size": 10,
+        "period": 3.2,
+        "frameInterval": 0.14,
+        "delay": 1.2
+      }
+    }
+  ],
+  "onEnter": [
+    {
+      "type": "if",
+      "condition": {
+        "notFlag": "intro_shore_seen"
+      },
+      "then": [
+        {
+          "type": "setFlag",
+          "key": "intro_shore_seen",
+          "value": true
+        },
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "The storm has cast me ashore on the Saltwind Isle! My ship is ruined, yet the white castle gleams atop the cliffs. Something glints in the sand nearby.",
+          "audio": "assets/voice/v06_prince.mp3"
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "signet_ring",
+      "name": "Glinting Signet Ring",
+      "kind": "object",
+      "hiddenIfFlag": "got_ring",
+      "bounds": {
+        "x": 112,
+        "y": 140,
+        "w": 22,
+        "h": 22
+      },
+      "walkTo": {
+        "x": 134,
+        "y": 156
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Half-buried in the wet sand lies your golden Royal Signet Ring, washed free from the wreckage.",
+          "audio": "assets/voice/v00_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "setFlag",
+          "key": "got_ring",
+          "value": true
+        },
+        {
+          "type": "giveItem",
+          "itemId": "royal_ring"
+        },
+        {
+          "type": "playSound",
+          "sound": "pickup"
+        },
+        {
+          "type": "addScore",
+          "points": 20,
+          "onceFlag": "score_ring"
+        },
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "My Royal Signet Ring! Thank heavens the sea spared it.",
+          "audio": "assets/voice/v01_prince.mp3"
+        }
+      ]
+    },
+    {
+      "id": "wrecked_ship",
+      "name": "Wrecked Galleon",
+      "kind": "object",
+      "bounds": {
+        "x": 14,
+        "y": 46,
+        "w": 122,
+        "h": 84
+      },
+      "walkTo": {
+        "x": 106,
+        "y": 140
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The proud vessel that carried you across the sea now rests broken upon the shoals.",
+          "audio": "assets/voice/v02_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "say",
+          "speaker": "Prince Alexander",
+          "text": "She will never sail again. My destiny lies up those stone steps.",
+          "audio": "assets/voice/v03_prince.mp3"
+        }
+      ]
+    },
+    {
+      "id": "ocean_surf",
+      "name": "Deep Ocean Undertow",
+      "kind": "object",
+      "bounds": {
+        "x": 0,
+        "y": 130,
+        "w": 84,
+        "h": 70
+      },
+      "walkTo": {
+        "x": 118,
+        "y": 168
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Fierce riptides churn beneath the turquoise foam. Wading into those waters would surely be fatal.",
+          "audio": "assets/voice/v04_narrator.mp3"
+        }
+      ],
+      "onHand": [
+        {
+          "type": "cutscene",
+          "cutscene": {
+            "sceneId": "shipwreck_shore",
+            "letterbox": true,
+            "hold": 0.9,
+            "skippable": true,
+            "actors": [
+              {
+                "id": "alex",
+                "spriteId": "player",
+                "x": 118,
+                "y": 166,
+                "height": 50,
+                "facing": "left"
+              },
+              {
+                "id": "wave_a",
+                "spriteId": "fx_wave_0",
+                "x": 150,
+                "y": 206,
+                "height": 96,
+                "overlay": true,
+                "hidden": true
+              },
+              {
+                "id": "wave_b",
+                "spriteId": "fx_wave_1",
+                "x": 150,
+                "y": 214,
+                "height": 112,
+                "overlay": true,
+                "hidden": true
+              }
+            ],
+            "steps": [
+              {
+                "at": 0.0,
+                "effects": [
+                  {
+                    "type": "camera",
+                    "zoom": 1.1,
+                    "x": -34,
+                    "y": 18,
+                    "duration": 2.6
+                  }
+                ]
+              },
+              {
+                "at": 0.3,
+                "say": {
+                  "speaker": "Prince Alexander",
+                  "text": "Just a few steps further — the tide cannot be that strong.",
+                  "audio": "assets/voice/v26_prince.mp3"
+                }
+              },
+              {
+                "at": 0.5,
+                "tween": [
+                  {
+                    "actor": "alex",
+                    "x": 94,
+                    "y": 178,
+                    "duration": 1.7,
+                    "ease": "inOut"
+                  }
+                ]
+              },
+              {
+                "at": 2.1,
+                "tween": [
+                  {
+                    "actor": "wave_a",
+                    "x": 148,
+                    "y": 196,
+                    "duration": 0.9,
+                    "ease": "in"
+                  }
+                ]
+              },
+              {
+                "at": 2.4,
+                "say": {
+                  "speaker": "Narrator",
+                  "text": "The riptide takes him at once. Alexander is dragged from the shore into the churning foam.",
+                  "audio": "assets/voice/v25_narrator.mp3"
+                }
+              },
+              {
+                "at": 3.0,
+                "tween": [
+                  {
+                    "actor": "wave_b",
+                    "x": 150,
+                    "y": 178,
+                    "duration": 0.6,
+                    "ease": "out"
+                  },
+                  {
+                    "actor": "alex",
+                    "x": 86,
+                    "y": 194,
+                    "alpha": 0,
+                    "duration": 0.8,
+                    "ease": "in",
+                    "hideAtEnd": true
+                  }
+                ]
+              },
+              {
+                "at": 4.4,
+                "effects": [
+                  {
+                    "type": "fade",
+                    "direction": "out",
+                    "duration": 1.3
+                  }
+                ]
+              }
+            ],
+            "then": {
+              "type": "die",
+              "title": "SWEPT OUT TO SEA",
+              "message": "Ignoring the warnings of the churning surf, Alexander wades too far into the undertow. A towering wave pulls him beneath the foam — another cautionary tale for careless adventurers!"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cliff_stairs",
+      "name": "Castle Cliff Steps",
+      "kind": "exit",
+      "bounds": {
+        "x": 236,
+        "y": 54,
+        "w": 66,
+        "h": 92
+      },
+      "walkTo": {
+        "x": 262,
+        "y": 82
+      },
+      "facing": "right",
+      "onWalk": [
+        {
+          "type": "changeScene",
+          "sceneId": "crown_courtyard",
+          "spawnX": 142,
+          "spawnY": 176,
+          "facing": "right"
+        }
+      ],
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Worn stone steps wind up the cliffside toward the Castle Saltwind.",
+          "audio": "assets/voice/v05_narrator.mp3"
+        }
+      ]
+    }
+  ]
+}

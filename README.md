@@ -170,6 +170,35 @@ drawn as the same stone-grey window as Options, with Yes / No buttons.
 
 Without a `quitPrompt`, quitting goes straight to the title screen as before.
 
+## Building for the web (GitHub Pages, Netlify, any static host)
+
+```bash
+npm run build      # -> docs/
+```
+
+The build writes the whole site into `docs/`, one standalone page per game plus
+the shared engine bundle:
+
+```
+docs/
+  index.html              # boots the default game from public/games/index.json
+  <slug>/index.html       # that game, standalone (irogonomi, owl-of-athena, saltwind)
+  assets/main-*.js        # the engine
+  games/                  # every game's JSON, sprites, audio (copied from public/)
+```
+
+Adding a game only means adding it to `public/games/index.json`; its page is
+generated from the root `index.html` at build time (`scripts/build-pages.mjs`).
+Every URL in the output is **relative**, so the folder works from a subdirectory
+such as `https://you.github.io/emaki/` with no extra configuration. `?game=<slug>`
+still works on the root page, and `/<slug>/` pins a single game.
+
+GitHub Pages needs no CI: commit `docs/` and set
+**Settings → Pages → Source: Deploy from a branch → `main` / `/docs`**.
+(If you would rather keep build output out of git, point Pages at a branch that
+only carries `docs/`, or add a Pages workflow that runs `npm run build` before
+uploading.)
+
 ## Quick Start
 ```bash
 npm install

@@ -1,0 +1,488 @@
+{
+  "id": "throne_antechamber",
+  "name": "Mirror Antechamber",
+  "scaleMode": "fixed",
+  "fixedScale": 0.96,
+  "musicSynth": {
+    "preset": "pc98",
+    "scale": "minor",
+    "tempo": 62,
+    "rootMidi": 57,
+    "mood": "mystery",
+    "seed": 303,
+    "progression": [
+      0,
+      5,
+      3,
+      4
+    ],
+    "meter": 4,
+    "rhythm": "sparse",
+    "texture": "lead"
+  },
+  "playerStart": {
+    "x": 54,
+    "y": 180,
+    "facing": "right"
+  },
+  "assets": {
+    "baseBg": "assets/scenes/throne_antechamber_bg.png",
+    "depth": "assets/scenes/throne_antechamber_depth.png",
+    "walkmask": "assets/scenes/throne_antechamber_walkmask.png"
+  },
+  "entities": [
+    {
+      "id": "princess_npc",
+      "spriteId": "npc_princess",
+      "x": 208,
+      "y": 172,
+      "height": 96,
+      "sortY": 172,
+      "shadow": true
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "princess",
+      "name": "Princess Aurelia",
+      "kind": "person",
+      "bounds": {
+        "x": 190,
+        "y": 82,
+        "w": 36,
+        "h": 92
+      },
+      "walkTo": {
+        "x": 168,
+        "y": 176
+      },
+      "facing": "right",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "Princess Aurelia stands before the stained-glass window, radiant in emerald silk.",
+          "audio": "assets/voice/v18_narrator.mp3"
+        }
+      ],
+      "onTalk": [
+        {
+          "type": "say",
+          "speaker": "Princess Aurelia",
+          "portrait": "pf_princess",
+          "text": "Welcome to the Mirror Antechamber, traveler. Many claim royal kinship, yet only one who bears both a true signet and the Crystal Glass Rose can prove his heart.",
+          "audio": "assets/voice/v19_princess.mp3"
+        }
+      ],
+      "onUseItem": {
+        "glass_rose": [
+          {
+            "type": "if",
+            "condition": {
+              "hasItem": "royal_ring"
+            },
+            "then": [
+              {
+                "type": "addScore",
+                "points": 25,
+                "onceFlag": "score_win"
+              },
+              {
+                "type": "cutscene",
+                "cutscene": {
+                  "background": "assets/scenes/throne_hall_bg.png",
+                  "hold": 0.6,
+                  "skippable": true,
+                  "actors": [
+                    {
+                      "id": "alex",
+                      "spriteId": "player",
+                      "x": 86,
+                      "y": 160,
+                      "height": 53,
+                      "facing": "right"
+                    },
+                    {
+                      "id": "aurelia",
+                      "spriteId": "npc_princess",
+                      "x": 238,
+                      "y": 160,
+                      "height": 48,
+                      "facing": "left",
+                      "walkSprites": [
+                        "npc_princess_walk_0",
+                        "npc_princess_walk_1",
+                        "npc_princess_walk_2",
+                        "npc_princess_walk_3"
+                      ],
+                      "walkFps": 7,
+                      "artFacing": "left"
+                    },
+                    {
+                      "id": "rose",
+                      "spriteId": "item_rose",
+                      "x": 90,
+                      "y": 150,
+                      "height": 10,
+                      "hidden": true,
+                      "overlay": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "at": 0.0,
+                      "effects": [
+                        {
+                          "type": "fade",
+                          "direction": "in",
+                          "duration": 0.7
+                        },
+                        {
+                          "type": "camera",
+                          "zoom": 1.06,
+                          "duration": 3.4
+                        }
+                      ]
+                    },
+                    {
+                      "at": 0.3,
+                      "say": {
+                        "speaker": "Narrator",
+                        "text": "Together the bells of Saltwind ring out across the moonlit cliffs, and the whole island comes to see its prince.",
+                        "audio": "assets/voice/v29_narrator.mp3"
+                      }
+                    },
+                    {
+                      "at": 0.6,
+                      "tween": [
+                        {
+                          "actor": "alex",
+                          "x": 130,
+                          "y": 160,
+                          "duration": 2.6,
+                          "ease": "inOut"
+                        },
+                        {
+                          "actor": "aurelia",
+                          "x": 196,
+                          "y": 160,
+                          "duration": 2.6,
+                          "ease": "inOut"
+                        }
+                      ]
+                    },
+                    {
+                      "at": 11.4,
+                      "tween": [
+                        {
+                          "actor": "alex",
+                          "spriteId": "prince_kneel",
+                          "height": 30,
+                          "duration": 0
+                        },
+                        {
+                          "actor": "rose",
+                          "x": 132,
+                          "y": 148,
+                          "height": 10,
+                          "alpha": 1,
+                          "duration": 0
+                        }
+                      ]
+                    },
+                    {
+                      "at": 11.8,
+                      "say": {
+                        "speaker": "Prince Alexander",
+                        "text": "Princess Aurelia — I bring you the Crystal Glass Rose, and my heart with it.",
+                        "audio": "assets/voice/v30_prince.mp3"
+                      }
+                    },
+                    {
+                      "at": 19.0,
+                      "effects": [
+                        {
+                          "type": "camera",
+                          "zoom": 1.16,
+                          "y": 26,
+                          "duration": 2.4
+                        }
+                      ]
+                    },
+                    {
+                      "at": 22.6,
+                      "say": {
+                        "speaker": "Princess Aurelia",
+                        "portrait": "pf_princess",
+                        "text": "Then rise, Alexander of the Saltwind Isles. This island has found its king.",
+                        "audio": "assets/voice/v31_princess.mp3"
+                      }
+                    },
+                    {
+                      "at": 29.8,
+                      "effects": [
+                        {
+                          "type": "fade",
+                          "direction": "out",
+                          "duration": 1.2
+                        }
+                      ]
+                    }
+                  ],
+                  "then": {
+                    "type": "victory",
+                    "title": "THE SALTWIND VOW",
+                    "subtitle": "A KING'S QUEST FULFILLED",
+                    "lines": [
+                      "As Alexander kneels and presents the glowing Crystal Glass Rose alongside his Royal Signet Ring, Princess Aurelia smiles with unmistakable recognition.",
+                      "The bells of the Saltwind Isle ring out across the moonlight, celebrating a shipwrecked prince who proved himself through wit, kindness, and courage."
+                    ],
+                    "showRose": false,
+                    "crest": "item_rose"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Princess Aurelia",
+                "portrait": "pf_princess",
+                "text": "The Crystal Glass Rose is lovely indeed — yet I must still see proof of your royal house.",
+                "audio": "assets/voice/v20_princess.mp3"
+              }
+            ]
+          }
+        ],
+        "royal_ring": [
+          {
+            "type": "if",
+            "condition": {
+              "hasItem": "glass_rose"
+            },
+            "then": [
+              {
+                "type": "addScore",
+                "points": 25,
+                "onceFlag": "score_win"
+              },
+              {
+                "type": "cutscene",
+                "cutscene": {
+                  "background": "assets/scenes/throne_hall_bg.png",
+                  "hold": 0.6,
+                  "skippable": true,
+                  "actors": [
+                    {
+                      "id": "alex",
+                      "spriteId": "player",
+                      "x": 86,
+                      "y": 160,
+                      "height": 53,
+                      "facing": "right"
+                    },
+                    {
+                      "id": "aurelia",
+                      "spriteId": "npc_princess",
+                      "x": 238,
+                      "y": 160,
+                      "height": 48,
+                      "facing": "left",
+                      "walkSprites": [
+                        "npc_princess_walk_0",
+                        "npc_princess_walk_1",
+                        "npc_princess_walk_2",
+                        "npc_princess_walk_3"
+                      ],
+                      "walkFps": 7,
+                      "artFacing": "left"
+                    },
+                    {
+                      "id": "rose",
+                      "spriteId": "item_rose",
+                      "x": 90,
+                      "y": 150,
+                      "height": 10,
+                      "hidden": true,
+                      "overlay": true
+                    }
+                  ],
+                  "steps": [
+                    {
+                      "at": 0.0,
+                      "effects": [
+                        {
+                          "type": "fade",
+                          "direction": "in",
+                          "duration": 0.7
+                        },
+                        {
+                          "type": "camera",
+                          "zoom": 1.06,
+                          "duration": 3.4
+                        }
+                      ]
+                    },
+                    {
+                      "at": 0.3,
+                      "say": {
+                        "speaker": "Narrator",
+                        "text": "Together the bells of Saltwind ring out across the moonlit cliffs, and the whole island comes to see its prince.",
+                        "audio": "assets/voice/v29_narrator.mp3"
+                      }
+                    },
+                    {
+                      "at": 0.6,
+                      "tween": [
+                        {
+                          "actor": "alex",
+                          "x": 130,
+                          "y": 160,
+                          "duration": 2.6,
+                          "ease": "inOut"
+                        },
+                        {
+                          "actor": "aurelia",
+                          "x": 196,
+                          "y": 160,
+                          "duration": 2.6,
+                          "ease": "inOut"
+                        }
+                      ]
+                    },
+                    {
+                      "at": 11.4,
+                      "tween": [
+                        {
+                          "actor": "alex",
+                          "spriteId": "prince_kneel",
+                          "height": 30,
+                          "duration": 0
+                        },
+                        {
+                          "actor": "rose",
+                          "x": 132,
+                          "y": 148,
+                          "height": 10,
+                          "alpha": 1,
+                          "duration": 0
+                        }
+                      ]
+                    },
+                    {
+                      "at": 11.8,
+                      "say": {
+                        "speaker": "Prince Alexander",
+                        "text": "Princess Aurelia — I bring you the Crystal Glass Rose, and my heart with it.",
+                        "audio": "assets/voice/v30_prince.mp3"
+                      }
+                    },
+                    {
+                      "at": 19.0,
+                      "effects": [
+                        {
+                          "type": "camera",
+                          "zoom": 1.16,
+                          "y": 26,
+                          "duration": 2.4
+                        }
+                      ]
+                    },
+                    {
+                      "at": 22.6,
+                      "say": {
+                        "speaker": "Princess Aurelia",
+                        "portrait": "pf_princess",
+                        "text": "Then rise, Alexander of the Saltwind Isles. This island has found its king.",
+                        "audio": "assets/voice/v31_princess.mp3"
+                      }
+                    },
+                    {
+                      "at": 29.8,
+                      "effects": [
+                        {
+                          "type": "fade",
+                          "direction": "out",
+                          "duration": 1.2
+                        }
+                      ]
+                    }
+                  ],
+                  "then": {
+                    "type": "victory",
+                    "title": "THE SALTWIND VOW",
+                    "subtitle": "A KING'S QUEST FULFILLED",
+                    "lines": [
+                      "As Alexander kneels and presents the glowing Crystal Glass Rose alongside his Royal Signet Ring, Princess Aurelia smiles with unmistakable recognition.",
+                      "The bells of the Saltwind Isle ring out across the moonlight, celebrating a shipwrecked prince who proved himself through wit, kindness, and courage."
+                    ],
+                    "showRose": false,
+                    "crest": "item_rose"
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "type": "say",
+                "speaker": "Princess Aurelia",
+                "portrait": "pf_princess",
+                "text": "A genuine royal signet! Still, legend speaks of a Crystal Glass Rose carried by the island peddler...",
+                "audio": "assets/voice/v21_princess.mp3"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enchanted_mirror",
+      "name": "Gilded Mirror",
+      "kind": "object",
+      "bounds": {
+        "x": 86,
+        "y": 46,
+        "w": 48,
+        "h": 74
+      },
+      "walkTo": {
+        "x": 110,
+        "y": 168
+      },
+      "facing": "left",
+      "onLook": [
+        {
+          "type": "say",
+          "speaker": "Narrator",
+          "text": "The gilded mirror reflects the stained-glass light — and a prince who has come a long way from the sea.",
+          "audio": "assets/voice/v22_narrator.mp3"
+        }
+      ]
+    },
+    {
+      "id": "back_to_courtyard",
+      "name": "Courtyard Door",
+      "kind": "exit",
+      "bounds": {
+        "x": 10,
+        "y": 164,
+        "w": 34,
+        "h": 34
+      },
+      "walkTo": {
+        "x": 36,
+        "y": 180
+      },
+      "facing": "left",
+      "onWalk": [
+        {
+          "type": "changeScene",
+          "sceneId": "crown_courtyard",
+          "spawnX": 254,
+          "spawnY": 152,
+          "facing": "left"
+        }
+      ]
+    }
+  ]
+}
