@@ -1,6 +1,7 @@
 node_modules
 dist
 entries
+dev
 .env
 .env.local
 .vercel

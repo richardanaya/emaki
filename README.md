@@ -170,34 +170,45 @@ drawn as the same stone-grey window as Options, with Yes / No buttons.
 
 Without a `quitPrompt`, quitting goes straight to the title screen as before.
 
-## Building for the web (GitHub Pages, Netlify, any static host)
+## Publishing the games (GitHub Pages serves the repo root)
 
 ```bash
-npm run build      # -> docs/
+npm run build          # publishes index.html, <slug>/ and assets/ to the repo root
 ```
 
-The build writes the whole site into `docs/`, one standalone page per game plus
-the shared engine bundle:
+The repository root **is** the site, because GitHub Pages is set to
+*Deploy from a branch → `main` / `/`*:
 
 ```
-docs/
-  index.html              # boots the default game from public/games/index.json
-  <slug>/index.html       # that game, standalone (irogonomi, owl-of-athena, saltwind)
-  assets/main-*.js        # the engine
-  games/                  # every game's JSON, sprites, audio (copied from public/)
+index.html              default game (public/games/index.json → defaultGame)
+irogonomi/index.html    one game, standalone
+owl-of-athena/index.html
+saltwind/index.html
+assets/main-*.js        the engine bundle
+public/games/**         game JSON, sprites, audio — never copied
 ```
 
-Adding a game only means adding it to `public/games/index.json`; its page is
-generated from the root `index.html` at build time (`scripts/build-pages.mjs`).
-Every URL in the output is **relative**, so the folder works from a subdirectory
-such as `https://you.github.io/emaki/` with no extra configuration. `?game=<slug>`
-still works on the root page, and `/<slug>/` pins a single game.
+`index.html`, `<slug>/` and `assets/` are generated build output (committed, since
+Pages serves the branch): they come from `src/app.html` via
+`scripts/build-pages.mjs`, which writes one page per game listed in
+`public/games/index.json`. Game data is read from `public/` directly
+(`./public/` from the root page, `../public/` from a game page), so the repository
+holds each asset exactly once.
 
-GitHub Pages needs no CI: commit `docs/` and set
-**Settings → Pages → Source: Deploy from a branch → `main` / `/docs`**.
-(If you would rather keep build output out of git, point Pages at a branch that
-only carries `docs/`, or add a Pages workflow that runs `npm run build` before
-uploading.)
+Every URL is relative, so the same tree works at
+`https://you.github.io/emaki/`, at a custom domain, or from any static host.
+
+Adding a game: drop it in `public/games/<slug>/`, add the slug to
+`public/games/index.json`, run `npm run build`.
+
+### Developing
+
+```bash
+npm run dev            # writes dev/index.html and serves http://localhost:5173/dev/
+```
+
+`npm run dev` never touches the published pages, so the repo root always holds a
+deployable build. Vercel is configured to serve the same root.
 
 ## Quick Start
 ```bash
