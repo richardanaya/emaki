@@ -2574,10 +2574,9 @@ export class EmakiEngine {
       ctx.fillRect(0, 0, RW, RH);
     }
 
-    const isAutoMoving =
-      this.isSceneLoading ||
-      this.fadeDir !== 'none' ||
-      (this.player.walking && (Boolean(this.player.pendingAction) || this.pathQueue.length > 0));
+    // The hourglass cursor means "you cannot act right now" — only real loading or
+    // a screen transition qualifies. A scripted walk can always be interrupted.
+    const isAutoMoving = this.isSceneLoading || this.fadeDir !== 'none';
 
     let cursorKind: Verb | 'exit' | 'busy' | 'arrow' = isAutoMoving
       ? 'busy'
@@ -3470,8 +3469,9 @@ export class EmakiEngine {
     const d = this.dialogue;
     if (!d) return;
 
-    // A line with no face to animate can never be delivered by voice alone.
-    const showText = this.dialogueTextVisible || !d.portrait;
+    // Text is mandatory unless this exact line has a recorded clip to carry it:
+    // a face alone cannot deliver a line that was never recorded.
+    const showText = this.dialogueTextVisible || !d.usingClip || !d.portrait;
     const speaking = d.isSpeaking && d.revealedChars < d.text.length;
     const visibleText = d.text.slice(0, Math.floor(d.revealedChars));
     const choices = d.choices ?? [];
