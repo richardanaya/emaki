@@ -321,20 +321,10 @@ export class EmakiEngine {
       skipping: false,
       black: 1,
       done: false,
-      phase: screens.some((s) => s.music) ? 'probe' : 'play',
+      phase: 'play',
       gateText: 'CLICK TO BEGIN'
     };
     this.mode = 'boot';
-
-    if (this.boot.phase === 'probe') {
-      // Browsers may refuse to start audio without a gesture. Try, then decide.
-      this.playBootMusic(screens[0]);
-      window.setTimeout(() => {
-        if (!this.boot || this.boot.done) return;
-        this.boot.phase = this.audio.musicBlocked ? 'gate' : 'play';
-      }, 320);
-      return;
-    }
     this.playBootMusic(screens[0]);
   }
 
@@ -342,11 +332,12 @@ export class EmakiEngine {
   private startBootPlayback(): void {
     const screens = this.manifest.bootScreens ?? [];
     if (!this.boot) return;
+    const screen = screens[this.boot.index];
     this.audio.unlock();
     this.boot.phase = 'play';
-    this.boot.t = 0;
-    this.boot.black = 1;
-    if (this.audio.musicBlocked) this.playBootMusic(screens[this.boot.index]);
+    this.boot.t = Math.min(this.boot.t, 0.01);
+    this.boot.black = 0;
+    this.playBootMusic(screen);
   }
 
   private playBootMusic(screen: BootScreenDef): void {
@@ -372,6 +363,8 @@ export class EmakiEngine {
     this.boot.index++;
     this.boot.t = 0;
     this.boot.skipping = false;
+    this.boot.phase = 'play';
+
     // One track can ride through several plates; only changes cross-fade.
     const sameTrack = Boolean(next.music) && next.music === current?.music;
     if (current?.music && !sameTrack) {
@@ -435,6 +428,12 @@ export class EmakiEngine {
     const hold = screen.hold ?? Math.max(0.2, (screen.duration ?? 4) - fadeIn - fadeOut);
 
     if (boot.phase !== 'play') return;
+
+    // The browser refused to start this plate's music: wait for one click.
+    if (screen.music && this.audio.musicBlocked) {
+      boot.phase = 'gate';
+      return;
+    }
 
     boot.t += dt;
 
@@ -2719,13 +2718,17 @@ export class EmakiEngine {
     const screen = boot ? screens[boot.index] : undefined;
     if (!boot || !screen) return;
 
-    if (boot.phase !== 'play') {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, RW, RH);
-      if (boot.phase === 'gate') {
-        const w = measurePixelText(boot.gateText, 2);
-        drawPixelText(ctx, boot.gateText, Math.round((RW - w) / 2), 190, 2, '#c8be9e', '#0a0810');
+    if (boot.phase === 'gate') {
+      const art = screen.background ? this.introBgCanvases.get(screen.background) : undefined;
+      if (art) ctx.drawImage(art, 0, 0, RW, RH);
+      else {
+        ctx.fillStyle = screen.color ?? '#000000';
+        ctx.fillRect(0, 0, RW, RH);
       }
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(0, 0, RW, RH);
+      const w = measurePixelText(boot.gateText, 2);
+      drawPixelText(ctx, boot.gateText, Math.round((RW - w) / 2), 190, 2, '#f2eee0', '#0a0810');
       return;
     }
 

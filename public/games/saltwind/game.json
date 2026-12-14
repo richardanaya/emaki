@@ -279,7 +279,8 @@
       "score": "assets/audio/sfx_score.mp3"
     },
     "music": {
-      "saltwind_theme": "assets/audio/saltwind_theme.mp3"
+      "saltwind_theme": "assets/audio/saltwind_theme.mp3",
+      "studio_theme": "assets/audio/studio_theme.mp3"
     }
   },
   "items": {
@@ -336,7 +337,6 @@
   "bootScreens": [
     {
       "id": "published_by",
-      "music": "saltwind_theme",
       "fadeIn": 2.0,
       "hold": 4.0,
       "fadeOut": 1.0,
@@ -368,9 +368,9 @@
     {
       "id": "studio",
       "background": "assets/boot/boot_studio_robot.png",
-      "music": "saltwind_theme",
+      "music": "studio_theme",
       "fadeIn": 1.4,
-      "hold": 3.2,
+      "hold": 3.6,
       "fadeOut": 1.0,
       "lines": [
         {

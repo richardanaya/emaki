@@ -6,7 +6,7 @@ export class AudioManager {
   private musicUrls: Record<string, string> = {};
   private bgmEl: HTMLAudioElement | null = null;
   public currentMusicId: string | null = null;
-  private unlocked = false;
+  public unlocked = false;
   private synth = new RetroSynth();
 
   public sfxEnabled = true;
