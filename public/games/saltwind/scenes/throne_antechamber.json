@@ -204,7 +204,7 @@
                         {
                           "type": "camera",
                           "zoom": 1.16,
-                          "y": -10,
+                          "y": 26,
                           "duration": 2.4
                         }
                       ]
@@ -383,7 +383,7 @@
                         {
                           "type": "camera",
                           "zoom": 1.16,
-                          "y": -10,
+                          "y": 26,
                           "duration": 2.4
                         }
                       ]

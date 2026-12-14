@@ -332,7 +332,7 @@
   },
   "features": {
     "flirt": false,
-    "illuminatedInitials": false
+    "illuminatedInitials": true
   },
   "bootScreens": [
     {

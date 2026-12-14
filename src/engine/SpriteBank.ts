@@ -5,6 +5,12 @@ export interface LoadedSprite {
   w: number;
   h: number;
   headCenterX: number;
+  /** First opaque row inside the canvas (0 for trimmed sprites). */
+  contentTop: number;
+  /** Last opaque row inside the canvas (h - 1 for trimmed sprites). */
+  contentBottom: number;
+  /** Height of the opaque figure, used so padded frames never draw shorter. */
+  contentH: number;
 }
 
 export class SpriteBank {
@@ -110,27 +116,6 @@ export class SpriteBank {
         tmp.height = img.height;
         const tctx = tmp.getContext('2d')!;
         tctx.drawImage(img, 0, 0);
-        if (noTrim) {
-          // Busts keep their exact canvas: every mouth frame must share one
-          // framing, otherwise the portrait appears to pulse while speaking.
-          let outW = img.width;
-          let outH = img.height;
-          if (targetSize) {
-            const sc = Math.min(targetSize / img.width, targetSize / img.height);
-            outW = Math.max(1, Math.round(img.width * sc));
-            outH = Math.max(1, Math.round(img.height * sc));
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = outW;
-          canvas.height = outH;
-          const cctx = canvas.getContext('2d')!;
-          cctx.imageSmoothingEnabled = Boolean(targetSize);
-          cctx.imageSmoothingQuality = 'high';
-          cctx.drawImage(img, 0, 0, outW, outH);
-          resolve({ canvas, w: outW, h: outH, headCenterX: outW / 2 });
-          return;
-        }
-
         const data = tctx.getImageData(0, 0, img.width, img.height).data;
 
         let minX = img.width;
@@ -153,6 +138,49 @@ export class SpriteBank {
           minY = 0;
           maxX = img.width - 1;
           maxY = img.height - 1;
+        }
+
+        if (noTrim) {
+          // Busts and walk-sheet frames keep their exact canvas so nothing jitters
+          // between frames; the opaque box still tells us how tall the figure is.
+          let outW = img.width;
+          let outH = img.height;
+          if (targetSize) {
+            const sc = Math.min(targetSize / img.width, targetSize / img.height);
+            outW = Math.max(1, Math.round(img.width * sc));
+            outH = Math.max(1, Math.round(img.height * sc));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const cctx = canvas.getContext('2d')!;
+          cctx.imageSmoothingEnabled = Boolean(targetSize);
+          cctx.imageSmoothingQuality = 'high';
+          cctx.drawImage(img, 0, 0, outW, outH);
+          const k = outW / img.width;
+
+          // Head centroid from the upper 24% of the figure, same as trimmed sprites.
+          let sumX = 0;
+          let count = 0;
+          const headLimitY = minY + Math.floor((maxY - minY) * 0.24);
+          for (let y = minY; y <= headLimitY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+              if (data[(y * img.width + x) * 4 + 3] > 24) {
+                sumX += x;
+                count++;
+              }
+            }
+          }
+          resolve({
+            canvas,
+            w: outW,
+            h: outH,
+            headCenterX: (count > 0 ? sumX / count : outW / (2 * k)) * k,
+            contentTop: Math.round(minY * k),
+            contentBottom: Math.round(maxY * k),
+            contentH: Math.max(1, Math.round((maxY - minY + 1) * k))
+          });
+          return;
         }
 
         const cw = maxX - minX + 1;
@@ -191,7 +219,10 @@ export class SpriteBank {
           canvas: out,
           w: outW,
           h: outH,
-          headCenterX: headCenterRatio * outW
+          headCenterX: headCenterRatio * outW,
+          contentTop: 0,
+          contentBottom: outH - 1,
+          contentH: outH
         });
       };
       img.onerror = () => reject(new Error(`Failed to load sprite ${url}`));

@@ -309,8 +309,8 @@
               {
                 "id": "alex",
                 "spriteId": "player",
-                "x": 44,
-                "y": 152,
+                "x": 52,
+                "y": 170,
                 "height": 53,
                 "facing": "right"
               }
@@ -370,8 +370,8 @@
                     "spriteId": "prince_fallen",
                     "height": 16,
                     "duration": 0,
-                    "x": 44,
-                    "y": 162
+                    "x": 80,
+                    "y": 166
                   }
                 ]
               },

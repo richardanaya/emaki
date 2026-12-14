@@ -2858,6 +2858,25 @@ export class EmakiEngine {
     );
   }
 
+  /**
+   * Fit a sprite so its *visible figure* is `targetH` tall, whatever transparent
+   * padding the frame carries. Returns draw offsets that put the figure's feet
+   * on the actor's ground point.
+   */
+  private spriteFit(
+    s: { w: number; h: number; headCenterX: number; contentBottom: number; contentH: number },
+    targetH: number
+  ): { tw: number; dh: number; dx: number; dy: number } {
+    const srcH = s.contentH > 0 ? s.contentH : s.h;
+    const ratio = targetH / srcH;
+    return {
+      tw: Math.round(s.w * ratio),
+      dh: Math.round(s.h * ratio),
+      dx: -Math.round(s.headCenterX * ratio),
+      dy: -Math.round((s.contentBottom + 1) * ratio)
+    };
+  }
+
   /** Draw-list entries for scripted performers (shared by scene and backdrop cutscenes). */
   private cutsceneActorDraws(
     actors: Map<string, CutsceneActor>,
@@ -2875,22 +2894,20 @@ export class EmakiEngine {
             // performer never pops bigger or smaller than the walkable world.
             const depth = maps ? maps.getScaleAt(actor.x, actor.y) : 1;
             const th = Math.max(2, Math.round(actor.height * 2 * depth));
-            const ratio = th / s.h;
-            const tw = Math.round(s.w * ratio);
-            const pivotX = Math.round(s.headCenterX * ratio);
+            const fit = this.spriteFit(s, th);
             const rx = Math.round(actor.x * 2);
             const ry = Math.round(actor.y * 2);
             c.save();
             c.globalAlpha = Math.max(0, Math.min(1, actor.alpha));
             if (!actor.def.overlay) {
               c.fillStyle = 'rgba(0,0,0,0.30)';
-              c.fillRect(rx - Math.round(tw * 0.32), ry - 3, Math.round(tw * 0.64), 4);
+              c.fillRect(rx - Math.round(fit.tw * 0.32), ry - 3, Math.round(fit.tw * 0.64), 4);
             }
             c.translate(rx, ry);
             // Mirror only when the pose we need differs from the way the art looks.
             const flip = (actor.def.artFacing ?? 'right') !== actor.facing;
             c.scale(flip ? -1 : 1, 1);
-            c.drawImage(s.canvas, -pivotX, -th, tw, th);
+            c.drawImage(s.canvas, fit.dx, fit.dy, fit.tw, fit.dh);
             c.restore();
           }
         });
@@ -3077,11 +3094,8 @@ export class EmakiEngine {
         c.scale(pl.facing === 'left' ? -sc : sc, sc);
 
         if (s) {
-          const th = pDef.baseHeight;
-          const ratio = th / s.h;
-          const tw = Math.round(s.w * ratio);
-          const pivotX = Math.round(s.headCenterX * ratio);
-          c.drawImage(s.canvas, -pivotX, -th + bob, tw, th);
+          const fit = this.spriteFit(s, pDef.baseHeight);
+          c.drawImage(s.canvas, fit.dx, fit.dy + bob, fit.tw, fit.dh);
         }
         c.restore();
       }
@@ -4281,25 +4295,6 @@ export class EmakiEngine {
       ctx.drawImage(this.worldCanvas, 0, 0, RW, RH);
     } else if (this.titleBgCanvas) {
       ctx.drawImage(this.titleBgCanvas, 0, 0, RW, RH);
-    }
-    ctx.restore();
-
-    // Warm stained-glass golden sunbeams swaying from above
-    const beamAlpha = 0.18 + 0.08 * Math.sin(t * 2.1);
-    ctx.save();
-    for (let b = 0; b < 3; b++) {
-      const bx = RW * (0.34 + b * 0.16) + Math.sin(t * 0.8 + b) * 14;
-      const grad = ctx.createLinearGradient(bx, 0, bx + 40, RH);
-      grad.addColorStop(0, `rgba(255, 228, 132, ${beamAlpha.toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255, 228, 132, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(bx - 26, 0);
-      ctx.lineTo(bx + 26, 0);
-      ctx.lineTo(bx + 90, RH);
-      ctx.lineTo(bx - 10, RH);
-      ctx.closePath();
-      ctx.fill();
     }
     ctx.restore();
 
