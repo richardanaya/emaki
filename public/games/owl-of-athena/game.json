@@ -55,6 +55,7 @@
       "id": "studio",
       "background": "assets/boot/boot_studio_logo.png",
       "music": "studio_theme",
+      "audioGate": false,
       "fadeIn": 1.4,
       "hold": 3.6,
       "fadeOut": 1,
@@ -136,7 +137,7 @@
     "scoreLabel": "SCORE",
     "progressLabel": "PROOFS UNCOVERED:",
     "labels": {
-      "newGame": "BEGIN INQUIRY",
+      "newGame": "BEGIN",
       "continueGame": "RESUME INQUIRY",
       "loadGame": "RESTORE SCROLL",
       "optionsTitle": "ATHENIAN ARCHIVE & OPTIONS",

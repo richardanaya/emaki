@@ -1,4 +1,4 @@
-import { drawPixelText, measurePixelText } from './PixelFont';
+import { drawPixelText, formatDisplayText, measurePixelText } from './PixelFont';
 import {
   ActionDef,
   ConditionDef,
@@ -441,7 +441,7 @@ export class InsetOverlay {
 
   private wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
     const out: string[] = [];
-    for (const para of text.split('\n')) {
+    for (const para of formatDisplayText(text).split('\n')) {
       const words = para.split(/\s+/).filter(Boolean);
       if (words.length === 0) {
         out.push('');

@@ -146,6 +146,8 @@ export interface BootScreenDef {
   hold?: number;
   /** Stay on this screen until the player clicks (used for the menu intro). */
   waitForClick?: boolean;
+  /** Pause behind a CLICK TO BEGIN gate if autoplay blocks this screen's music (default true). */
+  audioGate?: boolean;
   /** Allow click/space to jump past this screen (default true). */
   skippable?: boolean;
   lines?: BootScreenTextDef[];

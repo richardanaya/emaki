@@ -2,7 +2,7 @@ import { AudioManager } from './AudioManager';
 import { GameState } from './GameState';
 import { HintBookCallbacks, HintBookOverlay } from './HintBookOverlay';
 import { InsetCallbacks, InsetOverlay } from './InsetOverlay';
-import { drawPixelText, measurePixelText } from './PixelFont';
+import { drawPixelText, formatDisplayText, measurePixelText } from './PixelFont';
 import { drawUiIcon, hasUiIcon } from './UiIcons';
 import { SaveManager } from './SaveManager';
 import { loadBackdropCanvas, planPassageRoute, RH, RW, SceneMaps } from './SceneMaps';
@@ -555,7 +555,14 @@ export class EmakiEngine {
     // The browser refused to start this plate's music: wait for one click.
     // A skip that is already under way (e.g. from a gamepad, which does not
     // count as a user gesture) must never get trapped behind the music gate.
-    if (screen.music && this.audio.musicBlocked && !boot.skipping) {
+    // Screens with audioGate === false or waitForClick roll without an extra gate.
+    if (
+      screen.music &&
+      screen.audioGate !== false &&
+      !screen.waitForClick &&
+      this.audio.musicBlocked &&
+      !boot.skipping
+    ) {
       boot.phase = 'gate';
       return;
     }
@@ -1398,12 +1405,13 @@ export class EmakiEngine {
         this.closeDialogue();
         resolve(null);
       };
+      const displayText = formatDisplayText(spec.text);
       this.dialogue = {
         speaker: spec.speaker,
         portrait: spec.portrait,
-        text: spec.text,
+        text: displayText,
         choices: spec.choices,
-        revealedChars: spec.instant || !useVoice ? spec.text.length : 0,
+        revealedChars: spec.instant || !useVoice ? displayText.length : 0,
         voiceTimer: 0,
         isSpeaking: useVoice,
         audioUrl,
@@ -2623,7 +2631,7 @@ export class EmakiEngine {
     }
     ctx.font = '15px monospace';
     ctx.fillStyle = '#1c1c1c';
-    const words = prompt.text.split(' ');
+    const words = formatDisplayText(prompt.text).split(' ');
     let line = '';
     let cy = bodyY + (prompt.speaker ? 20 : 6);
     for (const word of words) {
@@ -2989,17 +2997,18 @@ export class EmakiEngine {
   }
 
   private showNarratorLine(text: string, audioPath?: string): void {
+    const displayText = formatDisplayText(text);
     const useVoice = this.voiceActive();
     const audioUrl = audioPath ? this.resolveGameUrl(audioPath) : undefined;
-    this.state.recordDialogue('Narrator', text, this.currentScene?.name ?? 'Story');
+    this.state.recordDialogue('Narrator', displayText, this.currentScene?.name ?? 'Story');
     // Without a recorded clip the line is simply read as text — the engine never
     // substitutes synth babble for a voice the game was supposed to have.
     const usingClip = Boolean(audioUrl) && useVoice;
     this.dialogue = {
       speaker: 'Narrator',
       portrait: undefined,
-      text,
-      revealedChars: usingClip ? 0 : text.length,
+      text: displayText,
+      revealedChars: usingClip ? 0 : displayText.length,
       voiceTimer: 0,
       isSpeaking: usingClip,
       usingClip,
@@ -3801,11 +3810,12 @@ export class EmakiEngine {
       const useVoice = this.voiceActive();
       const usingClip = Boolean(audioUrl) && useVoice;
       const voiceDuration = audioUrl ? this.audio.getVoiceDuration(audioUrl) ?? 0 : 0;
+      const displayText = formatDisplayText(line.text);
       this.dialogue = {
         speaker: line.speaker,
         portrait,
-        text: line.text,
-        revealedChars: usingClip ? 0 : line.text.length,
+        text: displayText,
+        revealedChars: usingClip ? 0 : displayText.length,
         voiceTimer: 0,
         isSpeaking: usingClip,
         audioUrl,
@@ -3814,7 +3824,7 @@ export class EmakiEngine {
         mouthFrame: 0,
         mouthHold: 0,
         cutsceneAutoAfter:
-          (usingClip ? voiceDuration : Math.min(9, line.text.length / 15)) + 1.1
+          (usingClip ? voiceDuration : Math.min(9, displayText.length / 15)) + 1.1
       };
       if (audioUrl && useVoice) this.startDialogueVoice(this.dialogue);
     }
@@ -5146,6 +5156,7 @@ export class EmakiEngine {
     textColor: string
   ): void {
     if (!text) return;
+    text = formatDisplayText(text);
 
     const countLines = (font: string, dropW: number, body: string): number => {
       ctx.font = font;
@@ -5418,7 +5429,7 @@ export class EmakiEngine {
         ctx.fillStyle = '#fce07a';
         ctx.fillText(`${i + 1}.`, textX, cy);
         ctx.fillStyle = hovered ? '#ffe58f' : '#9cc0ff';
-        ctx.fillText(c.label, textX + numW, cy);
+        ctx.fillText(formatDisplayText(c.label), textX + numW, cy);
       });
     } else if (showText && speaking) {
       // nothing: text is still being printed
@@ -5431,6 +5442,7 @@ export class EmakiEngine {
     maxWidth: number
   ): number {
     if (!text) return 0;
+    text = formatDisplayText(text);
     if (!this.illuminatedInitials) {
       const words = text.split(' ');
       let line = '';
@@ -5476,6 +5488,7 @@ export class EmakiEngine {
     textColor = '#f2eee0'
   ): number {
     if (!text) return y;
+    text = formatDisplayText(text);
 
     // Games that do not want the old-timey illuminated initial get plain wrap.
     if (!this.illuminatedInitials) {
@@ -5566,7 +5579,7 @@ export class EmakiEngine {
     text: string,
     maxWidth: number
   ): string[] {
-    const words = text.split(' ');
+    const words = formatDisplayText(text).split(' ');
     const lines: string[] = [];
     let line = '';
     for (const word of words) {
@@ -6018,8 +6031,9 @@ export class EmakiEngine {
             ctx.fillText(`${entry.speaker.toUpperCase()} (${entry.sceneName}):`, x + 26, ey);
             ctx.font = '11px monospace';
             ctx.fillStyle = '#e8e4d4';
+            const entryText = formatDisplayText(entry.text);
             const clipped =
-              entry.text.length > 56 ? entry.text.slice(0, 55) + '...' : entry.text;
+              entryText.length > 56 ? entryText.slice(0, 55) + '...' : entryText;
             ctx.fillText(clipped, x + 26, ey + 13);
           });
         }
@@ -6705,7 +6719,7 @@ export class EmakiEngine {
     maxWidth: number,
     lineHeight: number
   ): number {
-    const words = text.split(' ');
+    const words = formatDisplayText(text).split(' ');
     let line = '';
     let curY = y;
     for (const word of words) {

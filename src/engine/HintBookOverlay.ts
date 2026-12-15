@@ -1,4 +1,4 @@
-import { drawPixelText, measurePixelText } from './PixelFont';
+import { drawPixelText, formatDisplayText, measurePixelText } from './PixelFont';
 import { ConditionDef, HintBookDef, HintEntryDef, HintSectionDef, Point, Rect } from './schema';
 import { RH, RW } from './SceneMaps';
 
@@ -616,7 +616,7 @@ export class HintBookOverlay {
     ctx.textBaseline = 'top';
     ctx.font = HEADER_FONT;
     ctx.fillStyle = '#b8293d';
-    ctx.fillText(this.bookTitle.toUpperCase(), LEFT_PAGE_X + PAGE_PAD_X, PAGE_Y + 11);
+    ctx.fillText(formatDisplayText(this.bookTitle).toUpperCase(), LEFT_PAGE_X + PAGE_PAD_X, PAGE_Y + 11);
 
     // Small decoded counter on left header right side
     const statText = `DECODED: ${this.decoded.size}`;
@@ -641,7 +641,7 @@ export class HintBookOverlay {
         spread.totalSpreadsInSection > 1
           ? ` (${spread.spreadIndexInSection + 1}/${spread.totalSpreadsInSection})`
           : '';
-      ctx.fillText(spread.section.title + chSuffix, RIGHT_PAGE_X + PAGE_PAD_X, PAGE_Y + 10);
+      ctx.fillText(formatDisplayText(spread.section.title + chSuffix), RIGHT_PAGE_X + PAGE_PAD_X, PAGE_Y + 10);
     }
 
     // Close [X] button in upper-right corner of right page
@@ -1450,7 +1450,7 @@ export class HintBookOverlay {
     maxWidth: number
   ): string[] {
     if (ctx) ctx.font = font;
-    const words = text.trim().split(/\s+/);
+    const words = formatDisplayText(text).trim().split(/\s+/);
     const lines: string[] = [];
     let current = '';
     for (const word of words) {

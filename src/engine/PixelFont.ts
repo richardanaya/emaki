@@ -55,8 +55,28 @@ const GLYPHS: Record<string, string[]> = {
   '>': ['.#...', '..#..', '...#.', '....#', '...#.', '..#..', '.#...'],
   '"': ['.#.#.', '.#.#.', '.....', '.....', '.....', '.....', '.....'],
   ';': ['.....', '..#..', '.....', '.....', '..#..', '..#..', '.#...'],
+  '—': ['.....', '.....', '.....', '#####', '.....', '.....', '.....'],
+  '–': ['.....', '.....', '.....', '.###.', '.....', '.....', '.....'],
+  '’': ['..#..', '..#..', '.....', '.....', '.....', '.....', '.....'],
+  '‘': ['..#..', '..#..', '.....', '.....', '.....', '.....', '.....'],
+  '“': ['.#.#.', '.#.#.', '.....', '.....', '.....', '.....', '.....'],
+  '”': ['.#.#.', '.#.#.', '.....', '.....', '.....', '.....', '.....'],
   ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....']
 };
+
+/**
+ * Normalize Unicode em/en dashes and smart quotes for crisp 1992 monospace
+ * canvas rendering. Fixed-width fonts overflow Unicode em dashes past their
+ * character cell so they collide with adjacent letters and block word-wrap.
+ */
+export function formatDisplayText(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/[ \t]*[—–](?=["'”’)\]]|$)/g, '--')
+    .replace(/[ \t]*[—–][ \t]*/g, ' - ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"');
+}
 
 export function measurePixelText(text: string, scale = 2): number {
   return text.length * 6 * scale - scale;
