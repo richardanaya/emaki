@@ -424,6 +424,10 @@
       ],
       "onHand": [
         {
+          "type": "playAnim",
+          "anim": "interact"
+        },
+        {
           "type": "random",
           "choices": [
             [
@@ -559,6 +563,10 @@
               }
             ],
             "else": [
+              {
+                "type": "playAnim",
+                "anim": "interact"
+              },
               {
                 "type": "setFlag",
                 "key": "sanctum_unlocked",

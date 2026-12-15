@@ -4553,15 +4553,25 @@ export class EmakiEngine {
    * on the actor's ground point.
    */
   private spriteFit(
-    s: { w: number; h: number; headCenterX: number; contentBottom: number; contentH: number },
-    targetH: number
+    s: {
+      w: number;
+      h: number;
+      headCenterX: number;
+      contentBottom: number;
+      contentH: number;
+      noTrim?: boolean;
+    },
+    targetH: number,
+    refContentH?: number
   ): { tw: number; dh: number; dx: number; dy: number } {
-    const srcH = s.contentH > 0 ? s.contentH : s.h;
+    const srcH =
+      refContentH && refContentH > 0 ? refContentH : s.contentH > 0 ? s.contentH : s.h;
     const ratio = targetH / srcH;
+    const pivotX = s.noTrim && refContentH ? s.w / 2 : s.headCenterX;
     return {
       tw: Math.round(s.w * ratio),
       dh: Math.round(s.h * ratio),
-      dx: -Math.round(s.headCenterX * ratio),
+      dx: -Math.round(pivotX * ratio),
       dy: -Math.round((s.contentBottom + 1) * ratio)
     };
   }
@@ -4807,9 +4817,12 @@ export class EmakiEngine {
         const pDef = this.manifest.player;
         const bend = pDef.bendSprites;
         let spriteId: string;
+        let poseFrames: string[] | undefined;
         if (pl.anim && pl.anim.frames.length > 0) {
+          poseFrames = pl.anim.frames;
           spriteId = pl.anim.frames[Math.min(pl.anim.frame, pl.anim.frames.length - 1)];
         } else if (pl.bendTimer > 0 && bend && bend.length > 0) {
+          poseFrames = bend;
           spriteId = bend[Math.min(pl.bendFrame, bend.length - 1)];
         } else if (pl.walking) {
           const walkSet = this.getWalkSpritesForFacing(pl.facing);
@@ -4829,7 +4842,19 @@ export class EmakiEngine {
         c.scale(mirrorX ? -sc : sc, sc);
 
         if (s) {
-          const fit = this.spriteFit(s, pDef.baseHeight);
+          // For noTrim pose sheets (crouch/bend/interact), scale by the sheet's
+          // standing reference height rather than the crouched bbox height so the
+          // character shrinks naturally when bending down instead of blowing up!
+          let refContentH: number | undefined;
+          if (s.noTrim && poseFrames) {
+            let maxH = Math.round(s.h * 0.88);
+            for (const fid of poseFrames) {
+              const fs = this.sprites.get(fid);
+              if (fs && fs.contentH > maxH) maxH = fs.contentH;
+            }
+            refContentH = maxH;
+          }
+          const fit = this.spriteFit(s, pDef.baseHeight, refContentH);
           c.drawImage(s.canvas, fit.dx, fit.dy + bob, fit.tw, fit.dh);
         }
         c.restore();

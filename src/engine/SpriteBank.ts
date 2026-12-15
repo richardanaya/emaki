@@ -11,6 +11,8 @@ export interface LoadedSprite {
   contentBottom: number;
   /** Height of the opaque figure, used so padded frames never draw shorter. */
   contentH: number;
+  /** Preserves full frame headroom (e.g. crouch/bend sheets where figure height shrinks). */
+  noTrim?: boolean;
 }
 
 export class SpriteBank {
@@ -188,7 +190,8 @@ export class SpriteBank {
             headCenterX: (count > 0 ? sumX / count : outW / (2 * k)) * k,
             contentTop: Math.round(minY * k),
             contentBottom: Math.round(maxY * k),
-            contentH: Math.max(1, Math.round((maxY - minY + 1) * k))
+            contentH: Math.max(1, Math.round((maxY - minY + 1) * k)),
+            noTrim: true
           });
           return;
         }

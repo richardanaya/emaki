@@ -854,6 +854,10 @@
       ],
       "onHand": [
         {
+          "type": "playAnim",
+          "anim": "bend"
+        },
+        {
           "type": "say",
           "speaker": "Kallias",
           "portrait": "pf_kallias",

@@ -227,7 +227,27 @@
       "player_bend_2"
     ],
     "animations": {
+      "interact": {
+        "frames": [
+          "player_interact_0",
+          "player_interact_1",
+          "player_interact_1",
+          "player_interact_2"
+        ],
+        "fps": 6,
+        "loop": false
+      },
       "inspect": {
+        "frames": [
+          "player_interact_0",
+          "player_interact_1",
+          "player_interact_1",
+          "player_interact_2"
+        ],
+        "fps": 6,
+        "loop": false
+      },
+      "pickup": {
         "frames": [
           "player_bend_0",
           "player_bend_1",
@@ -353,6 +373,18 @@
     },
     "player_bend_2": {
       "url": "assets/sprites/kallias_bend_2.png",
+      "noTrim": true
+    },
+    "player_interact_0": {
+      "url": "assets/sprites/kallias_interact_0.png",
+      "noTrim": true
+    },
+    "player_interact_1": {
+      "url": "assets/sprites/kallias_interact_1.png",
+      "noTrim": true
+    },
+    "player_interact_2": {
+      "url": "assets/sprites/kallias_interact_2.png",
       "noTrim": true
     },
     "pf_kallias": {
