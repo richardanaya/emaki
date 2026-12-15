@@ -1645,11 +1645,13 @@ export class EmakiEngine {
       const pt = this.toLogicalCoords(e);
       this.mouse = pt;
       if (this.hintBook.isOpen) {
-        this.hintBook.handlePointerDown(pt, e.button, this.isTouchPointer);
-        if (e.button === 0 || e.pointerType === 'touch') {
-          this.hintBook.handleClick(pt, this.getHintBookCallbacks());
-          this.notifyState();
-        }
+        this.hintBook.handlePointerDown(
+          pt,
+          e.button,
+          this.isTouchPointer,
+          this.getHintBookCallbacks()
+        );
+        this.notifyState();
         return;
       }
       if (e.button === 2 && this.mode === 'playing' && !this.settingsOpen) {
@@ -1665,7 +1667,8 @@ export class EmakiEngine {
 
     window.addEventListener('pointerup', (e) => {
       if (this.hintBook.isOpen) {
-        this.hintBook.handlePointerUp(e.button);
+        this.hintBook.handlePointerUp(e.button, this.getHintBookCallbacks());
+        this.notifyState();
       }
     });
 
@@ -1781,7 +1784,7 @@ export class EmakiEngine {
 
       if (this.hintBook.isOpen && !this.settingsOpen) {
         if (e.key === 'F1') e.preventDefault();
-        if (this.hintBook.handleKeyDown(e.key, this.getHintBookCallbacks())) return;
+        if (this.hintBook.handleKeyDown(e.key, e.repeat, this.getHintBookCallbacks())) return;
       }
 
       if (this.inset.isOpen && !this.dialogue && !this.settingsOpen) {
@@ -2763,7 +2766,9 @@ export class EmakiEngine {
 
     // 2a. Red-Lens Hint Book overlay
     if (this.hintBook.isOpen) {
-      this.hintBook.handleClick(pt, this.getHintBookCallbacks());
+      const cb = this.getHintBookCallbacks();
+      this.hintBook.handlePointerDown(pt, 0, false, cb);
+      this.hintBook.handlePointerUp(0, cb);
       return;
     }
 
@@ -3290,6 +3295,8 @@ export class EmakiEngine {
 
     if (this.hintBook.isOpen) {
       this.hintBook.update(dt, this.getHintBookCallbacks());
+      this.topBarSlide += (0 - this.topBarSlide) * Math.min(1, dt * 12);
+      return;
     }
 
     // Auto-hiding top bar (KQ6-style: hidden until mouse moves near top)
@@ -4270,13 +4277,13 @@ export class EmakiEngine {
       this.renderLoadingBadge(ctx);
     }
 
-    const hideCursorForRedLens =
-      this.hintBook.isOpen &&
-      !this.settingsOpen &&
-      !this.quitConfirm &&
-      this.hintBook.shouldHideSystemCursor(this.mouse);
-    if (!hideCursorForRedLens) {
-      this.renderCursor(ctx, this.hintBook.isOpen ? 'arrow' : cursorKind);
+    if (this.hintBook.isOpen && !this.settingsOpen && !this.quitConfirm) {
+      const hintCursor = this.hintBook.getCursorKind(this.mouse);
+      if (hintCursor !== 'none') {
+        this.renderCursor(ctx, hintCursor);
+      }
+    } else {
+      this.renderCursor(ctx, cursorKind);
     }
   }
 

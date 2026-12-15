@@ -61,6 +61,10 @@ const CONTENT_BOTTOM = PAGE_Y + PAGE_H - 28;
 const TEXT_W = PAGE_W - PAGE_PAD_X * 2;
 const BAR_TEXT_W = TEXT_W - 22;
 
+// Resting position of the draggable Red Lens near the bottom center of the open spread
+const LENS_REST_X = 320;
+const LENS_REST_Y = 300;
+
 const QUESTION_FONT = 'bold 11.5px Georgia, "Times New Roman", serif';
 const HINT_FONT = 'bold 10.5px Georgia, "Times New Roman", serif';
 const HEADER_FONT = 'bold 11px Georgia, "Times New Roman", serif';
@@ -71,11 +75,12 @@ const SUBHEADER_FONT = 'italic bold 12px Georgia, "Times New Roman", serif';
  *
  * - Hidden hints are printed in pale cyan ink under a dense crimson-rose camouflage
  *   pattern — unreadable to the naked eye.
- * - Moving the physical Red Cellophane Decoder Card (Mouse, Touch, or Gamepad
- *   Left Stick / D-Pad) optically filters out the red static inside the ruby window,
- *   revealing crisp dark-burgundy hint text live through the lens!
+ * - The physical Red Cellophane Decoder Card rests near the bottom of the open spread
+ *   so your mouse cursor stays completely free. Grab and drag the card over any
+ *   unsealed bar (or glide it with Gamepad Left Stick / D-Pad) to optically filter
+ *   out the crimson static and reveal the hidden hint text live through the ruby glass!
  * - Progressive tiers (Hint II, Solution) are protected by tear-away paper seals so
- *   players never accidentally spoil deeper answers while scanning Hint I.
+ *   players never accidentally spoil deeper answers.
  */
 export class HintBookOverlay {
   public isOpen = false;
@@ -92,13 +97,25 @@ export class HintBookOverlay {
   /** Active seal-tearing animations. */
   private tearEffects: TearEffect[] = [];
 
-  // Physical Red Lens state (render-space 640x400)
-  private lensX = LEFT_PAGE_X + PAGE_W / 2;
-  private lensY = CONTENT_TOP + 54;
-  private targetLensX = LEFT_PAGE_X + PAGE_W / 2;
-  private targetLensY = CONTENT_TOP + 54;
+  // Physical Red Lens card state (render-space 640x400)
+  private lensX = LENS_REST_X;
+  private lensY = LENS_REST_Y;
+  private targetLensX = LENS_REST_X;
+  private targetLensY = LENS_REST_Y;
   private lensVelX = 0;
   private lensTilt = 0;
+  private hasMovedLens = false;
+
+  // Independent pointer & drag state (render-space 640x400)
+  private pointerX = RW / 2;
+  private pointerY = RH / 2;
+  private dragging = false;
+  private dragOffsetX = 0;
+  private dragOffsetY = 0;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private didDragMove = false;
+
   /** 0 = pocket decoder card, 1 = wide full-bar magnifier. */
   private wideAmount = 0;
   private wheelZoom = 0;
@@ -106,9 +123,6 @@ export class HintBookOverlay {
   private shiftHeld = false;
   private gamepadWide = 0;
   private touchActive = false;
-  private pinnedBarKey: string | null = null;
-  private pinAnchorX = 0;
-  private pinAnchorY = 0;
   private inputMode: 'mouse' | 'gamepad' | 'touch' = 'mouse';
 
   // UI hit targets refreshed on render
@@ -129,7 +143,6 @@ export class HintBookOverlay {
     this.unsealed.clear();
     this.decoded.clear();
     this.tearEffects = [];
-    this.pinnedBarKey = null;
   }
 
   public getDecodedCount(): number {
@@ -146,12 +159,19 @@ export class HintBookOverlay {
     this.bookDef = def;
     this.bookTitle = def.title || `${gameTitle} — HINT BOOK`;
     this.isOpen = true;
-    this.pinnedBarKey = null;
+    this.dragging = false;
+    this.didDragMove = false;
     this.rightMouseHeld = false;
     this.shiftHeld = false;
     this.gamepadWide = 0;
     this.touchActive = false;
+    this.hasMovedLens = false;
     this.tearEffects = [];
+
+    if (initialPointerLogical) {
+      this.pointerX = initialPointerLogical.x * 2;
+      this.pointerY = initialPointerLogical.y * 2;
+    }
 
     this.rebuildSpreads(callbacks);
 
@@ -163,31 +183,12 @@ export class HintBookOverlay {
     }
     this.spreadIndex = Math.max(0, Math.min(targetSpread, Math.max(0, this.spreads.length - 1)));
 
-    // Place the Red Lens thoughtfully: on the first active bar if using gamepad or outside book,
-    // or at the user's current pointer if already over the book.
-    const firstBar = this.spreads[this.spreadIndex]?.bars[0];
-    if (
-      initialPointerLogical &&
-      initialPointerLogical.x * 2 >= BOOK_X &&
-      initialPointerLogical.x * 2 <= BOOK_X + BOOK_W &&
-      initialPointerLogical.y * 2 >= BOOK_Y &&
-      initialPointerLogical.y * 2 <= BOOK_Y + BOOK_H
-    ) {
-      this.lensX = initialPointerLogical.x * 2;
-      this.lensY = initialPointerLogical.y * 2;
-      this.targetLensX = this.lensX;
-      this.targetLensY = this.lensY;
-    } else if (firstBar) {
-      this.lensX = firstBar.rect.x + firstBar.rect.w / 2;
-      this.lensY = firstBar.rect.y + firstBar.rect.h / 2;
-      this.targetLensX = this.lensX;
-      this.targetLensY = this.lensY;
-    } else {
-      this.lensX = RW / 2;
-      this.lensY = RH / 2;
-      this.targetLensX = this.lensX;
-      this.targetLensY = this.lensY;
-    }
+    // Always park the physical Red Lens card near the bottom center of the hint page
+    // so the player's cursor stays free to read, click tabs, or grab and drag the lens!
+    this.lensX = LENS_REST_X;
+    this.lensY = LENS_REST_Y;
+    this.targetLensX = LENS_REST_X;
+    this.targetLensY = LENS_REST_Y;
     this.lensVelX = 0;
     this.lensTilt = 0;
   }
@@ -195,20 +196,21 @@ export class HintBookOverlay {
   public close(callbacks?: HintBookCallbacks): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.dragging = false;
+    this.didDragMove = false;
     this.rightMouseHeld = false;
     this.shiftHeld = false;
     this.gamepadWide = 0;
     this.touchActive = false;
-    this.pinnedBarKey = null;
     callbacks?.onClose?.();
   }
 
   public update(dt: number, callbacks: HintBookCallbacks): void {
     if (!this.isOpen) return;
 
-    // Smoothly track target lens position with slight cardboard inertia + tilt
+    // Smoothly track target lens position with tactile cardboard inertia + tilt
     const prevX = this.lensX;
-    const follow = Math.min(1, dt * (this.inputMode === 'gamepad' ? 15 : 24));
+    const follow = Math.min(1, dt * (this.dragging ? 28 : 16));
     this.lensX += (this.targetLensX - this.lensX) * follow;
     this.lensY += (this.targetLensY - this.lensY) * follow;
 
@@ -217,11 +219,11 @@ export class HintBookOverlay {
     const targetTilt = Math.max(-0.055, Math.min(0.055, this.lensVelX * 0.00014));
     this.lensTilt += (targetTilt - this.lensTilt) * Math.min(1, dt * 12);
 
-    // Wide-lens magnifier interpolation (Right-click, Shift, Scroll wheel, Gamepad RT, or Touch)
+    // Wide-lens magnifier interpolation (Right-click, Shift, Scroll wheel, or Gamepad RT)
     const desiredWide = Math.max(
       this.wheelZoom,
       this.gamepadWide,
-      this.rightMouseHeld || this.shiftHeld || this.touchActive ? 1 : 0
+      this.rightMouseHeld || this.shiftHeld ? 1 : 0
     );
     this.wideAmount += (desiredWide - this.wideAmount) * Math.min(1, dt * 14);
 
@@ -249,7 +251,6 @@ export class HintBookOverlay {
       }
     }
 
-    // Keep callback reference alive for future reactive refreshes if needed
     void callbacks;
   }
 
@@ -260,36 +261,116 @@ export class HintBookOverlay {
     const rx = ptLogical.x * 2;
     const ry = ptLogical.y * 2;
     this.inputMode = isTouch ? 'touch' : 'mouse';
+    this.pointerX = rx;
+    this.pointerY = ry;
 
-    // If pinned to a bar, stay gently pinned until the mouse intentionally leaves (>34px)
-    if (this.pinnedBarKey && !isTouch) {
-      const dist = Math.hypot(rx - this.pinAnchorX, ry - this.pinAnchorY);
-      if (dist > 34) {
-        this.pinnedBarKey = null;
-      } else {
-        return;
+    if (this.dragging) {
+      if (Math.hypot(rx - this.dragStartX, ry - this.dragStartY) > 4) {
+        this.didDragMove = true;
       }
+      this.hasMovedLens = true;
+      this.targetLensX = this.clampLensX(rx - this.dragOffsetX);
+      this.targetLensY = this.clampLensY(ry - this.dragOffsetY);
     }
-
-    // On touch, float the red lens slightly above the fingertip so the player's finger never covers the hint
-    this.targetLensX = this.clampLensX(rx);
-    this.targetLensY = this.clampLensY(isTouch ? ry - 34 : ry);
   }
 
-  public handlePointerDown(ptLogical: Point, button: number, isTouch: boolean): void {
+  public handlePointerDown(
+    ptLogical: Point,
+    button: number,
+    isTouch: boolean,
+    callbacks: HintBookCallbacks
+  ): void {
     if (!this.isOpen) return;
+    const rx = ptLogical.x * 2;
+    const ry = ptLogical.y * 2;
+    this.inputMode = isTouch ? 'touch' : 'mouse';
+    this.pointerX = rx;
+    this.pointerY = ry;
+
     if (button === 2) {
       this.rightMouseHeld = true;
       return;
     }
-    if (isTouch) {
-      this.touchActive = true;
-      this.handlePointerMove(ptLogical, true);
+
+    if (button !== 0 && !isTouch) return;
+    if (isTouch) this.touchActive = true;
+
+    // 1. Click outside hardcover closes the Hint Book
+    if (rx < BOOK_X || rx > BOOK_X + BOOK_W || ry < BOOK_Y - 16 || ry > BOOK_Y + BOOK_H + 18) {
+      callbacks.playSfx('click');
+      this.close(callbacks);
+      return;
+    }
+
+    // 2. Always let top/bottom book chrome buttons respond first ([X], Prev, Next, Chapter Tabs)
+    if (this.pointInRect(rx, ry, this.closeBtn)) {
+      callbacks.playSfx('click');
+      this.close(callbacks);
+      return;
+    }
+    if (this.prevBtn && this.pointInRect(rx, ry, this.prevBtn)) {
+      this.turnPage(-1, callbacks);
+      return;
+    }
+    if (this.nextBtn && this.pointInRect(rx, ry, this.nextBtn)) {
+      this.turnPage(1, callbacks);
+      return;
+    }
+    for (const tab of this.chapterTabs) {
+      if (this.pointInRect(rx, ry, tab.rect)) {
+        if (tab.spreadIdx !== this.spreadIndex) {
+          this.pageFlipDir = tab.spreadIdx > this.spreadIndex ? 1 : -1;
+          this.pageFlipTimer = 1;
+          this.spreadIndex = tab.spreadIdx;
+          callbacks.playSfx('click');
+        }
+        return;
+      }
+    }
+
+    // 3. Grabbing the physical Red Lens card starts a smooth drag (no sound spam!)
+    const cardRect = this.getLensCardRect();
+    if (this.pointInRect(rx, ry, cardRect)) {
+      this.dragging = true;
+      this.didDragMove = false;
+      this.dragStartX = rx;
+      this.dragStartY = ry;
+      this.dragOffsetX = rx - this.lensX;
+      this.dragOffsetY = ry - this.lensY;
+      return;
+    }
+
+    // 4. Clicking a sealed Tier II / III bar tears open its wax paper seal
+    const spread = this.spreads[this.spreadIndex];
+    if (spread) {
+      for (const bar of spread.bars) {
+        if (this.pointInRect(rx, ry, bar.rect) && !this.isBarUnsealed(bar)) {
+          this.unsealBar(bar, callbacks);
+          return;
+        }
+      }
     }
   }
 
-  public handlePointerUp(button: number): void {
-    if (button === 2) this.rightMouseHeld = false;
+  public handlePointerUp(button: number, callbacks: HintBookCallbacks): void {
+    if (button === 2) {
+      this.rightMouseHeld = false;
+      return;
+    }
+    if (this.dragging) {
+      // Quick click on the Red Lens without dragging: if centered over a sealed bar, unseal it!
+      if (!this.didDragMove) {
+        const spread = this.spreads[this.spreadIndex];
+        const bar = spread?.bars.find(
+          (b) => !this.isBarUnsealed(b) && this.pointInRect(this.lensX, this.lensY, b.rect)
+        );
+        if (bar) {
+          this.unsealBar(bar, callbacks);
+        }
+      }
+      this.dragging = false;
+      this.didDragMove = false;
+    }
     this.touchActive = false;
   }
 
@@ -299,84 +380,15 @@ export class HintBookOverlay {
     this.wheelZoom = Math.max(0, Math.min(1, this.wheelZoom + step));
   }
 
-  public handleClick(ptLogical: Point, callbacks: HintBookCallbacks): boolean {
-    if (!this.isOpen) return false;
-    const rx = ptLogical.x * 2;
-    const ry = ptLogical.y * 2;
-
-    // Click outside the book closes it
-    if (rx < BOOK_X || rx > BOOK_X + BOOK_W || ry < BOOK_Y || ry > BOOK_Y + BOOK_H + 18) {
-      callbacks.playSfx('click');
-      this.close(callbacks);
-      return true;
-    }
-
-    // Close [X] button
-    if (this.pointInRect(rx, ry, this.closeBtn)) {
-      callbacks.playSfx('click');
-      this.close(callbacks);
-      return true;
-    }
-
-    // Prev / Next page buttons
-    if (this.prevBtn && this.pointInRect(rx, ry, this.prevBtn)) {
-      this.turnPage(-1, callbacks);
-      return true;
-    }
-    if (this.nextBtn && this.pointInRect(rx, ry, this.nextBtn)) {
-      this.turnPage(1, callbacks);
-      return true;
-    }
-
-    // Chapter jump tabs along top/bottom
-    for (const tab of this.chapterTabs) {
-      if (this.pointInRect(rx, ry, tab.rect)) {
-        if (tab.spreadIdx !== this.spreadIndex) {
-          this.pageFlipDir = tab.spreadIdx > this.spreadIndex ? 1 : -1;
-          this.pageFlipTimer = 1;
-          this.spreadIndex = tab.spreadIdx;
-          this.pinnedBarKey = null;
-          callbacks.playSfx('click');
-        }
-        return true;
-      }
-    }
-
-    // Check hint bars: click sealed bar -> tear open seal; click unsealed bar -> pin/unpin lens
-    const spread = this.spreads[this.spreadIndex];
-    if (spread) {
-      for (const bar of spread.bars) {
-        if (this.pointInRect(rx, ry, bar.rect)) {
-          if (!this.isBarUnsealed(bar)) {
-            this.unsealBar(bar, callbacks);
-            this.targetLensX = bar.rect.x + bar.rect.w / 2;
-            this.targetLensY = bar.rect.y + bar.rect.h / 2;
-          } else if (this.pinnedBarKey === bar.key) {
-            this.pinnedBarKey = null;
-            callbacks.playSfx('click');
-          } else {
-            this.pinnedBarKey = bar.key;
-            this.pinAnchorX = rx;
-            this.pinAnchorY = ry;
-            this.targetLensX = bar.rect.x + bar.rect.w / 2;
-            this.targetLensY = bar.rect.y + bar.rect.h / 2;
-            callbacks.playSfx('click');
-          }
-          return true;
-        }
-      }
-    }
-
-    return true;
-  }
-
-  public handleKeyDown(key: string, callbacks: HintBookCallbacks): boolean {
+  public handleKeyDown(key: string, repeat: boolean, callbacks: HintBookCallbacks): boolean {
     if (!this.isOpen) return false;
     const k = key.toLowerCase();
     if (k === 'shift') {
       this.shiftHeld = true;
       return true;
     }
+    if (repeat) return true; // Never spam click SFX while a key is held down
+
     if (k === 'escape' || k === 'f1' || k === '?' || k === '/') {
       callbacks.playSfx('click');
       this.close(callbacks);
@@ -471,14 +483,14 @@ export class HintBookOverlay {
       return;
     }
 
-    // Analog Right Trigger smoothly controls wide-lens magnifier!
+    // Analog Right Trigger smoothly controls wide-lens magnifier
     this.gamepadWide = Math.max(0, Math.min(1, rtValue));
 
-    // Left stick: tactile analog glide of the physical Red Decoder Card!
+    // Left stick: tactile analog glide of the physical Red Decoder Card
     const mag = Math.hypot(stickX, stickY);
     if (mag > 0.16) {
       this.inputMode = 'gamepad';
-      this.pinnedBarKey = null;
+      this.hasMovedLens = true;
       const scaled = (mag - 0.16) / 0.84;
       const speed = 285 * scaled * scaled;
       const nx = stickX / mag;
@@ -491,7 +503,7 @@ export class HintBookOverlay {
     const dpadChanged = dpadX !== prevDpadX || dpadY !== prevDpadY;
     if (dpadChanged && (dpadX !== 0 || dpadY !== 0)) {
       this.inputMode = 'gamepad';
-      this.pinnedBarKey = null;
+      this.hasMovedLens = true;
       if (dpadY !== 0) {
         this.snapToAdjacentBar(0, dpadY, callbacks);
       } else if (dpadX !== 0) {
@@ -509,26 +521,17 @@ export class HintBookOverlay {
   }
 
   /**
-   * True when the physical Red Lens card acts as the active pointer (inside the reading
-   * area of the open book); false over chrome buttons ([X], tabs, Prev/Next) or outside.
+   * Cursor hint for Engine: show Sierra grab hand while hovering or dragging
+   * the Red Lens card, and standard arrow everywhere else (never traps cursor!).
    */
-  public shouldHideSystemCursor(ptLogical: Point): boolean {
-    if (!this.isOpen) return false;
-    if (this.inputMode === 'gamepad') return true;
+  public getCursorKind(ptLogical: Point): 'hand' | 'arrow' | 'none' {
+    if (!this.isOpen) return 'arrow';
+    if (this.inputMode === 'gamepad') return 'none';
+    if (this.dragging) return 'hand';
     const rx = ptLogical.x * 2;
     const ry = ptLogical.y * 2;
-    if (this.pointInRect(rx, ry, this.closeBtn)) return false;
-    if (this.prevBtn && this.pointInRect(rx, ry, this.prevBtn)) return false;
-    if (this.nextBtn && this.pointInRect(rx, ry, this.nextBtn)) return false;
-    for (const tab of this.chapterTabs) {
-      if (this.pointInRect(rx, ry, tab.rect)) return false;
-    }
-    return (
-      rx >= LEFT_PAGE_X &&
-      rx <= RIGHT_PAGE_X + PAGE_W &&
-      ry >= CONTENT_TOP - 8 &&
-      ry <= CONTENT_BOTTOM + 8
-    );
+    if (this.pointInRect(rx, ry, this.getLensCardRect())) return 'hand';
+    return 'arrow';
   }
 
   public getDebugInfo(): {
@@ -538,6 +541,7 @@ export class HintBookOverlay {
     sectionId: string | null;
     lensX: number;
     lensY: number;
+    dragging: boolean;
     wideAmount: number;
     unsealedCount: number;
     decodedCount: number;
@@ -551,6 +555,7 @@ export class HintBookOverlay {
       sectionId: spread?.section.id ?? null,
       lensX: Math.round(this.lensX),
       lensY: Math.round(this.lensY),
+      dragging: this.dragging,
       wideAmount: Number(this.wideAmount.toFixed(2)),
       unsealedCount: this.unsealed.size,
       decodedCount: this.decoded.size,
@@ -567,6 +572,8 @@ export class HintBookOverlay {
   public render(ctx: CanvasRenderingContext2D, elapsed: number): void {
     if (!this.isOpen) return;
     const spread = this.spreads[this.spreadIndex];
+    const hoverX = this.inputMode === 'gamepad' ? this.lensX : this.pointerX;
+    const hoverY = this.inputMode === 'gamepad' ? this.lensY : this.pointerY;
 
     ctx.save();
 
@@ -649,7 +656,7 @@ export class HintBookOverlay {
     }
 
     // Close [X] button in upper-right corner of right page
-    const hoverClose = this.pointInRect(this.lensX, this.lensY, this.closeBtn);
+    const hoverClose = this.pointInRect(hoverX, hoverY, this.closeBtn);
     ctx.fillStyle = hoverClose ? '#b8293d' : '#ede2c8';
     ctx.fillRect(this.closeBtn.x, this.closeBtn.y, this.closeBtn.w, this.closeBtn.h);
     ctx.strokeStyle = '#b8293d';
@@ -670,7 +677,7 @@ export class HintBookOverlay {
       for (const q of spread.questions) {
         this.drawQuestionHeading(ctx, q, false);
         for (const bar of q.bars) {
-          this.drawScrambledBar(ctx, bar, pattern, elapsed);
+          this.drawScrambledBar(ctx, bar, pattern, elapsed, hoverX, hoverY);
         }
       }
     }
@@ -681,7 +688,7 @@ export class HintBookOverlay {
     }
 
     // 7. Page numbers, Prev/Next buttons, and chapter tabs
-    this.renderPageChrome(ctx);
+    this.renderPageChrome(ctx, hoverX, hoverY);
 
     // Subtle page-flip shading transition
     if (this.pageFlipTimer > 0) {
@@ -691,14 +698,14 @@ export class HintBookOverlay {
       ctx.fillRect(flipX, PAGE_Y, PAGE_W, PAGE_H);
     }
 
-    // 8. THE OPTICAL RED-CELLOPHANE DECODER CARD (drawn on top of the pages!)
+    // 8. THE DRAGGABLE OPTICAL RED-CELLOPHANE DECODER CARD
     this.renderRedLensCard(ctx, spread, elapsed);
 
     // 9. Bottom control legend strip
     const legend =
       this.inputMode === 'gamepad'
         ? 'L-STICK: SLIDE LENS  |  D-PAD: SNAP  |  A: UNSEAL  |  RT: WIDE  |  LB/RB: PAGES  |  B: CLOSE'
-        : 'MOVE: SLIDE RED LENS  |  CLICK: UNSEAL/PIN  |  R-CLICK/WHEEL: WIDE  |  ESC/?: CLOSE';
+        : 'DRAG RED LENS OVER BARS  |  CLICK SEAL TO UNSEAL  |  R-CLICK/WHEEL: WIDE  |  ESC/?: CLOSE';
     const lw = measurePixelText(legend, 1);
     drawPixelText(ctx, legend, Math.round((RW - lw) / 2), RH - 13, 1, '#f0d8a8', '#1f0b0e');
 
@@ -712,7 +719,6 @@ export class HintBookOverlay {
   ): void {
     ctx.font = QUESTION_FONT;
     ctx.textBaseline = 'top';
-    // Under a red filter, crimson ink nearly disappears into the glowing ruby background!
     ctx.fillStyle = underRedFilter ? 'rgba(226, 78, 96, 0.28)' : '#b8293d';
     let cy = q.y;
     for (let i = 0; i < q.lines.length; i++) {
@@ -738,7 +744,9 @@ export class HintBookOverlay {
     ctx: CanvasRenderingContext2D,
     bar: LayoutBar,
     pattern: CanvasPattern | null,
-    elapsed: number
+    elapsed: number,
+    hoverX: number,
+    hoverY: number
   ): void {
     const { x, y, w, h } = bar.rect;
     const unsealed = this.isBarUnsealed(bar);
@@ -747,7 +755,7 @@ export class HintBookOverlay {
     ctx.fillStyle = '#f5eedc';
     ctx.fillRect(x, y, w, h);
 
-    // Layer A: Camouflaged pale cyan hidden text (authentic Sierra blue-cyan ink!)
+    // Layer A: Camouflaged pale cyan hidden text
     ctx.save();
     ctx.beginPath();
     ctx.rect(x + 2, y + 1, w - 4, h - 2);
@@ -779,12 +787,13 @@ export class HintBookOverlay {
     ctx.fillRect(x + 1, y + 1, 11, h - 2);
     drawPixelText(ctx, String(bar.tierIndex + 1), x + 4, y + Math.floor((h - 7) / 2), 1, '#b8293d');
 
-    // If sealed (Tier II / III not yet torn open), draw vintage perforated paper seal over the bar!
+    // If sealed (Tier II / III not yet torn open), draw vintage perforated paper seal
     if (!unsealed) {
-      const hovered = this.pointInRect(this.lensX, this.lensY, bar.rect);
+      const hovered =
+        (!this.dragging && this.pointInRect(hoverX, hoverY, bar.rect)) ||
+        this.pointInRect(this.lensX, this.lensY, bar.rect);
       const pulse = hovered ? 0.5 + 0.5 * Math.sin(elapsed * 7) : 0;
 
-      // Parchment paper seal strip leaving red static peeking 6px on left/right edges
       const sx = x + 12;
       const sw = w - 16;
       const sy = y + 3;
@@ -793,7 +802,6 @@ export class HintBookOverlay {
       ctx.fillStyle = hovered ? '#f7ecd1' : '#efe3c6';
       ctx.fillRect(sx, sy, sw, sh);
 
-      // Perforated crimson tear border
       ctx.save();
       ctx.setLineDash([3, 2]);
       ctx.strokeStyle = hovered ? '#c8243c' : '#a84452';
@@ -801,7 +809,6 @@ export class HintBookOverlay {
       ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
       ctx.restore();
 
-      // Tiny crimson wax seal dot
       const waxX = sx + 12;
       const waxY = sy + Math.floor(sh / 2);
       ctx.fillStyle = hovered ? '#d92842' : '#a32134';
@@ -835,9 +842,9 @@ export class HintBookOverlay {
 
     ctx.restore();
 
-    // Crisp hairline bar border (matches Sierra KQ4 hint boxes)
-    ctx.strokeStyle = this.pinnedBarKey === bar.key ? '#e0a92b' : '#7b2a37';
-    ctx.lineWidth = this.pinnedBarKey === bar.key ? 1.5 : 1;
+    // Crisp hairline bar border
+    ctx.strokeStyle = '#7b2a37';
+    ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   }
 
@@ -857,23 +864,24 @@ export class HintBookOverlay {
     ctx.strokeStyle = '#b8293d';
     ctx.lineWidth = 1;
 
-    // Left torn flap peeling left
     ctx.fillRect(sx - offset, sy - ease * 3, halfW, sh);
     ctx.strokeRect(sx - offset + 0.5, sy - ease * 3 + 0.5, halfW - 1, sh - 1);
 
-    // Right torn flap peeling right
     ctx.fillRect(sx + halfW + offset, sy + ease * 3, halfW, sh);
     ctx.strokeRect(sx + halfW + offset + 0.5, sy + ease * 3 + 0.5, halfW - 1, sh - 1);
 
     ctx.restore();
   }
 
-  private renderPageChrome(ctx: CanvasRenderingContext2D): void {
+  private renderPageChrome(
+    ctx: CanvasRenderingContext2D,
+    hoverX: number,
+    hoverY: number
+  ): void {
     const footerY = PAGE_Y + PAGE_H - 18;
     const leftPageNum = String(this.spreadIndex * 2 + 1);
     const rightPageNum = String(this.spreadIndex * 2 + 2);
 
-    // Classic Sierra centered crimson page numbers
     ctx.font = 'bold 10px Georgia, "Times New Roman", serif';
     ctx.fillStyle = '#b8293d';
     ctx.textBaseline = 'top';
@@ -885,7 +893,7 @@ export class HintBookOverlay {
     if (this.spreadIndex > 0) {
       const rect: Rect = { x: LEFT_PAGE_X + 12, y: footerY - 3, w: 72, h: 16 };
       this.prevBtn = rect;
-      const hover = this.pointInRect(this.lensX, this.lensY, rect);
+      const hover = !this.dragging && this.pointInRect(hoverX, hoverY, rect);
       ctx.fillStyle = hover ? '#b8293d' : '#eadec2';
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       ctx.strokeStyle = '#b8293d';
@@ -907,7 +915,7 @@ export class HintBookOverlay {
     if (this.spreadIndex < this.spreads.length - 1) {
       const rect: Rect = { x: RIGHT_PAGE_X + PAGE_W - 84, y: footerY - 3, w: 72, h: 16 };
       this.nextBtn = rect;
-      const hover = this.pointInRect(this.lensX, this.lensY, rect);
+      const hover = !this.dragging && this.pointInRect(hoverX, hoverY, rect);
       ctx.fillStyle = hover ? '#b8293d' : '#eadec2';
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       ctx.strokeStyle = '#b8293d';
@@ -924,10 +932,10 @@ export class HintBookOverlay {
       );
     }
 
-    // Compact chapter tabs along top crimson cover lip (allows instant jump between rooms!)
+    // Chapter tabs along top crimson cover lip
     this.chapterTabs = [];
     if (this.spreads.length > 1) {
-      let seenSections = new Map<string, number>();
+      const seenSections = new Map<string, number>();
       this.spreads.forEach((s, idx) => {
         if (!seenSections.has(s.section.id)) seenSections.set(s.section.id, idx);
       });
@@ -943,9 +951,10 @@ export class HintBookOverlay {
         const rect: Rect = { x: tx, y: ty, w: tw, h: 14 };
         this.chapterTabs.push({ spreadIdx: firstSpreadIdx, rect, label: shortLabel });
 
-        ctx.fillStyle = active ? '#b8293d' : '#4a1520';
+        const hover = !this.dragging && this.pointInRect(hoverX, hoverY, rect);
+        ctx.fillStyle = active ? '#b8293d' : hover ? '#6e1e2e' : '#4a1520';
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-        ctx.strokeStyle = active ? '#f0cf7b' : '#852b3b';
+        ctx.strokeStyle = active || hover ? '#f0cf7b' : '#852b3b';
         ctx.lineWidth = 1;
         ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
         drawPixelText(
@@ -954,7 +963,7 @@ export class HintBookOverlay {
           rect.x + 6,
           rect.y + 4,
           1,
-          active ? '#fff7e0' : '#d6a4aa'
+          active || hover ? '#fff7e0' : '#d6a4aa'
         );
         tx += tw + 5;
       }
@@ -962,26 +971,49 @@ export class HintBookOverlay {
   }
 
   private getLensDimensions(): { winW: number; winH: number; padX: number; padY: number } {
-    // Pocket decoder window smoothly expands into a wide full-bar magnifier
-    const winW = Math.round(138 + this.wideAmount * 118);
-    const winH = Math.round(44 + this.wideAmount * 22);
+    const winW = Math.round(148 + this.wideAmount * 108);
+    const winH = Math.round(44 + this.wideAmount * 20);
     return { winW, winH, padX: 13, padY: 13 };
+  }
+
+  private getClampedLensCenter(): { drawX: number; drawY: number } {
+    const { winW, winH, padX, padY } = this.getLensDimensions();
+    const chw = (winW + padX * 2) / 2;
+    const chh = (winH + padY * 2) / 2;
+    return {
+      drawX: Math.max(BOOK_X + 2 + chw, Math.min(BOOK_X + BOOK_W - 2 - chw, this.lensX)),
+      drawY: Math.max(BOOK_Y + 2 + chh, Math.min(BOOK_Y + BOOK_H - 2 - chh, this.lensY))
+    };
+  }
+
+  private getLensCardRect(): Rect {
+    const { winW, winH, padX, padY } = this.getLensDimensions();
+    const cardW = winW + padX * 2;
+    const cardH = winH + padY * 2;
+    const { drawX, drawY } = this.getClampedLensCenter();
+    return {
+      x: drawX - cardW / 2,
+      y: drawY - cardH / 2,
+      w: cardW,
+      h: cardH
+    };
   }
 
   private getLensWindowRect(): Rect {
     const { winW, winH } = this.getLensDimensions();
+    const { drawX, drawY } = this.getClampedLensCenter();
     return {
-      x: this.lensX - winW / 2,
-      y: this.lensY - winH / 2,
+      x: drawX - winW / 2,
+      y: drawY - winH / 2,
       w: winW,
       h: winH
     };
   }
 
   /**
-   * Renders the physical Sierra Red Cellophane Decoder Card with a real optical
-   * subtractive-red clip pass: inside the ruby window, crimson scramble noise
-   * disappears and the cyan hidden text pops out sharp in dark burgundy-black!
+   * Renders the physical draggable Sierra Red Cellophane Decoder Card with a true
+   * optical subtractive-red clip pass: inside the ruby window, crimson scramble noise
+   * vanishes and the hidden cyan text pops out sharp in dark burgundy-black!
    */
   private renderRedLensCard(
     ctx: CanvasRenderingContext2D,
@@ -995,26 +1027,28 @@ export class HintBookOverlay {
     const hh = winH / 2;
     const chw = cardW / 2;
     const chh = cardH / 2;
+    const { drawX, drawY } = this.getClampedLensCenter();
 
-    // Pressing RT / Wide-Lens lowers the card closer to the paper (tighter shadow)
-    const lift = 1 - this.wideAmount * 0.55;
+    const hoveringCard =
+      this.inputMode !== 'gamepad' &&
+      (this.dragging || this.pointInRect(this.pointerX, this.pointerY, this.getLensCardRect()));
+
+    // Picking up & dragging slightly lifts the card; pressing RT / Wide-Lens presses it flatter
+    const dragLift = this.dragging ? 1.35 : 1.0;
+    const lift = (1 - this.wideAmount * 0.5) * dragLift;
     const shadowOffX = 4 * lift;
     const shadowOffY = 6 * lift;
-
-    // Keep the physical crimson decoder card neatly inside the book silhouette
-    const drawX = Math.max(BOOK_X + 2 + chw, Math.min(BOOK_X + BOOK_W - 2 - chw, this.lensX));
-    const drawY = Math.max(BOOK_Y + 2 + chh, Math.min(BOOK_Y + BOOK_H - 2 - chh, this.lensY));
 
     ctx.save();
     ctx.translate(drawX, drawY);
     ctx.rotate(this.lensTilt);
 
     // 1. Cardboard sleeve drop shadow on the paper below
-    ctx.fillStyle = 'rgba(28, 6, 10, 0.34)';
+    ctx.fillStyle = this.dragging ? 'rgba(28, 6, 10, 0.42)' : 'rgba(28, 6, 10, 0.30)';
     this.traceRoundedRect(ctx, -chw + shadowOffX, -chh + shadowOffY, cardW, cardH, 6);
     ctx.fill();
 
-    // 2. Optical Ruby Cellophane Window Pass (clipped strictly to the glass aperture!)
+    // 2. Optical Ruby Cellophane Window Pass (clipped strictly to the glass aperture)
     ctx.save();
     this.traceRoundedRect(ctx, -hw, -hh, winW, winH, 3);
     ctx.clip();
@@ -1030,29 +1064,28 @@ export class HintBookOverlay {
     ctx.fillStyle = rubyGrad;
     ctx.fillRect(-hw, -hh, winW, winH);
 
-    // Transform back into book space so decoded text aligns 1:1 with the printed page!
+    // Transform back into book space so decoded text aligns 1:1 with the printed page
     ctx.rotate(-this.lensTilt);
     ctx.translate(-drawX, -drawY);
 
+    let overlapsAnyBar = false;
     if (spread) {
-      // Faint ghosted red-ink page headings (red ink nearly vanishes under a red filter!)
       for (const q of spread.questions) {
         this.drawQuestionHeading(ctx, q, true);
       }
 
-      // Decoded hidden hints! Cyan ink absorbs red light -> appears crisp & dark!
+      const winRect = this.getLensWindowRect();
       ctx.font = HINT_FONT;
       ctx.textBaseline = 'top';
       for (const bar of spread.bars) {
+        if (this.rectsOverlap(winRect, bar.rect)) overlapsAnyBar = true;
         const { x, y, w, h } = bar.rect;
 
-        // Soft dark-ruby bar rule
         ctx.strokeStyle = 'rgba(72, 6, 16, 0.42)';
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
         if (this.isBarUnsealed(bar)) {
-          // Tier numeral on left
           drawPixelText(
             ctx,
             String(bar.tierIndex + 1),
@@ -1061,7 +1094,6 @@ export class HintBookOverlay {
             1,
             '#3a050c'
           );
-          // Crisp decoded hidden text!
           ctx.fillStyle = '#1b0206';
           let ty = y + 5;
           for (const line of bar.lines) {
@@ -1069,7 +1101,6 @@ export class HintBookOverlay {
             ty += 12;
           }
         } else {
-          // Sealed bar: show ruby-tinted paper flap so higher tiers stay spoiler-proof!
           ctx.fillStyle = 'rgba(130, 14, 28, 0.55)';
           ctx.fillRect(x + 12, y + 3, w - 16, h - 6);
           const msg =
@@ -1087,12 +1118,24 @@ export class HintBookOverlay {
       }
     }
 
-    // Return to card-local space for cellophane sheen
+    // Return to card-local space for resting prompt & cellophane sheen
     ctx.translate(drawX, drawY);
     ctx.rotate(this.lensTilt);
 
+    // When parked untouched over blank bottom paper, show a subtle inviting prompt inside the glass
+    if (!this.hasMovedLens && !overlapsAnyBar) {
+      const invite =
+        this.inputMode === 'gamepad' ? 'SLIDE WITH L-STICK' : 'DRAG OVER RED BARS';
+      const iw = measurePixelText(invite, 1);
+      const pulse = 0.72 + 0.28 * Math.sin(elapsed * 3.5);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      drawPixelText(ctx, invite, Math.round(-iw / 2), -4, 1, '#ffe4c4', '#4d0812');
+      ctx.restore();
+    }
+
     // Shifting glossy specular streak across the ruby cellophane acetate
-    const sheenShift = ((this.lensX * 0.35 + this.lensY * 0.25) % 90) - 45;
+    const sheenShift = ((drawX * 0.35 + drawY * 0.25) % 90) - 45;
     const sheenGrad = ctx.createLinearGradient(-hw + sheenShift, -hh, hw * 0.5 + sheenShift, hh);
     sheenGrad.addColorStop(0, 'rgba(255, 220, 224, 0)');
     sheenGrad.addColorStop(0.45, 'rgba(255, 215, 220, 0.14)');
@@ -1109,18 +1152,17 @@ export class HintBookOverlay {
 
     ctx.restore();
 
-    // 3. Crimson Cardboard Decoder Frame (with punched-out center window!)
+    // 3. Crimson Cardboard Decoder Frame (with punched-out center window)
     ctx.save();
     ctx.beginPath();
     this.traceRoundedRect(ctx, -chw, -chh, cardW, cardH, 6);
-    // Counter-clockwise inner window cutout via evenodd fill rule
     this.traceRoundedRect(ctx, -hw, -hh, winW, winH, 3);
-    ctx.fillStyle = '#8b1728';
+    ctx.fillStyle = this.dragging ? '#9d1c2f' : '#8b1728';
     ctx.fill('evenodd');
 
-    // Outer metallic gold + crimson bevel trim
-    ctx.strokeStyle = '#c83b4f';
-    ctx.lineWidth = 1.5;
+    // Outer bevel highlight (warms to gold when hovered or dragged)
+    ctx.strokeStyle = hoveringCard ? '#f0cf7b' : '#c83b4f';
+    ctx.lineWidth = hoveringCard ? 1.75 : 1.5;
     this.traceRoundedRect(ctx, -chw + 1, -chh + 1, cardW - 2, cardH - 2, 5);
     ctx.stroke();
 
@@ -1135,7 +1177,7 @@ export class HintBookOverlay {
     this.traceRoundedRect(ctx, -hw - 0.5, -hh - 0.5, winW + 1, winH + 1, 3);
     ctx.stroke();
 
-    // Tiny vintage gold corner brackets
+    // Vintage gold corner brackets
     ctx.fillStyle = '#f0cf7b';
     const corners: Array<[number, number]> = [
       [-chw + 4, -chh + 4],
@@ -1152,19 +1194,20 @@ export class HintBookOverlay {
     const lw = measurePixelText(label, 1);
     drawPixelText(ctx, label, Math.round(-lw / 2), -chh + 3, 1, '#f7dfb0');
 
-    // Printed bottom edge hint / pin indicator
-    const subLabel = this.pinnedBarKey
-      ? 'PINNED'
-      : this.wideAmount > 0.45
-      ? 'WIDE LENS'
-      : this.inputMode === 'gamepad'
-      ? 'HOLD RT: WIDE'
-      : 'R-CLICK: WIDE';
+    // Printed bottom edge hint
+    const subLabel =
+      this.wideAmount > 0.45
+        ? 'WIDE LENS'
+        : this.dragging
+        ? 'RELEASE TO SET DOWN'
+        : this.inputMode === 'gamepad'
+        ? 'HOLD RT: WIDE'
+        : 'DRAG · R-CLICK: WIDE';
     const sw = measurePixelText(subLabel, 1);
     drawPixelText(ctx, subLabel, Math.round(-sw / 2), chh - 10, 1, '#e6b29a');
 
-    // Subtle pointer alignment notches on left/right frame edges
-    const notchGlow = 0.7 + 0.3 * Math.sin(elapsed * 4);
+    // Subtle alignment notches on left/right frame edges
+    const notchGlow = hoveringCard ? 1.0 : 0.7 + 0.3 * Math.sin(elapsed * 4);
     ctx.fillStyle = `rgba(246, 214, 128, ${notchGlow.toFixed(2)})`;
     ctx.fillRect(-chw + 3, -1, 5, 2);
     ctx.fillRect(chw - 8, -1, 5, 2);
@@ -1192,7 +1235,6 @@ export class HintBookOverlay {
     this.spreadIndex = next;
     this.pageFlipDir = dir;
     this.pageFlipTimer = 1;
-    this.pinnedBarKey = null;
     callbacks.playSfx('click');
     if (this.inputMode === 'gamepad') {
       const firstBar = this.spreads[this.spreadIndex]?.bars[0];
@@ -1206,10 +1248,8 @@ export class HintBookOverlay {
   private activateAtLens(callbacks: HintBookCallbacks): void {
     const spread = this.spreads[this.spreadIndex];
     if (!spread) return;
-    // Check if centered over a bar first
     let targetBar = spread.bars.find((b) => this.pointInRect(this.lensX, this.lensY, b.rect));
     if (!targetBar) {
-      // Otherwise check closest overlapping bar
       const win = this.getLensWindowRect();
       targetBar = spread.bars.find((b) => this.rectsOverlap(win, b.rect));
     }
@@ -1217,7 +1257,6 @@ export class HintBookOverlay {
       if (!this.isBarUnsealed(targetBar)) {
         this.unsealBar(targetBar, callbacks);
       } else {
-        // Toggle wide-lens zoom smoothly when pressing A on an already-unsealed bar!
         this.wheelZoom = this.wheelZoom > 0.5 ? 0 : 1;
         callbacks.playSfx('click');
       }
@@ -1239,7 +1278,16 @@ export class HintBookOverlay {
     if (!spread || spread.bars.length === 0) return false;
 
     const bars = spread.bars;
-    // Find current bar closest to targetLens
+    // If lens is still parked near the bottom, D-pad Up jumps straight to the first bar!
+    if (!this.hasMovedLens) {
+      this.hasMovedLens = true;
+      const first = bars[0];
+      this.targetLensX = first.rect.x + first.rect.w / 2;
+      this.targetLensY = first.rect.y + first.rect.h / 2;
+      callbacks.playSfx('click');
+      return true;
+    }
+
     let currentIdx = -1;
     let bestDist = Infinity;
     for (let i = 0; i < bars.length; i++) {
@@ -1332,7 +1380,6 @@ export class HintBookOverlay {
           tierLayouts.reduce((acc, t) => acc + t.h + 3, 0) +
           10;
 
-        // Flow cleanly from Left Page -> Right Page -> Next Spread
         if (cursorY + totalH > CONTENT_BOTTOM) {
           if (pageSide === 'left') {
             pageSide = 'right';
@@ -1388,10 +1435,6 @@ export class HintBookOverlay {
     }
   }
 
-  /**
-   * Builds a seamless 128x64 procedural crimson filigree camouflage tile inspired by
-   * the 1988-1992 Sierra King's Quest red-lens hint books.
-   */
   private getScramblePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
     if (!this.scrambleTile && typeof document !== 'undefined') {
       const w = 128;
@@ -1407,12 +1450,10 @@ export class HintBookOverlay {
           return seed / 0xffffffff;
         };
 
-        // Soft rose wash + dense intertwined crimson calligraphy/filigree static
         g.fillStyle = 'rgba(222, 66, 86, 0.24)';
         g.fillRect(0, 0, w, h);
 
         const reds = ['#d63249', '#e24a5f', '#c7263d', '#de3f56'];
-        // Dense criss-cross arcs, pseudo-glyph loops, and short strokes wrapped cleanly
         for (let i = 0; i < 340; i++) {
           const x = rand() * w;
           const y = rand() * h;
@@ -1436,7 +1477,6 @@ export class HintBookOverlay {
           }
         }
 
-        // Dense micro-dot scatter to break up any lingering cyan letter edges
         for (let i = 0; i < 520; i++) {
           g.fillStyle = reds[i % reds.length];
           g.fillRect(Math.floor(rand() * w), Math.floor(rand() * h), 2, 1 + (i % 2));
