@@ -116,11 +116,11 @@
     },
     {
       "id": "entity_wax_trace",
-      "spriteId": "item_seal",
-      "x": 148,
-      "y": 142,
-      "height": 14,
-      "sortY": 142,
+      "spriteId": "prop_pedestal_wax",
+      "x": 168,
+      "y": 148,
+      "height": 62,
+      "sortY": 146,
       "shadow": true,
       "hiddenIfFlag": "clue_wax",
       "glint": {
@@ -129,12 +129,22 @@
           "fx_owl_glint_1"
         ],
         "x": 0,
-        "y": 4,
-        "size": 12,
+        "y": 15,
+        "size": 14,
         "period": 2.8,
         "frameInterval": 0.14,
         "delay": 0.4
       }
+    },
+    {
+      "id": "entity_pedestal_clean",
+      "spriteId": "prop_pedestal_clean",
+      "x": 168,
+      "y": 148,
+      "height": 62,
+      "sortY": 146,
+      "shadow": true,
+      "visibleIfFlag": "clue_wax"
     }
   ],
   "onFirstEnter": [
@@ -319,17 +329,17 @@
     },
     {
       "id": "pedestal_trace",
-      "name": "Glinting Pedestal Wax Trace",
+      "name": "Parthenon Marble Pedestal",
       "kind": "object",
       "bounds": {
-        "x": 136,
-        "y": 128,
-        "w": 26,
-        "h": 22
+        "x": 152,
+        "y": 114,
+        "w": 32,
+        "h": 34
       },
       "walkTo": {
         "x": 146,
-        "y": 148
+        "y": 152
       },
       "onLook": [
         {

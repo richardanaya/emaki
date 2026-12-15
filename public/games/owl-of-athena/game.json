@@ -433,6 +433,12 @@
     "owl_statue": {
       "url": "assets/sprites/owl_statue.png"
     },
+    "prop_pedestal_wax": {
+      "url": "assets/sprites/prop_pedestal_wax.png"
+    },
+    "prop_pedestal_clean": {
+      "url": "assets/sprites/prop_pedestal_clean.png"
+    },
     "item_calipers": {
       "url": "assets/sprites/item_calipers.png",
       "targetSize": 32

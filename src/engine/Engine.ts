@@ -5108,12 +5108,16 @@ export class EmakiEngine {
       }
     }
 
-    // Parchment / scroll description panel
+    // Parchment / scroll description panel (auto-fits longer descriptions cleanly inside bounds)
+    const boxX = x + 14;
+    const boxY = y + 184;
+    const boxW = w - 28;
+    const boxH = 74;
     ctx.fillStyle = '#e6dec4';
-    ctx.fillRect(x + 14, y + 190, w - 28, 66);
+    ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.strokeStyle = '#8b7444';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 14, y + 190, w - 28, 66);
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
 
     const desc = hoveredItem
       ? `${hoveredItem.name}: ${hoveredItem.description}`
@@ -5121,7 +5125,112 @@ export class EmakiEngine {
         (this.inventoryVerb === 'point'
           ? 'POINT: Click an item to take it out into the world.'
           : `${this.inventoryVerb.toUpperCase()}: Click an item, or press OK to close.`);
-    this.drawScrollDropCapText(ctx, desc, x + 22, y + 198, w - 44, 17, '#1e1a16');
+    this.drawFittedInventoryText(ctx, desc, boxX + 8, boxY + 6, boxW - 16, boxH - 12, '#1e1a16');
+  }
+
+  /**
+   * Renders inventory descriptions inside the parchment panel, automatically stepping
+   * down font/drop-cap size when a description is long so text never clips or overflows.
+   */
+  private drawFittedInventoryText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    maxHeight: number,
+    textColor: string
+  ): void {
+    if (!text) return;
+
+    const countLines = (font: string, dropW: number, body: string): number => {
+      ctx.font = font;
+      const words = body.split(' ');
+      let line = '';
+      let lines = 0;
+      for (const word of words) {
+        const limit = dropW > 0 && lines < 2 ? maxWidth - dropW : maxWidth;
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > limit && line) {
+          lines++;
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines++;
+      return lines;
+    };
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 2, y - 2, maxWidth + 4, maxHeight + 4);
+    ctx.clip();
+
+    // 1. Standard ornate 14px drop-cap when it fits comfortably in <= 3 lines
+    if (this.illuminatedInitials && countLines('14px monospace', 42, text.slice(1)) * 17 <= maxHeight) {
+      this.drawScrollDropCapText(ctx, text, x, y + 2, maxWidth, 17, textColor);
+      ctx.restore();
+      return;
+    }
+
+    // 2. Compact 12px drop-cap (fits up to 4 crisp lines cleanly inside 62px)
+    if (this.illuminatedInitials && countLines('12px monospace', 34, text.slice(1)) * 14 <= maxHeight) {
+      const firstChar = text[0].toUpperCase();
+      const rest = text.slice(1);
+      const capSize = 27;
+      ctx.fillStyle = '#5c1824';
+      ctx.fillRect(x, y + 1, capSize, capSize);
+      ctx.strokeStyle = '#e8c454';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 1, y + 2, capSize - 2, capSize - 2);
+      ctx.fillStyle = '#fce07a';
+      ctx.font = 'bold 19px Georgia, serif';
+      const cw = ctx.measureText(firstChar).width;
+      ctx.fillText(firstChar, Math.round(x + (capSize - cw) / 2), y + 21);
+
+      const dropW = capSize + 7;
+      ctx.font = '12px monospace';
+      ctx.fillStyle = textColor;
+      const words = rest.split(' ');
+      let line = '';
+      let lineIdx = 0;
+      let curY = y + 12;
+      for (const word of words) {
+        const limit = lineIdx < 2 ? maxWidth - dropW : maxWidth;
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > limit && line) {
+          ctx.fillText(line, lineIdx < 2 ? x + dropW : x, curY);
+          curY += 14;
+          lineIdx++;
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, lineIdx < 2 ? x + dropW : x, curY);
+      ctx.restore();
+      return;
+    }
+
+    // 3. Fallback plain compact wrap (11.5px / 13px leading) for very long descriptions
+    ctx.font = '11.5px monospace';
+    ctx.fillStyle = textColor;
+    const words = text.split(' ');
+    let line = '';
+    let curY = y + 12;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, curY);
+        curY += 13;
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, x, curY);
+    ctx.restore();
   }
 
   /**
