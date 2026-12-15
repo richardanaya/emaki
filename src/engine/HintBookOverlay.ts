@@ -296,13 +296,13 @@ export class HintBookOverlay {
     if (isTouch) this.touchActive = true;
 
     // 1. Click outside hardcover closes the Hint Book
-    if (rx < BOOK_X || rx > BOOK_X + BOOK_W || ry < BOOK_Y - 16 || ry > BOOK_Y + BOOK_H + 18) {
+    if (rx < BOOK_X || rx > BOOK_X + BOOK_W || ry < BOOK_Y || ry > BOOK_Y + BOOK_H + 18) {
       callbacks.playSfx('click');
       this.close(callbacks);
       return;
     }
 
-    // 2. Always let top/bottom book chrome buttons respond first ([X], Prev, Next, Chapter Tabs)
+    // 2. Always let book chrome buttons respond first ([X], Prev, Next)
     if (this.pointInRect(rx, ry, this.closeBtn)) {
       callbacks.playSfx('click');
       this.close(callbacks);
@@ -315,17 +315,6 @@ export class HintBookOverlay {
     if (this.nextBtn && this.pointInRect(rx, ry, this.nextBtn)) {
       this.turnPage(1, callbacks);
       return;
-    }
-    for (const tab of this.chapterTabs) {
-      if (this.pointInRect(rx, ry, tab.rect)) {
-        if (tab.spreadIdx !== this.spreadIndex) {
-          this.pageFlipDir = tab.spreadIdx > this.spreadIndex ? 1 : -1;
-          this.pageFlipTimer = 1;
-          this.spreadIndex = tab.spreadIdx;
-          callbacks.playSfx('click');
-        }
-        return;
-      }
     }
 
     // 3. Grabbing the physical Red Lens card starts a smooth drag (no sound spam!)
@@ -932,42 +921,7 @@ export class HintBookOverlay {
       );
     }
 
-    // Chapter tabs along top crimson cover lip
     this.chapterTabs = [];
-    if (this.spreads.length > 1) {
-      const seenSections = new Map<string, number>();
-      this.spreads.forEach((s, idx) => {
-        if (!seenSections.has(s.section.id)) seenSections.set(s.section.id, idx);
-      });
-      const entries = [...seenSections.entries()];
-      let tx = BOOK_X + 18;
-      const ty = BOOK_Y - 14;
-      for (const [secId, firstSpreadIdx] of entries) {
-        const sec = this.spreads[firstSpreadIdx].section;
-        const shortLabel = sec.title.toUpperCase().slice(0, 20);
-        const tw = measurePixelText(shortLabel, 1) + 12;
-        if (tx + tw > BOOK_X + BOOK_W - 12) break;
-        const active = this.spreads[this.spreadIndex]?.section.id === secId;
-        const rect: Rect = { x: tx, y: ty, w: tw, h: 14 };
-        this.chapterTabs.push({ spreadIdx: firstSpreadIdx, rect, label: shortLabel });
-
-        const hover = !this.dragging && this.pointInRect(hoverX, hoverY, rect);
-        ctx.fillStyle = active ? '#b8293d' : hover ? '#6e1e2e' : '#4a1520';
-        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-        ctx.strokeStyle = active || hover ? '#f0cf7b' : '#852b3b';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-        drawPixelText(
-          ctx,
-          shortLabel,
-          rect.x + 6,
-          rect.y + 4,
-          1,
-          active || hover ? '#fff7e0' : '#d6a4aa'
-        );
-        tx += tw + 5;
-      }
-    }
   }
 
   private getLensDimensions(): { winW: number; winH: number; padX: number; padY: number } {
@@ -1044,12 +998,14 @@ export class HintBookOverlay {
     ctx.rotate(this.lensTilt);
 
     // 1. Cardboard sleeve drop shadow on the paper below
+    ctx.beginPath();
     ctx.fillStyle = this.dragging ? 'rgba(28, 6, 10, 0.42)' : 'rgba(28, 6, 10, 0.30)';
     this.traceRoundedRect(ctx, -chw + shadowOffX, -chh + shadowOffY, cardW, cardH, 6);
     ctx.fill();
 
     // 2. Optical Ruby Cellophane Window Pass (clipped strictly to the glass aperture)
     ctx.save();
+    ctx.beginPath();
     this.traceRoundedRect(ctx, -hw, -hh, winW, winH, 3);
     ctx.clip();
 
@@ -1118,23 +1074,9 @@ export class HintBookOverlay {
       }
     }
 
-    // Return to card-local space for resting prompt & cellophane sheen
+    // Return to card-local space for cellophane sheen
     ctx.translate(drawX, drawY);
     ctx.rotate(this.lensTilt);
-
-    // When parked untouched over blank bottom paper, show a clear inviting prompt inside the glass
-    if (!this.hasMovedLens && !overlapsAnyBar) {
-      const invite = this.inputMode === 'gamepad' ? 'SLIDE ME!' : 'DRAG ME!';
-      const sub = this.inputMode === 'gamepad' ? 'USE L-STICK OR D-PAD' : 'OVER ANY RED BAR';
-      const iw = measurePixelText(invite, 2);
-      const sw2 = measurePixelText(sub, 1);
-      const pulse = 0.78 + 0.22 * Math.sin(elapsed * 3.5);
-      ctx.save();
-      ctx.globalAlpha = pulse;
-      drawPixelText(ctx, invite, Math.round(-iw / 2), -12, 2, '#fff0d0', '#4d0812');
-      drawPixelText(ctx, sub, Math.round(-sw2 / 2), 6, 1, '#ffd4b0', '#4d0812');
-      ctx.restore();
-    }
 
     // Shifting glossy specular streak across the ruby cellophane acetate
     const sheenShift = ((drawX * 0.35 + drawY * 0.25) % 90) - 45;
@@ -1147,6 +1089,7 @@ export class HintBookOverlay {
     ctx.fillRect(-hw, -hh, winW, winH);
 
     // Inner recessed lip shadow around the cellophane aperture
+    ctx.beginPath();
     ctx.strokeStyle = 'rgba(58, 4, 12, 0.65)';
     ctx.lineWidth = 2;
     this.traceRoundedRect(ctx, -hw + 1, -hh + 1, winW - 2, winH - 2, 2);
@@ -1163,17 +1106,20 @@ export class HintBookOverlay {
     ctx.fill('evenodd');
 
     // Outer bevel highlight (warms to gold when hovered or dragged)
+    ctx.beginPath();
     ctx.strokeStyle = hoveringCard ? '#f0cf7b' : '#c83b4f';
     ctx.lineWidth = hoveringCard ? 1.75 : 1.5;
     this.traceRoundedRect(ctx, -chw + 1, -chh + 1, cardW - 2, cardH - 2, 5);
     ctx.stroke();
 
+    ctx.beginPath();
     ctx.strokeStyle = '#4a0912';
     ctx.lineWidth = 1;
     this.traceRoundedRect(ctx, -chw + 0.5, -chh + 0.5, cardW - 1, cardH - 1, 6);
     ctx.stroke();
 
     // Inner gold aperture trim
+    ctx.beginPath();
     ctx.strokeStyle = '#e5be63';
     ctx.lineWidth = 1;
     this.traceRoundedRect(ctx, -hw - 0.5, -hh - 0.5, winW + 1, winH + 1, 3);
@@ -1200,11 +1146,9 @@ export class HintBookOverlay {
     const subLabel =
       this.wideAmount > 0.45
         ? 'WIDE LENS'
-        : this.dragging
-        ? 'RELEASE TO SET DOWN'
         : this.inputMode === 'gamepad'
         ? 'HOLD RT: WIDE'
-        : 'DRAG ME - R-CLICK: WIDE';
+        : 'R-CLICK: WIDE';
     const sw = measurePixelText(subLabel, 1);
     drawPixelText(ctx, subLabel, Math.round(-sw / 2), chh - 10, 1, '#e6b29a');
 
