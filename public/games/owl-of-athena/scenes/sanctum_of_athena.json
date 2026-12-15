@@ -405,7 +405,7 @@
                       "type": "say",
                       "speaker": "Kallias",
                       "portrait": "pf_kallias",
-                      "text": "He's stalling on the secret charter cipher! I need to combine Lemnian Lamp Oil with my Attic Star Chart inside my Scholar's Satchel first.",
+                      "text": "He's stalling on the secret charter cipher! I need to brush Lemnian lamp oil across my Attic Star Chart first so the hidden ink shows through.",
                       "audio": "assets/voice/v091_kallias.mp3"
                     }
                   ],
@@ -414,7 +414,7 @@
                       "type": "say",
                       "speaker": "Archon Lysander",
                       "portrait": "pf_lysander",
-                      "text": "\"Bold to descend here, scholar—yet you don't even know the Owl's hidden star cipher! Come back when you can read the parchment in your own bag.\"",
+                      "text": "\"Bold to descend here, scholar—yet you don't even know the Owl's hidden star cipher! Come back when you can read that parchment you carry.\"",
                       "audio": "assets/voice/v092_archon_lysander.mp3"
                     }
                   ]
@@ -549,7 +549,7 @@
                     "type": "say",
                     "speaker": "Archon Lysander",
                     "portrait": "pf_lysander",
-                    "text": "\"An opaque scrap of papyrus proves nothing! Combine it with something clearer if you want to read Athena's secret!\"",
+                    "text": "\"An opaque scrap of papyrus proves nothing! Unless you have the wit to read what lies beneath that ink, you have already lost!\"",
                     "audio": "assets/voice/v095_archon_lysander.mp3"
                   }
                 ]

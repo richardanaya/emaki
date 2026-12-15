@@ -63,10 +63,10 @@
       "style": "embers",
       "count": 14,
       "bounds": {
-        "x": 264,
-        "y": 102,
-        "w": 32,
-        "h": 42
+        "x": 288,
+        "y": 92,
+        "w": 20,
+        "h": 38
       },
       "sortY": 168
     }
@@ -99,8 +99,8 @@
     "walkmask": "assets/scenes/piraeus_harbor_walk.png",
     "lights": [
       {
-        "x": 282,
-        "y": 134,
+        "x": 298,
+        "y": 128,
         "r": 1,
         "g": 0.62,
         "b": 0.25,
@@ -279,7 +279,7 @@
               "type": "say",
               "speaker": "Captain Nikias",
               "portrait": "pf_nikias",
-              "text": "\"Straight back up the Long Walls toward the sealed Sanctum archway on the Acropolis! Use your Star Chart to beat him there.\"",
+              "text": "\"Straight back up the Long Walls toward the sealed Sanctum archway on the Acropolis! Hurry, scholar—beat him there before dawn!\"",
               "audio": "assets/voice/v069_captain_nikias.mp3"
             }
           ]
@@ -393,7 +393,7 @@
             "type": "say",
             "speaker": "Captain Nikias",
             "portrait": "pf_nikias",
-            "text": "\"Handsome coast chart! Open it inside your satchel to travel swiftly back to the Acropolis.\"",
+            "text": "\"A handsome coast chart, scholar! Every lantern and landing from Piraeus to the Acropolis is marked true.\"",
             "audio": "assets/voice/v074_captain_nikias.mp3"
           }
         ]
@@ -477,7 +477,7 @@
               "type": "say",
               "speaker": "Kallias",
               "portrait": "pf_kallias",
-              "text": "Got the Flask of Lemnian Oil! Now let me open my Scholar's Satchel, select USE, and combine the oil with my Attic Star Chart!",
+              "text": "The Flask of Lemnian Oil! A single drop brushed onto my Attic Star Chart should reveal whatever secret ink hides beneath the stars.",
               "audio": "assets/voice/v078_kallias.mp3"
             }
           ]
@@ -489,10 +489,10 @@
       "name": "Crackling Harbor Brazier",
       "kind": "object",
       "bounds": {
-        "x": 266,
-        "y": 124,
-        "w": 30,
-        "h": 34
+        "x": 282,
+        "y": 118,
+        "w": 32,
+        "h": 36
       },
       "walkTo": {
         "x": 248,

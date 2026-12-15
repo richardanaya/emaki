@@ -253,7 +253,7 @@
         "type": "say",
         "speaker": "Kallias",
         "portrait": "pf_kallias",
-        "text": "You check your satchel clasps. Tip: press USE on your Wax Notebook to read clues, or your Star Chart to fast-travel across Athens.",
+        "text": "My satchel clasps hold firm. Both my Wax Notebook and my Attic Star Chart rest safely inside.",
         "audio": "assets/voice/v020_kallias.mp3"
       }
     ],
@@ -531,7 +531,7 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "pf_kallias",
-          "text": "My hinged cedar diptych—already filled with sketches of the Bronze Owl and blank wax waiting for a witness's oath. Select USE to open and read it.",
+          "text": "My hinged cedar diptych—already filled with sketches of the Bronze Owl and blank wax waiting for a witness's oath.",
           "audio": "assets/voice/v024_kallias.mp3"
         }
       ],
@@ -576,7 +576,7 @@
               "type": "say",
               "speaker": "Kallias",
               "portrait": "pf_kallias",
-              "text": "An accurate map of the Acropolis and Piraeus Harbor. Faint dry-gum lettering hides between the stars—a drop of clear Lemnian oil in my satchel would make the papyrus translucent.",
+              "text": "An accurate map of the Acropolis and Piraeus Harbor. Faint dry-gum lettering hides between the stars—a drop of clear Lemnian oil would make the papyrus translucent.",
               "audio": "assets/voice/v027_kallias.mp3"
             }
           ]
@@ -593,7 +593,7 @@
           "type": "say",
           "speaker": "Kallias",
           "portrait": "pf_kallias",
-          "text": "No need to lecture the stars; just USE the chart to travel between discovered sites.",
+          "text": "No need to lecture the stars—they already know every road between the Acropolis and the harbor.",
           "audio": "assets/voice/v028_kallias.mp3"
         }
       ],

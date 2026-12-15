@@ -129,7 +129,7 @@
           "fx_owl_glint_1"
         ],
         "x": 0,
-        "y": 15,
+        "y": 7,
         "size": 14,
         "period": 2.8,
         "frameInterval": 0.14,
@@ -294,7 +294,7 @@
               "type": "say",
               "speaker": "Phidias",
               "portrait": "pf_phidias",
-              "text": "\"A private trireme crest in crimson wax! Carry that straight down to Captain Nikias at Piraeus Harbor—and open your Star Chart anytime to travel swiftly!\"",
+              "text": "\"A private trireme crest in crimson wax! Carry that straight down to Captain Nikias at Piraeus Harbor—let your Star Chart guide you swiftly through the twilight!\"",
               "audio": "assets/voice/v047_phidias.mp3"
             }
           ]
@@ -585,7 +585,7 @@
                     "type": "say",
                     "speaker": "Narrator",
                     "audio": "assets/voice/v07_narrator_unlock.mp3",
-                    "text": "With a deep bronze clang, the ancient owl-bolt slides back! The hidden stair to the Cave of Athena stands open—and is now marked on your Star Chart!"
+                    "text": "With a deep bronze clang, the ancient owl-bolt slides back! The hidden stair to the Cave of Athena stands open before you."
                   }
                 ]
               }
