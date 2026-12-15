@@ -1122,15 +1122,17 @@ export class HintBookOverlay {
     ctx.translate(drawX, drawY);
     ctx.rotate(this.lensTilt);
 
-    // When parked untouched over blank bottom paper, show a subtle inviting prompt inside the glass
+    // When parked untouched over blank bottom paper, show a clear inviting prompt inside the glass
     if (!this.hasMovedLens && !overlapsAnyBar) {
-      const invite =
-        this.inputMode === 'gamepad' ? 'SLIDE WITH L-STICK' : 'DRAG OVER RED BARS';
-      const iw = measurePixelText(invite, 1);
-      const pulse = 0.72 + 0.28 * Math.sin(elapsed * 3.5);
+      const invite = this.inputMode === 'gamepad' ? 'SLIDE ME!' : 'DRAG ME!';
+      const sub = this.inputMode === 'gamepad' ? 'USE L-STICK OR D-PAD' : 'OVER ANY RED BAR';
+      const iw = measurePixelText(invite, 2);
+      const sw2 = measurePixelText(sub, 1);
+      const pulse = 0.78 + 0.22 * Math.sin(elapsed * 3.5);
       ctx.save();
       ctx.globalAlpha = pulse;
-      drawPixelText(ctx, invite, Math.round(-iw / 2), -4, 1, '#ffe4c4', '#4d0812');
+      drawPixelText(ctx, invite, Math.round(-iw / 2), -12, 2, '#fff0d0', '#4d0812');
+      drawPixelText(ctx, sub, Math.round(-sw2 / 2), 6, 1, '#ffd4b0', '#4d0812');
       ctx.restore();
     }
 
@@ -1202,7 +1204,7 @@ export class HintBookOverlay {
         ? 'RELEASE TO SET DOWN'
         : this.inputMode === 'gamepad'
         ? 'HOLD RT: WIDE'
-        : 'DRAG · R-CLICK: WIDE';
+        : 'DRAG ME - R-CLICK: WIDE';
     const sw = measurePixelText(subLabel, 1);
     drawPixelText(ctx, subLabel, Math.round(-sw / 2), chh - 10, 1, '#e6b29a');
 
