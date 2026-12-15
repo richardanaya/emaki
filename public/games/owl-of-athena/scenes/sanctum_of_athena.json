@@ -442,24 +442,117 @@
           {
             "type": "if",
             "condition": {
-              "flag": "knows_cipher"
+              "flag": "lysander_defeated"
             },
             "then": [
               {
                 "type": "say",
-                "speaker": "Kallias",
-                "portrait": "pf_kallias",
-                "text": "The translucent chart glows with the charter word 'NOUS'! Now speak to Lysander and deliver the final blow!",
-                "audio": "assets/voice/v094_kallias.mp3"
+                "speaker": "Archon Lysander",
+                "portrait": "pf_lysander",
+                "text": "\"Take the Bronze Owl back to your sculptor, Kallias. Dawn belongs to you.\"",
+                "audio": "assets/voice/v089_archon_lysander.mp3"
               }
             ],
             "else": [
               {
-                "type": "say",
-                "speaker": "Archon Lysander",
-                "portrait": "pf_lysander",
-                "text": "\"An opaque scrap of papyrus proves nothing! Combine it with something clearer if you want to read Athena's secret!\"",
-                "audio": "assets/voice/v095_archon_lysander.mp3"
+                "type": "if",
+                "condition": {
+                  "flag": "knows_cipher"
+                },
+                "then": [
+                  {
+                    "type": "say",
+                    "speaker": "Kallias",
+                    "portrait": "pf_kallias",
+                    "text": "The translucent chart glows with the charter word 'NOUS'! Now speak to Lysander and deliver the final blow!",
+                    "audio": "assets/voice/v094_kallias.mp3"
+                  },
+                  {
+                    "type": "say",
+                    "speaker": "Archon Lysander",
+                    "portrait": "pf_lysander",
+                    "audio": "assets/voice/v10_lysander_duel.mp3",
+                    "text": "\"You have my seal and Nikias's oath—yet you still cannot unlock the Laurion charter! Speak the Owl's hidden star word, islander, or watch me shatter this bronze!\"",
+                    "choices": [
+                      {
+                        "label": "1. 'NOUS'—Mind above Metal! Smash the bronze if you dare; wisdom outlives silver!",
+                        "actions": [
+                          {
+                            "type": "setFlag",
+                            "key": "lysander_defeated",
+                            "value": true
+                          },
+                          {
+                            "type": "addScore",
+                            "points": 15,
+                            "onceFlag": "score_confront_lysander"
+                          },
+                          {
+                            "type": "parallel",
+                            "actions": [
+                              {
+                                "type": "shake",
+                                "intensity": 3,
+                                "duration": 0.4
+                              },
+                              {
+                                "type": "playSound",
+                                "sound": "score"
+                              },
+                              {
+                                "type": "setEntityState",
+                                "entityId": "entity_lysander",
+                                "state": "defeated"
+                              },
+                              {
+                                "type": "moveEntity",
+                                "entityId": "entity_lysander",
+                                "x": 236,
+                                "y": 152,
+                                "duration": 0.9,
+                                "facing": "left",
+                                "sortY": 152
+                              }
+                            ]
+                          },
+                          {
+                            "type": "say",
+                            "speaker": "Archon Lysander",
+                            "portrait": "pf_lysander",
+                            "audio": "assets/voice/v11_lysander_defeat.mp3",
+                            "text": "\"The hidden cipher word... 'NOUS.' You even read the palimpsest chart. Claim the Owl, Kallias—I am beaten.\""
+                          }
+                        ]
+                      },
+                      {
+                        "label": "2. 'CHIOS'—named after my glorious home island!",
+                        "actions": [
+                          {
+                            "type": "incVar",
+                            "key": "lysander_taunts",
+                            "by": 1
+                          },
+                          {
+                            "type": "say",
+                            "speaker": "Archon Lysander",
+                            "portrait": "pf_lysander",
+                            "text": "\"Ha! Guess again, archivist—check your oil-cleared Star Chart!\"",
+                            "audio": "assets/voice/v090_archon_lysander.mp3"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "else": [
+                  {
+                    "type": "say",
+                    "speaker": "Archon Lysander",
+                    "portrait": "pf_lysander",
+                    "text": "\"An opaque scrap of papyrus proves nothing! Combine it with something clearer if you want to read Athena's secret!\"",
+                    "audio": "assets/voice/v095_archon_lysander.mp3"
+                  }
+                ]
               }
             ]
           }

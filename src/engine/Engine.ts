@@ -1473,6 +1473,8 @@ export class EmakiEngine {
         label: this.flags[askedFlag(t)] ? (t.askedLabel ?? t.label) : t.label,
         actions: []
       }));
+      // Always provide an explicit mouse/gamepad exit choice so repeatable topics never trap the player
+      choices.push({ label: 'Farewell.', actions: [] });
       const choice = await this.displayLine(
         {
           speaker: hotspot.speaker ?? hotspot.name,
@@ -1484,7 +1486,9 @@ export class EmakiEngine {
         ctx
       );
       if (!choice || ctx.cancelled) return;
-      const picked = open[choices.indexOf(choice)];
+      const pickedIdx = choices.indexOf(choice);
+      if (pickedIdx < 0 || pickedIdx >= open.length) return;
+      const picked = open[pickedIdx];
       if (!picked) return;
       this.flags[askedFlag(picked)] = true;
       await this.execActions(picked.actions, ctx);
