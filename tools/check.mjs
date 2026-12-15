@@ -747,6 +747,37 @@ function validateGame(slug) {
       });
     }
   }
+  if (manifest.hintBook) {
+    const sections = manifest.hintBook.sections ?? [];
+    if (!Array.isArray(sections) || sections.length === 0) {
+      report.warn("game.json hintBook", "hintBook has no sections");
+    }
+    const seenHintIds = new Set();
+    sections.forEach((sec, si) => {
+      if (!sec?.id || !sec?.title) {
+        report.error(`game.json hintBook.sections[${si}]`, "section missing id or title");
+      }
+      if (sec?.sceneId && !sceneMap[sec.sceneId]) {
+        report.error(`game.json hintBook.sections[${si}]`, `unknown sceneId "${sec.sceneId}"`);
+      }
+      collectConditionRefs(sec?.condition, flagsRead, itemsRequired);
+      (sec?.entries ?? []).forEach((entry, ei) => {
+        const where = `game.json hintBook.sections[${si}].entries[${ei}]`;
+        if (!entry?.id || !entry?.question) {
+          report.error(where, "hint entry missing id or question");
+        } else if (seenHintIds.has(entry.id)) {
+          report.error(where, `duplicate hint entry id "${entry.id}"`);
+        } else {
+          seenHintIds.add(entry.id);
+        }
+        if (!Array.isArray(entry?.hints) || entry.hints.length === 0) {
+          report.error(where, "hint entry has no hints");
+        }
+        collectConditionRefs(entry?.condition, flagsRead, itemsRequired);
+        collectConditionRefs(entry?.solvedWhen, flagsRead, itemsRequired);
+      });
+    });
+  }
   for (const [path, list] of manifestActionLists) {
     walkActions(list, path, (act, where) => {
       if (!act) {

@@ -247,9 +247,40 @@ export interface GameManifest {
   items: Record<string, ItemDef>;
   /** Optional KQ6-style modal close-ups, readable books, and Magic Map overlays. */
   insets?: Record<string, InsetDef>;
+  /** Optional Sierra-style red-lens tiered Hint Book accessible from the top bar, H, or Gamepad X. */
+  hintBook?: HintBookDef;
   scenes: Record<string, string>;
   sceneNames?: Record<string, string>;
   progressBadges?: Array<{ flag: string; label: string }>;
+}
+
+export interface HintEntryDef {
+  id: string;
+  question: string;
+  /** Progressive hint tiers (typically 2-3: subtle nudge -> clear pointer -> direct answer). */
+  hints: string[];
+  /** Optional condition for when this question is shown. */
+  condition?: ConditionDef;
+  /** Optional condition marking this question as already solved in-game. */
+  solvedWhen?: ConditionDef;
+}
+
+export interface HintSectionDef {
+  id: string;
+  title: string;
+  /** Optional scene id: opening the Hint Book jumps straight to the matching room chapter. */
+  sceneId?: string;
+  /** Optional condition for showing this section. */
+  condition?: ConditionDef;
+  entries: HintEntryDef[];
+}
+
+export interface HintBookDef {
+  title?: string;
+  subtitle?: string;
+  /** Text printed on the physical crimson decoder card (default "RED LENS"). */
+  lensLabel?: string;
+  sections: HintSectionDef[];
 }
 
 export interface InsetHotspotDef {

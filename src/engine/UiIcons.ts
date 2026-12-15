@@ -17,6 +17,7 @@ export type UiIconKind =
   | 'item'
   | 'bag'
   | 'settings'
+  | 'hint'
   | 'locked';
 
 const ICONS: Record<UiIconKind, string[]> = {
@@ -132,6 +133,20 @@ const ICONS: Record<UiIconKind, string[]> = {
     '..###...###.',
     '...#.....#..',
     '............',
+    '............'
+  ],
+  hint: [
+    '............',
+    '...######...',
+    '..#oooooo#..',
+    '.#oo####oo#.',
+    '.#oo#..#oo#.',
+    '....#..#oo#.',
+    '.....##oo#..',
+    '.....#oo#...',
+    '.....####...',
+    '.....#oo#...',
+    '.....####...',
     '............'
   ],
   locked: [

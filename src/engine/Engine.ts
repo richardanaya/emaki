@@ -1,5 +1,6 @@
 import { AudioManager } from './AudioManager';
 import { GameState } from './GameState';
+import { HintBookCallbacks, HintBookOverlay } from './HintBookOverlay';
 import { InsetCallbacks, InsetOverlay } from './InsetOverlay';
 import { drawPixelText, measurePixelText } from './PixelFont';
 import { drawUiIcon, hasUiIcon } from './UiIcons';
@@ -223,6 +224,7 @@ export class EmakiEngine {
   private journalSubTab: 'map' | 'log' = 'map';
   private journalScroll = 0;
   private inset = new InsetOverlay();
+  private hintBook = new HintBookOverlay();
   private topBarSlide = 0;
   private isSceneLoading = false;
   private toastText = '';
@@ -757,6 +759,8 @@ export class EmakiEngine {
     this.selectedItemId = null;
     this.inventoryCombineId = null;
     this.inset.close();
+    this.hintBook.close();
+    this.hintBook.resetProgress();
     this.closeDialogue();
     this.victoryData = null;
     this.deathData = null;
@@ -833,6 +837,7 @@ export class EmakiEngine {
     this.selectedItemId = null;
     this.inventoryCombineId = null;
     this.inset.close();
+    this.hintBook.close();
     this.closeDialogue();
     this.cutscene = null;
     this.deathData = null;
@@ -910,6 +915,7 @@ export class EmakiEngine {
     this.initRuntimeEntities(def);
     this.activeTriggerIds.clear();
     this.inset.close();
+    this.hintBook.close();
     this.pathQueue = [];
     this.player.pendingAction = undefined;
     this.player.walking = false;
@@ -1334,6 +1340,34 @@ export class EmakiEngine {
     };
   }
 
+  private getHintBookCallbacks(): HintBookCallbacks {
+    return {
+      evalCondition: (c) => this.evalCondition(c),
+      playSfx: (id) => this.audio.playSfx(id)
+    };
+  }
+
+  public toggleHintBook(): void {
+    const def = this.manifest.hintBook;
+    if (!def) return;
+    if (this.hintBook.isOpen) {
+      this.hintBook.close(this.getHintBookCallbacks());
+    } else {
+      this.inventoryOpen = false;
+      this.inventoryCombineId = null;
+      this.settingsOpen = false;
+      this.hintBook.open(
+        def,
+        this.manifest.title,
+        this.currentScene?.id ?? null,
+        this.getHintBookCallbacks(),
+        this.mouse
+      );
+    }
+    this.audio.playSfx('click');
+    this.notifyState();
+  }
+
   // --- Dialogue beats ---
 
   /**
@@ -1592,6 +1626,10 @@ export class EmakiEngine {
       this.isTouchPointer = e.pointerType === 'touch';
       this.mouse = this.toLogicalCoords(e);
       this.cursorIdle = 0;
+      if (this.hintBook.isOpen) {
+        this.hintBook.handlePointerMove(this.mouse, this.isTouchPointer);
+        return;
+      }
       this.updateHoverText();
     });
 
@@ -1606,6 +1644,14 @@ export class EmakiEngine {
       this.audio.unlock();
       const pt = this.toLogicalCoords(e);
       this.mouse = pt;
+      if (this.hintBook.isOpen) {
+        this.hintBook.handlePointerDown(pt, e.button, this.isTouchPointer);
+        if (e.button === 0 || e.pointerType === 'touch') {
+          this.hintBook.handleClick(pt, this.getHintBookCallbacks());
+          this.notifyState();
+        }
+        return;
+      }
       if (e.button === 2 && this.mode === 'playing' && !this.settingsOpen) {
         this.cycleVerb();
         this.notifyState();
@@ -1616,6 +1662,23 @@ export class EmakiEngine {
         this.notifyState();
       }
     });
+
+    window.addEventListener('pointerup', (e) => {
+      if (this.hintBook.isOpen) {
+        this.hintBook.handlePointerUp(e.button);
+      }
+    });
+
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.hintBook.isOpen) {
+          e.preventDefault();
+          this.hintBook.handleWheel(e.deltaY);
+        }
+      },
+      { passive: false }
+    );
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -1716,6 +1779,11 @@ export class EmakiEngine {
         }
       }
 
+      if (this.hintBook.isOpen && !this.settingsOpen) {
+        if (e.key === 'F1') e.preventDefault();
+        if (this.hintBook.handleKeyDown(e.key, this.getHintBookCallbacks())) return;
+      }
+
       if (this.inset.isOpen && !this.dialogue && !this.settingsOpen) {
         if (this.inset.handleKey(e.key, this.getInsetCallbacks())) return;
       }
@@ -1723,6 +1791,8 @@ export class EmakiEngine {
       if (e.key === 'Escape') {
         if (this.dialogue) {
           this.closeDialogue();
+        } else if (this.hintBook.isOpen) {
+          this.hintBook.close(this.getHintBookCallbacks());
         } else if (this.inset.isOpen) {
           this.inset.close(this.getInsetCallbacks());
         } else if (this.inventoryOpen) {
@@ -1737,6 +1807,16 @@ export class EmakiEngine {
       }
 
       if (this.settingsOpen) return;
+
+      if (
+        (e.key === 'F1' || e.key === '?' || e.key === '/') &&
+        this.manifest.hintBook &&
+        !this.dialogue
+      ) {
+        e.preventDefault();
+        this.toggleHintBook();
+        return;
+      }
 
       if (e.key === '1') this.setVerb('walk');
       else if (e.key === '2' || k === 'h') this.setVerb('hand');
@@ -1783,6 +1863,9 @@ export class EmakiEngine {
     window.addEventListener('keyup', (e) => {
       const k = e.key.toLowerCase();
       this.keysDown.delete(k);
+      if (this.hintBook.isOpen) {
+        this.hintBook.handleKeyUp(e.key);
+      }
       if (k === 'tab') this.hotspotPeek = false;
     });
 
@@ -1939,6 +2022,25 @@ export class EmakiEngine {
       return;
     }
 
+    // Red-Lens Hint Book gets dedicated smooth analog-stick & RT magnifier gamepad control.
+    if (this.hintBook.isOpen && !this.settingsOpen && !this.quitConfirm) {
+      this.cursorIdle = 0;
+      const rtValue = pad.buttons[7]?.value ?? (isDown(7) ? 1 : 0);
+      this.hintBook.handleGamepad(
+        dt,
+        ax,
+        ay,
+        dpadDx,
+        dpadDy,
+        prevDpadDx,
+        prevDpadDy,
+        rtValue,
+        justPressed,
+        this.getHintBookCallbacks()
+      );
+      return;
+    }
+
     // Bumpers: RB advances the action ring, LB steps back.
     if (justPressed(4) || justPressed(5)) {
       this.cursorIdle = 0;
@@ -1989,6 +2091,22 @@ export class EmakiEngine {
           this.padUiRepeatDirY = 0;
           this.padUiRepeatTimer = 0;
         }
+      }
+    }
+
+    // X (2) or Select/View (8): open the Sierra Red-Lens Hint Book during play.
+    if ((justPressed(2) || justPressed(8)) && this.manifest.hintBook) {
+      this.cursorIdle = 0;
+      if (
+        this.mode === 'playing' &&
+        !this.dialogue &&
+        !this.settingsOpen &&
+        !this.inventoryOpen &&
+        !this.inset.isOpen &&
+        !this.quitConfirm
+      ) {
+        this.toggleHintBook();
+        return;
       }
     }
 
@@ -2259,6 +2377,8 @@ export class EmakiEngine {
 
     if (this.settingsOpen) {
       this.settingsOpen = false;
+    } else if (this.hintBook.isOpen) {
+      this.hintBook.close(this.getHintBookCallbacks());
     } else if (this.dialogue) {
       this.closeDialogue();
     } else if (this.inventoryOpen) {
@@ -2378,7 +2498,13 @@ export class EmakiEngine {
   }
 
   private updateHoverText(): void {
-    if (this.mode !== 'playing' || this.dialogue || this.inventoryOpen || this.settingsOpen) {
+    if (
+      this.mode !== 'playing' ||
+      this.dialogue ||
+      this.inventoryOpen ||
+      this.settingsOpen ||
+      this.hintBook.isOpen
+    ) {
       this.hoverText = '';
       return;
     }
@@ -2386,6 +2512,10 @@ export class EmakiEngine {
       const rx = this.mouse.x * 2;
       if (rx >= RW - 54 && rx <= RW - 10) {
         this.hoverText = this.manifest.ui.verbLabels.settings ?? 'Settings';
+        return;
+      }
+      if (this.manifest.hintBook && rx >= RW - 96 && rx <= RW - 56) {
+        this.hoverText = 'Red-Lens Hint Book (?)';
         return;
       }
       const slots = this.topBarSlots();
@@ -2631,6 +2761,12 @@ export class EmakiEngine {
       return;
     }
 
+    // 2a. Red-Lens Hint Book overlay
+    if (this.hintBook.isOpen) {
+      this.hintBook.handleClick(pt, this.getHintBookCallbacks());
+      return;
+    }
+
     // 2b. Modal Close-Up / Book / Map inset active
     if (this.inset.isOpen) {
       this.inset.handleClick(
@@ -2728,13 +2864,17 @@ export class EmakiEngine {
       return;
     }
 
-    // 4. Top Bar clicks (Walk, Use, Eye, Talk, Flirt, <Item>, Inventory + Settings Gear)
+    // 4. Top Bar clicks (Walk, Use, Eye, Talk, Flirt, <Item>, Inventory + Hint Book + Settings Gear)
     if (this.topBarSlide > 0.5 && pt.y < TOP_BAR_LH) {
       const rx = pt.x * 2;
       if (rx >= RW - 54 && rx <= RW - 10) {
         this.settingsOpen = true;
         this.modalTab = 'settings';
         this.audio.playSfx('click');
+        return;
+      }
+      if (this.manifest.hintBook && rx >= RW - 96 && rx <= RW - 56) {
+        this.toggleHintBook();
         return;
       }
       const idx = Math.floor((pt.x - 5) / 25);
@@ -3148,17 +3288,22 @@ export class EmakiEngine {
 
     if (this.mode !== 'playing' || !this.currentMaps) return;
 
+    if (this.hintBook.isOpen) {
+      this.hintBook.update(dt, this.getHintBookCallbacks());
+    }
+
     // Auto-hiding top bar (KQ6-style: hidden until mouse moves near top)
-    // The bar stays out of the way while a talking head is on screen
+    // The bar stays out of the way while a talking head or Hint Book is on screen
     // Touch devices have no hover, so the bar is permanently pinned there.
     const wantTopBar =
-      this.isTouchPointer ||
-      (!this.dialogue &&
-        (!this.settings.autoHideTopBar ||
-          this.inventoryOpen ||
-          this.settingsOpen ||
-          this.mouse.y < 14 ||
-          (this.topBarSlide > 0.05 && this.mouse.y < TOP_BAR_LH + 4)));
+      !this.hintBook.isOpen &&
+      (this.isTouchPointer ||
+        (!this.dialogue &&
+          (!this.settings.autoHideTopBar ||
+            this.inventoryOpen ||
+            this.settingsOpen ||
+            this.mouse.y < 14 ||
+            (this.topBarSlide > 0.05 && this.mouse.y < TOP_BAR_LH + 4))));
     const targetSlide = wantTopBar ? 1 : 0;
     this.topBarSlide += (targetSlide - this.topBarSlide) * Math.min(1, dt * 12);
 
@@ -3294,6 +3439,7 @@ export class EmakiEngine {
       !this.inventoryOpen &&
       !this.settingsOpen &&
       !this.inset.isOpen &&
+      !this.hintBook.isOpen &&
       this.pathQueue.length === 0
     ) {
       pl.walking = false;
@@ -3384,7 +3530,14 @@ export class EmakiEngine {
   private checkTriggers(): void {
     const scene = this.currentScene;
     if (!scene || !scene.triggers || scene.triggers.length === 0) return;
-    if (this.dialogue || this.inset.isOpen || this.inventoryOpen || this.settingsOpen) return;
+    if (
+      this.dialogue ||
+      this.inset.isOpen ||
+      this.hintBook.isOpen ||
+      this.inventoryOpen ||
+      this.settingsOpen
+    )
+      return;
     const px = this.player.x;
     const py = this.player.y;
     for (const tr of scene.triggers) {
@@ -4030,7 +4183,14 @@ export class EmakiEngine {
     this.renderSceneWorld(ctx);
     ctx.restore();
 
-    if (this.hotspotPeek && !this.inventoryOpen && !this.settingsOpen && !this.inset.isOpen && !this.dialogue) {
+    if (
+      this.hotspotPeek &&
+      !this.inventoryOpen &&
+      !this.settingsOpen &&
+      !this.inset.isOpen &&
+      !this.hintBook.isOpen &&
+      !this.dialogue
+    ) {
       this.renderHotspotPeek(ctx);
     }
 
@@ -4043,6 +4203,7 @@ export class EmakiEngine {
       this.inset.render(ctx, this.mouse, this.sprites, this.getInsetCallbacks(), this.elapsed);
     }
     if (this.inventoryOpen) this.renderInventory(ctx);
+    if (this.hintBook.isOpen) this.hintBook.render(ctx, this.elapsed);
     if (this.dialogue) this.renderDialogue(ctx);
     if (this.settingsOpen) this.renderSettingsModal(ctx);
     if (this.quitConfirm) this.renderQuitModal(ctx);
@@ -4109,7 +4270,14 @@ export class EmakiEngine {
       this.renderLoadingBadge(ctx);
     }
 
-    this.renderCursor(ctx, cursorKind);
+    const hideCursorForRedLens =
+      this.hintBook.isOpen &&
+      !this.settingsOpen &&
+      !this.quitConfirm &&
+      this.hintBook.shouldHideSystemCursor(this.mouse);
+    if (!hideCursorForRedLens) {
+      this.renderCursor(ctx, this.hintBook.isOpen ? 'arrow' : cursorKind);
+    }
   }
 
   private renderTitleScreen(ctx: CanvasRenderingContext2D): void {
@@ -4722,13 +4890,27 @@ export class EmakiEngine {
     const gearY = 7;
     this.drawIconTile(ctx, gearX, gearY, 40, 34, this.settingsOpen, 'icon_settings');
 
-    // Crisp 5x7 Pixel Font SCORE left of the Settings Gear
-    const scoreStr = `${this.manifest.ui.scoreLabel}: ${this.score} OF ${this.manifest.maxScore}`;
-    const scoreW = measurePixelText(scoreStr, 2);
+    // Optional Sierra Red-Lens Hint Book [?] button just left of Settings Gear
+    let scoreRightEdge = gearX;
+    if (this.manifest.hintBook) {
+      const hintX = gearX - 44;
+      this.drawIconTile(ctx, hintX, gearY, 38, 34, this.hintBook.isOpen, 'icon_hint');
+      scoreRightEdge = hintX;
+    }
+
+    // Crisp 5x7 Pixel Font SCORE left of the right-side icons (auto-compacts when needed)
+    const slotsEnd = 10 + slots.length * 50;
+    const availW = scoreRightEdge - slotsEnd - 12;
+    let scoreStr = `${this.manifest.ui.scoreLabel}: ${this.score} OF ${this.manifest.maxScore}`;
+    let scoreW = measurePixelText(scoreStr, 2);
+    if (scoreW > availW) {
+      scoreStr = `${this.manifest.ui.scoreLabel}: ${this.score}/${this.manifest.maxScore}`;
+      scoreW = measurePixelText(scoreStr, 2);
+    }
     drawPixelText(
       ctx,
       scoreStr,
-      gearX - scoreW - 14,
+      scoreRightEdge - scoreW - 10,
       Math.round((TOP_BAR_RH - 14) / 2),
       2,
       '#fce07a',
@@ -6541,6 +6723,16 @@ export class EmakiEngine {
     }
     const def = this.manifest.insets?.[insetId];
     if (def) this.inset.open(insetId, def, (p) => this.resolveGameUrl(p));
+  }
+
+  /** Open, close, or inspect the Red-Lens Hint Book (QA). */
+  public debugHintBook(action?: 'open' | 'close'): ReturnType<HintBookOverlay['getDebugInfo']> {
+    if (action === 'open' && !this.hintBook.isOpen) {
+      this.toggleHintBook();
+    } else if (action === 'close' && this.hintBook.isOpen) {
+      this.hintBook.close(this.getHintBookCallbacks());
+    }
+    return this.hintBook.getDebugInfo();
   }
 
   /** Jump into a scene at an exact spot (QA / authoring). */

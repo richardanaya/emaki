@@ -1000,6 +1000,130 @@
       ]
     }
   },
+  "hintBook": {
+    "title": "GLAUX — OFFICIAL HINT BOOK",
+    "subtitle": "The Owl of Athena",
+    "lensLabel": "ATHENA RED LENS",
+    "sections": [
+      {
+        "id": "sec_acropolis",
+        "title": "Acropolis Steps",
+        "sceneId": "acropolis_steps",
+        "entries": [
+          {
+            "id": "hint_wax_seal",
+            "question": "Something glints on the Parthenon pedestal. How do I take it?",
+            "solvedWhen": {
+              "flag": "clue_wax"
+            },
+            "hints": [
+              "Inspect the glinting pedestal to open a close-up, then speak with Phidias about his sculptor's tools.",
+              "Ask Phidias about the pedestal to borrow his precision Brass Calipers — bare fingers would ruin the soft wax.",
+              "Use Phidias's Brass Calipers on the Glinting Pedestal Wax Trace (or inside the close-up) to lift the Crimson Trireme Seal."
+            ]
+          },
+          {
+            "id": "hint_north_arch",
+            "question": "The North Arch into Athena's Cave is locked. Where is the key?",
+            "solvedWhen": {
+              "flag": "sanctum_unlocked"
+            },
+            "hints": [
+              "Someone on the Athenian naval watch guards the sanctuary key. Try taking the South Road down to Piraeus Harbor.",
+              "Captain Nikias will not part with the key without proof of who raided the Acropolis pedestal.",
+              "Show the Crimson Trireme Seal to Captain Nikias to earn the Bronze Sanctum Key, then use it on the North Arch."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sec_harbor",
+        "title": "Piraeus Harbor",
+        "sceneId": "piraeus_harbor",
+        "entries": [
+          {
+            "id": "hint_nikias_key",
+            "question": "How do I convince Captain Nikias to surrender the Sanctum Key?",
+            "solvedWhen": {
+              "flag": "clue_key"
+            },
+            "hints": [
+              "Talk through all of Nikias's topics — he respects physical evidence from the crime scene, not speculation.",
+              "Look for naval signet wax left behind on the Parthenon pedestal up on the Acropolis Steps.",
+              "Equip the Crimson Trireme Seal from your satchel and use it directly on Captain Nikias."
+            ]
+          },
+          {
+            "id": "hint_oil_cipher",
+            "question": "What do I do with the Dockside Oil Flask and my Attic Star Chart?",
+            "solvedWhen": {
+              "flag": "knows_cipher"
+            },
+            "hints": [
+              "Use Hand on the dockside supply crates to take the Flask of Lemnian Oil — and do not pour it onto the open brazier!",
+              "Ask Nikias about dockside oil tricks: sailors brush lamp oil over old parchment to reveal hidden palimpsest ink.",
+              "Open Inventory (Bag icon / I / Y), select USE on the Flask of Lemnian Oil, and click the Attic Star & Coast Chart."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sec_sanctum",
+        "title": "Cave of Athena",
+        "sceneId": "sanctum_of_athena",
+        "entries": [
+          {
+            "id": "hint_lysander",
+            "question": "Archon Lysander blocks the Bronze Owl! How do I unmask him safely?",
+            "solvedWhen": {
+              "flag": "lysander_defeated"
+            },
+            "hints": [
+              "Confronting Lysander empty-handed or by force is deadly. Bring undeniable written proof of the true charter.",
+              "Make sure you have coated your Attic Star Chart with Lemnian Oil inside your satchel to expose the secret cipher.",
+              "Select the decoded Attic Star & Coast Chart and use it directly on Archon Lysander, then claim the Bronze Owl."
+            ]
+          },
+          {
+            "id": "hint_perfect_score",
+            "question": "How can I earn a full 100 of 100 Master Archivist score?",
+            "solvedWhen": {
+              "flag": "owl_claimed"
+            },
+            "hints": [
+              "Speak with both Phidias and Captain Nikias, collect all three proofs, and avoid provoking Lysander unarmed.",
+              "Points come from Phidias (10), Wax Seal (15), Nikias (15), Lemnian Oil (10), Star Cipher (15), and Sanctum Gate (10).",
+              "Finish by presenting the decoded Star Chart to Lysander (15) and taking the Bronze Owl of Athena (10) for 100/100!"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sec_guide",
+        "title": "Adventurer's Guide",
+        "entries": [
+          {
+            "id": "hint_travel_notes",
+            "question": "How do I fast-travel, combine items, or spot tiny objects?",
+            "hints": [
+              "Hold TAB in any room to glint every interactive hotspot. Right-click cycles verbs quickly.",
+              "Open your Scholar's Satchel (Bag / I / Gamepad Y) and use one item directly on another to combine them.",
+              "Select USE on your Attic Star & Coast Chart inside Inventory to open the Attica Fast-Travel Map!"
+            ]
+          },
+          {
+            "id": "hint_red_lens",
+            "question": "How do I use this Red-Lens Hint Book with Mouse or Gamepad?",
+            "hints": [
+              "Sweep the crimson decoder card over any red scramble box using your Mouse or Gamepad Left Stick.",
+              "Hold Right-Click / Shift / Scroll Wheel (or Gamepad RT) to widen the ruby window; use D-Pad or LB/RB to jump bars and pages.",
+              "Clue II and Solution bars stay sealed to prevent accidental spoilers — click them (or press Gamepad A) to tear the seal!"
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "sceneNames": {
     "acropolis_steps": "1. Acropolis Steps",
     "piraeus_harbor": "2. Piraeus Harbor",
