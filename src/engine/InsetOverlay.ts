@@ -236,10 +236,6 @@ export class InsetOverlay {
       const hovered = this.findHotspot(def.hotspots, lx, ly, callbacks.evalCondition);
       if (hovered) {
         this.hoverLabel = hovered.name;
-        const b = hovered.bounds;
-        ctx.strokeStyle = 'rgba(255, 229, 143, 0.78)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(VIEW_X + b.x + 0.5, VIEW_Y + b.y + 0.5, b.w - 1, b.h - 1);
       }
 
       const footer = this.hoverLabel
