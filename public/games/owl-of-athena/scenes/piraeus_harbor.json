@@ -140,10 +140,10 @@
     {
       "id": "entity_oil_flask",
       "spriteId": "item_oil",
-      "x": 258,
-      "y": 176,
-      "height": 16,
-      "sortY": 176,
+      "x": 230,
+      "y": 184,
+      "height": 34,
+      "sortY": 186,
       "shadow": true,
       "hiddenIfFlag": "took_oil",
       "glint": {
@@ -152,8 +152,8 @@
           "fx_owl_glint_1"
         ],
         "x": 0,
-        "y": 4,
-        "size": 12,
+        "y": 8,
+        "size": 14,
         "period": 3.2,
         "frameInterval": 0.14,
         "delay": 0.5
@@ -406,14 +406,14 @@
       "name": "Dockside Oil Flask & Crates",
       "kind": "object",
       "bounds": {
-        "x": 244,
-        "y": 156,
-        "w": 34,
-        "h": 30
+        "x": 204,
+        "y": 158,
+        "w": 94,
+        "h": 40
       },
       "walkTo": {
-        "x": 248,
-        "y": 162
+        "x": 234,
+        "y": 166
       },
       "facing": "right",
       "onLook": [
